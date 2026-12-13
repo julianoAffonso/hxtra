@@ -103,6 +103,14 @@
                                     @ drops the editor's event posts 0x28d99820 and 0x28d99888, the ones that wait for a free block
 .equ SELECTED, 0x28d99889           @ (): the editor's event 0x2102, which select posts last, after it lets D go (0x28de32d8)
 .equ LED_REFRESH, 0x28dd0b3d        @ (the handler's object, 0): the footswitch rings, as the handler's events call it (0x28dd26cc)
+.equ NODES, 0xc0                    @ in the footswitch lists: 5 footswitches' 8 nodes each, 0x38 bytes apart
+.equ NODE, 0x38
+.equ NODE_KIND, 9                   @ in a node: 1 a block's bypass
+.equ NODE_BLOCK, 0xc
+.equ NODE_LIT, 0x20                 @ lit, then the ring's colour in the next 3 bytes; the stomp toggle flips it, a save writes it
+.equ BLOCK_STATE, 0x28e04515        @ (engine, block, out) -> below 0 for no such block; out 1 when the block is bypassed
+.equ BLOCK_COLOUR, 0x28e0f0ed       @ (engine, block, 1, out): the block's ring colour, as the lists' block notice reads it
+.equ RING_COLOUR, 0x28db7e1d        @ (colour, lit) -> the ring's 3 bytes
 
 snaps_select:                       @ the footswitch functions' call of select (manager, index): snapshot k, next and previous
     adr.w r2, snaps_data
@@ -894,6 +902,7 @@ snaps_saving:                       @ before a preset serializer: D until snaps_
     strb r2, [r1, #SAVING]
     ldr r0, =MANAGER
     bl snaps_flip_now
+    bl snaps_lights
 snaps_saving_done:
     pop {r3, pc}
 
@@ -904,6 +913,7 @@ snaps_saved:                        @ after it: bank B again, then D let go; kee
     cbz r2, snaps_saved_done
     ldr r0, =MANAGER
     bl snaps_flip_now
+    bl snaps_lights
     adr.w r1, snaps_data
     movs r2, #0
     strb r2, [r1, #SAVING]
@@ -913,6 +923,53 @@ snaps_saved_done:
     strb r2, [r1, #DSP_HELD]
     bl snaps_dsp_unlock
     pop {r3, pc}
+
+snaps_lights:                       @ after a serializer's flip: each block's footswitch ring as its state now. The footswitch lists
+    push {r4-r7, lr}                @ hear of a block select switched only once D is let go (0x28ddb116 sets lit and colour from the
+    sub sp, #12                     @ state), so the serializer would write the bank left's rings with the bank live's blocks
+    ldr r3, =LISTS_GET
+    blx r3
+    add.w r4, r0, #NODES
+    add.w r7, r4, #40 * NODE
+snaps_lights1:
+    ldrb r0, [r4, #NODE_KIND]
+    cmp r0, #1
+    bne snaps_lights_next
+    ldr r3, =ENGINE_GET
+    blx r3
+    ldr r1, [r4, #NODE_BLOCK]
+    add r2, sp, #4
+    ldr r3, =BLOCK_STATE
+    blx r3
+    cmp r0, #0
+    blt snaps_lights_next
+    ldrb r5, [sp, #4]
+    clz r5, r5
+    lsrs r5, r5, #5
+    movs r0, #0
+    str r0, [sp, #8]
+    ldr r3, =ENGINE_GET
+    blx r3
+    ldr r1, [r4, #NODE_BLOCK]
+    movs r2, #1
+    add r3, sp, #8
+    ldr r12, =BLOCK_COLOUR
+    blx r12
+    ldrb r0, [sp, #8]
+    mov r1, r5
+    ldr r3, =RING_COLOUR
+    blx r3
+    strb r5, [r4, #NODE_LIT]
+    ldrh r1, [r0]
+    ldrb r2, [r0, #2]
+    strh r1, [r4, #NODE_LIT + 1]
+    strb r2, [r4, #NODE_LIT + 3]
+snaps_lights_next:
+    adds r4, #NODE
+    cmp r4, r7
+    bne snaps_lights1
+    add sp, #12
+    pop {r4-r7, pc}
 
 snaps_flip_now:                    @ (manager): a flip on the current snapshot; select allowed for it, as the load path allows its own
     ldrb.w r1, [r0, #CUR]
