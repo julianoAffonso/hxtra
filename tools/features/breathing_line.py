@@ -6,6 +6,7 @@ from features import Setting, gr
 
 FLAG = 'HX_BREATHING_LINE'
 XL_PORTED = True
+MODULE = 'src/m4/breathing_line.s'
 TITLE = 'Breathing Line'
 ICON = 'Icon_DualIR'
 VIEW_VALUES = (b'Home', b'Edit', b'Both')
@@ -58,7 +59,7 @@ def apply(p):
         shown, layout = 0, 0
         edit_drawn = 0
     gr_inc = f'.equ GR_SHOWN, {shown:#x}\n.equ GR_LAYOUT, {layout:#x}\n.equ GR_EDIT_DRAWN, {edit_drawn:#x}\n'
-    m = p.module('src/m4/breathing_line.s', inc={'gr.inc': gr_inc,
+    m = p.module(MODULE, inc={'gr.inc': gr_inc,
                                                   'breathing.inc': line_inc(profile)})
     if profile is XL:
         p.chain_ptr(profile.play_paint_lit, profile.play_paint, after=m['bl_paint_play'])
