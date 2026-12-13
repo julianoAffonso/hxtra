@@ -42,11 +42,11 @@ def test_settings_values_defaults_and_ids():
     assert xl_settings['views'].values == (b'Both', b'Play', b'Edit') and xl_settings['views'].default == 0
     ids = setting_ids.by_name()
     assert (ids['breathing_line.color'], ids['breathing_line.motion'], ids['breathing_line.speed'],
-            ids['breathing_line.thickness'], ids['breathing_line.views']) == (0xd7, 0xd8, 0xd9, 0xf7, 0xf6)
+            ids['breathing_line.thickness'], ids['breathing_line.views']) == (0xd7, 0xd8, 0xd9, 0xf7, 0xfa)
     fields = {who: (cid, bit, bits) for _, cid, bit, bits, who, _ in setting_ids.VIRTUAL}
     assert [fields[f'breathing_line.{k}'] for k in ('color', 'motion', 'speed', 'thickness')] == [
         (109, 0, 4), (109, 4, 4), (109, 8, 4), (109, 12, 4)]
-    assert fields['breathing_line.views'] == (109, 16, 2)
+    assert fields['breathing_line.views'] == (109, 16, 4)
     assert bl.FLAG == 'HX_BREATHING_LINE'
 
 
@@ -313,7 +313,7 @@ def colour(scheme, strip, t16, lvl):
 MOD = 0x28e60000
 SEGMENTS, NODES = 0x2812a594, 0x2812b000
 REDRAW, GET_VALUE, CLOCK, LOCK, UNLOCK, FILL = 0x28db8508, 0x28e1f844, 0x28da6458, 0x28e24970, 0x28e24ae8, 0x100017e8
-IDS = {'color': 0xd7, 'motion': 0xd8, 'speed': 0xd9, 'thickness': 0xf7, 'views': 0xf6}
+IDS = {'color': 0xd7, 'motion': 0xd8, 'speed': 0xd9, 'thickness': 0xf7, 'views': 0xfa}
 START_MS = 2000                     # the line starts this long after the first Home paint
 _code = {}
 
@@ -827,6 +827,26 @@ def test_saved_pixels_are_dropped_after_a_home_gap(line):
     line.m.write(FBS[s.k % 3], fresh)
     line.set_data(1, HOME_GONE_MS)
     assert s.paint(motion=1, color=0, speed=0, thickness=0) == drawn(fresh, s.fills)
+
+
+@pytest.mark.parametrize(('fixture', 'old_view', 'new_view', 'old_setting'), [
+    ('line', 'play', 'edit', 0),
+    ('line', 'edit', 'play', 1),
+    ('line_xl', 'play', 'edit', 1),
+    ('line_xl', 'edit', 'play', 2),
+])
+def test_switching_views_discards_pixels_saved_by_the_previous_view(request, fixture, old_view, new_view, old_setting):
+    line = request.getfixturevalue(fixture)
+    line.m.stub(FILL, model_fill)
+    previous_fb, current_fb = FBS[:2]
+    previous = background()
+    line.m.write(previous_fb, previous)
+    line.paint(fb=previous_fb, view=old_view, views=old_setting, motion=1, color=0, speed=0, thickness=3)
+
+    current = drawn(background(), line.fills)
+    line.m.write(current_fb, current)
+    assert line.paint(fb=current_fb, view=new_view, views=old_setting, motion=1, color=0, speed=0, thickness=3) == []
+    assert line.m.read(current_fb, FB_BYTES) == current, 'the previous view must not restore its saved pixels here'
 
 
 def ticks(line, n):

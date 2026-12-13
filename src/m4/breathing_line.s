@@ -106,7 +106,14 @@ bl_paint_view:
     str r2, [sp, #16]
     mov r4, r0
     adr.w r9, bl_data
-    str r2, [r9, #28]
+    ldr r0, [r9, #28]
+    ldr r1, [sp, #16]
+    cmp r0, r1
+    beq bl_same_paint_view
+    bl bl_forget_thick           @ a new framebuffer view cannot use pixels saved by the previous one
+    ldr r0, [sp, #16]
+    str r0, [r9, #28]
+bl_same_paint_view:
     ldr r0, [r9, #4]
     movw r1, #HOME_GONE_MS
     cmp r0, r1
@@ -446,6 +453,19 @@ bl_restore_stomp_unlock:
     blx r3
     pop {r4, pc}
 .endif
+
+bl_forget_thick:                    @ discard saved pixels without restoring them into this view's framebuffer
+    adr.w r0, bl_thick_saved
+    movs r1, #0
+    str r1, [r0]
+    adr.w r0, bl_thick_data
+    movs r2, #STRIPS
+bl_forget_strip:
+    strb r1, [r0, #2]
+    adds r0, #56
+    subs r2, #1
+    bne bl_forget_strip
+    bx lr
 
 bl_clear_thick:
     push {r4-r11, lr}

@@ -126,7 +126,7 @@ def test_every_value_leaves_a_stock_setting_white(label, value):
     assert label.colour(1, 25) == WHITE
 
 
-@pytest.mark.parametrize('pid', (0, 25, 26, 0xcb, 0xfa, 0x17e))
+@pytest.mark.parametrize('pid', (0, 25, 26, 0xcb, 0xfb, 0x17e))
 def test_a_stock_setting_stays_white(label, pid):
     assert label.colour(1, pid) == WHITE
 
