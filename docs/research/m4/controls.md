@@ -18,7 +18,7 @@ What each control of the HX Stomp does in the stock 3.80 UI, every button combin
 
 The Upper and Lower Knob roles are [verified on unit] (`knob4` steps the Edit view's block and Global Settings' sections, `knob5`'s press opens the model browser). The manual's "Menu" icon (☰) means PAGE◀ and PAGE▶ pressed together.
 
-**HX Stomp XL** [verified on unit]: the six built-in footswitches produce class-1 press codes 17..22, paired with touch codes 9..14. `hx_input.py` selects the XL map by USB product ID and sends `fs1`..`fs8` as press codes 17..24; touch is available for `fs1`..`fs6`. The mapping of physical positions to numbered FS labels, and external FS7..FS8, remain unverified.
+**HX Stomp XL** [verified on unit]: the six built-in footswitches produce class-1 press codes 17..22, paired with touch codes 9..14. `hx_input.py` selects the XL map by USB product ID and sends `fs1`..`fs8` as press codes 17..24; touch is available for `fs1`..`fs6`. The mapping of physical positions to numbered FS labels remains unverified. [read in code] The stock key handler `0x28dd9c08` takes press codes 17..26 as switches 0..9 (`FS_STATE()+4+2k`): 23 and 24 are the two dedicated switches (24 is TAP, `FS_STATE()+0x12`), so external FS7..FS8 are codes 25..26, with no touch codes; `hx_input.py`'s `fs7`/`fs8` therefore press the dedicated switches.
 
 ## Sending a combination
 

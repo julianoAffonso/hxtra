@@ -78,18 +78,23 @@ XL = types.SimpleNamespace(record=0x278, native=4, extra=4, cur=0xa03, prev=0xa0
                            cc_done=0x28d9e055, cc_direct=0x28d9e4e7, cc_remainder=0x28d9e397,
                            cc_range=0x28d9e390, cc_range_stock=bytes.fromhex('032940f2a880'),
                            select_sites=((0x28e2243a, 0x28de8dcc), (0x28dd5940, 0x28de8dcc),
-                                         (0x28dc43be, 0x28de8dcc), (0x28dd2008, 0x28de8dcc),
                                          (0x28deb86c, 0x28de8dcc), (0x28deb890, 0x28de8dcc)),
+                           # after a paste onto the current snapshot and after the snapshot reset: a recall, never a flip
+                           recall_sites=((0x28dd2008, 0x28de8dcc), (0x28dc43be, 0x28de8dcc)),
+                           # the parser (a load, or HX Edit's edit buffer) and the snapshot reset replace bank B's preset
+                           rebuilds=((0x28dea140, bytes.fromhex('2de9f04f')), (0x28de7a60, bytes.fromhex('2de9f04f'))),
                            snapshot_button=(0x28dd987c, 0x28de8dcc),
                            snapshot_mode_branch=(0x28dd988c, bytes.fromhex('7ff44fae'), 0x28dd952e, 0x28dd9890),
                            next_cur=(0x28dd992a, 0x28de958c), prev_cur=(0x28dd975a, 0x28de958c),
                            load_finish_sites=((0x28df183e, bytes.fromhex('bde8f081')),
                                               (0x28df1880, bytes.fromhex('bde8f081'))))
+# 0x28dca844 and 0x28dca876: Snapshot mode's blink tick (0x28dca644), whose second phase sets the lit tile again
 XL_PLAY_SET_CALLS = tuple((site, 0x28e2ade0) for site in (
-    0x28dca844, 0x28dd5532, 0x28dca91c, 0x28dca93c, 0x28dca94c, 0x28dca95e,
+    0x28dca844, 0x28dca876, 0x28dd5532, 0x28dca91c, 0x28dca93c, 0x28dca94c, 0x28dca95e,
     0x28dca96c, 0x28dca97a, 0x28dca986, 0x28dca992, 0x28dcf3d4, 0x28dcf3f4,
     0x28dcf404, 0x28dcf416, 0x28dcf424, 0x28dcf432, 0x28dcf43e, 0x28dcf44a))
 XL_PLAY_LOOKUP = (0x28dcbae8, bytes.fromhex('53f82610'))
+XL_PLAY_LOOKUP_MEDIUM = (0x28dcbcd0, bytes.fromhex('52f82610'))   # the same tile's Medium tables: ldr.w r1, [r2, r6, lsl #2]
 XL_PLAY_STYLE_NAMES = (
     (b'Play_Snapshot1', b'Play_Snapshot2', b'Play_Snapshot3', b'Play_Snapshot4', 19017, 65535),
     (b'Play_Snapshot1Medium', b'Play_Snapshot2Medium', b'Play_Snapshot3Medium', b'Play_Snapshot4Medium', 19017, 65535),
@@ -212,9 +217,11 @@ def apply_xl(p):
     p.put(XL.cc_range, pm.thumb_bw(XL.cc_range, m['snaps_xl_cc69']) + bytes.fromhex('00bf'), 'the XL MIDI CC 69 snapshot range')
     for site, stock in XL_PLAY_SET_CALLS:
         p.own_call(site, stock, 'the XL Play snapshot tile image', m['snaps_xl_play_set'])
-    site, stock = XL_PLAY_LOOKUP
-    p.expect(site, stock, 'the XL Play snapshot tile lookup')
-    p.put(site, pm.bl(site, m['snaps_xl_play_lookup']), 'the XL Play snapshot tile lookup')
+    for (site, stock), handler in ((XL_PLAY_LOOKUP, 'snaps_xl_play_lookup'), (XL_PLAY_LOOKUP_MEDIUM, 'snaps_xl_play_lookup_medium')):
+        p.expect(site, stock, 'the XL Play snapshot tile lookup')
+        p.put(site, pm.bl(site, m[handler]), 'the XL Play snapshot tile lookup')
+    for fn, stock in XL.rebuilds:
+        p.chain_entry(fn, stock, before=m['snaps_reset'])
 
 
 def apply(p):
