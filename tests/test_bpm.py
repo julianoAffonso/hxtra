@@ -291,10 +291,12 @@ def test_xl_home_paint_formats_and_draws_the_bpm_text(m4emu):
     assert not misaligned, f'XL BPM calls stock functions with an unaligned stack: {misaligned}'
 
 
-def test_xl_tick_gates_and_limits_home_repaints(m4emu):
+def test_xl_repaints_only_at_boot_on_a_ring_turn_and_on_a_tempo_write(m4emu):
+    """A repaint every 20 ms while Play showed, restarted by each paint, kept the XL's screen repainting for good: the dots flickered."""
     code, symbols = m4emu.assemble('src/m4/bpm.s', features.load(), setting_ids.by_name(),
                                    inc={'tap.inc': '.equ TAP_NOW, 0\n', 'bpm.inc': bpm.bpm_inc(bpm.XL)},
                                    layout=pm.XL_MENU)
+    assert 'bpm_tick_xl' not in symbols
     machine = m4emu.M4(code, MOD)
     machine.stub(bpm.XL.redraw)
     machine.write(bpm.XL.fs_functions, b'\x01')
@@ -305,24 +307,26 @@ def test_xl_tick_gates_and_limits_home_repaints(m4emu):
 
     for elapsed in (999, 1000):
         machine.log.clear()
-        machine.call(MOD + symbols['bpm_tick_xl'])
+        machine.call(MOD + symbols['bpm_tick'])
         assert bool(machine.calls(bpm.XL.redraw)) == (elapsed == 1000)
         assert machine.u32(data + 8) == elapsed
 
     machine.u32(data + 8, 1500)
-    machine.u32(data + 24, 0)
-    machine.u32(data + 28, 0)
-    repaints = []
-    for tick in range(1, 1001):
-        machine.log.clear()
-        machine.call(MOD + symbols['bpm_tick_xl'])
-        if machine.calls(bpm.XL.redraw):
-            repaints.append(tick)
-    assert repaints == list(range(20, 1001, 20))
-    assert machine.u32(data + 24) == 1000
     machine.log.clear()
-    machine.call(MOD + symbols['bpm_tick_xl'])
-    assert not machine.calls(bpm.XL.redraw)
+    for _ in range(3000):
+        machine.u32(data, 1)                    # every Play paint marks it painted again
+        machine.call(MOD + symbols['bpm_tick'])
+    assert not machine.calls(bpm.XL.redraw), 'a steady ring asks for no repaint'
+
+    machine.write(MOD + symbols['bpm_rings'] + bpm.XL.ring_slot, b'\x01')
+    machine.call(MOD + symbols['bpm_tick'])
+    machine.call(MOD + symbols['bpm_tick'])
+    assert [regs[:2] for regs in machine.calls(bpm.XL.redraw)] == [(1, 1)], 'a ring turn repaints both view lists, once'
+
+    for pid, repaints in ((13, 0), (14, 1), (15, 1), (16, 1), (17, 0)):
+        machine.log.clear()
+        machine.call(MOD + symbols['bpm_written'], pid, 0, 3)
+        assert len(machine.calls(bpm.XL.redraw)) == repaints
 
 
 def test_xl_ring_send_drives_the_dot_and_keeps_tap_tempo_off(m4emu):
@@ -347,7 +351,7 @@ def test_xl_ring_send_drives_the_dot_and_keeps_tap_tempo_off(m4emu):
     machine.call(MOD + symbols['bpm_ledsend'], bpm.XL.ring_id, 0x00ff0000)
     assert machine.read(rings, 1) == b'\x01'
     machine.log.clear()
-    machine.call(MOD + symbols['bpm_tick_xl'])
+    machine.call(MOD + symbols['bpm_tick'])
     assert machine.read(data + 4, 1) == b'\x01'
     assert machine.calls(bpm.XL.redraw)
 
@@ -393,6 +397,9 @@ def test_xl_builds_the_supported_bpm_settings(monkeypatch):
     module = seen['src/m4/bpm.s']
     assert all(branch_target(site, read(site, 4)) == module['bpm_xl_transition_lock'] for site in bpm.XL.transition_locks)
     assert all(branch_target(site, read(site, 4)) == module['bpm_xl_transition_sync'] for site in bpm.XL.transition_syncs)
+    for site in bpm.XL.store_write_calls:      # a tempo write repaints, as on the HX Stomp
+        assert branch_target(site, original(site, 4)) == bpm.XL.store_write
+        assert branch_target(site, read(site, 4)) != bpm.XL.store_write
 
 
 def bits(f):
