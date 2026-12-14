@@ -18,7 +18,7 @@ What each control of the HX Stomp does in the stock 3.80 UI, every button combin
 
 The Upper and Lower Knob roles are [verified on unit] (`knob4` steps the Edit view's block and Global Settings' sections, `knob5`'s press opens the model browser). The manual's "Menu" icon (☰) means PAGE◀ and PAGE▶ pressed together.
 
-**HX Stomp XL** [verified on unit]: the six built-in footswitches produce class-1 press codes 17..22, paired with touch codes 9..14. `hx_input.py` selects the XL map by USB product ID and sends `fs1`..`fs8` as press codes 17..24; touch is available for `fs1`..`fs6`. The mapping of physical positions to numbered FS labels, and external FS7..FS8, remain unverified.
+**HX Stomp XL** [verified on unit]: the six built-in footswitches produce class-1 press codes 17..22, paired with touch codes 9..14. `hx_input.py` selects the XL map by USB product ID and sends `fs1`..`fs8` as press codes 17..24; touch is available for `fs1`..`fs6`. The mapping of physical positions to numbered FS labels remains unverified. [read in code] The stock key handler `0x28dd9c08` takes press codes 17..26 as switches 0..9 (`FS_STATE()+4+2k`): 23 and 24 are the two dedicated switches (24 is TAP, `FS_STATE()+0x12`), so external FS7..FS8 are codes 25..26, with no touch codes; `hx_input.py`'s `fs7`/`fs8` therefore press the dedicated switches.
 
 ## Sending a combination
 
@@ -75,8 +75,10 @@ PAGE◀ and PAGE▶ on Home step the footswitch mode through Stomp, Scroll, Pres
 | Scroll | FS1, FS2 | previous, next preset | [hypothesis] |
 | Scroll | **hold FS1 + FS2** | toggles FS1/FS2 between Preset Up/Down and Snapshot Up/Down | [hypothesis] |
 | Preset | FS1..FS3 | load preset A, B, C of the bank | [hypothesis] |
-| Preset, Snapshot | **FS1 + FS2** together | queues the previous bank (its presets flash); a footswitch then loads one | [hypothesis] |
-| Preset, Snapshot | **FS2 + FS3** together | queues the next bank | [hypothesis] |
+| Preset | **FS1 + FS2** together | queues the previous bank (its presets flash); a footswitch then loads one | [hypothesis] |
+| Preset | **FS2 + FS3** together | queues the next bank | [hypothesis] |
+| Snapshot | **FS1 + FS2** together | opens the stock preset bank list (2026-11-18, 2026-12-11); a footswitch then loads one [hypothesis] | [verified on unit] |
+| Snapshot | **FS2 + FS3** together | opens the stock preset bank list (2026-11-18, 2026-12-11) | [verified on unit] |
 | Snapshot | FS1..FS3 | snapshot 1..3; with [More snapshots](../features/more-snapshots.md), Snapshot BankSel on Hold (the default): a 1 s hold of FS1 or FS2 points them at 1..3 or 4..6, then a tap selects on its release [verified on unit]; on Tap the lit one again flips to 4..6 [verified on unit] | [verified on unit] |
 | Snapshot | **touch hold one, brief touch of another** | "copy snapshot" over the second; Knob 3 OK | [hypothesis] |
 | Snapshot | **touch hold two footswitches** | "swap snapshots" dialog; Knob 3 OK | [hypothesis] |

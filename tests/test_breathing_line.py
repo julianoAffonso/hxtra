@@ -11,7 +11,7 @@ import features
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import breathing_line as bl, gr
+from features import breathing_line as bl, footswitch_view, gr
 from firmware import assert_virtual, branch_target, menu_entry0, reader, stock_e0
 
 RATES = [round(2 ** 32 / (ms * 1000)) for ms in (8000, 6000, 4800, 4000, 3200, 2500, 2000, 1500, 1100, 800)]
@@ -21,6 +21,7 @@ SCHEMES = [(c, c, c) for c in (0xffffff, 0xff0000, 0x00ff00, 0x0060ff)] + [
     (0x0018ff, 0x0090ff, 0x00ffd0), (0x00ff70, 0x00b0ff, 0x9a00ff), (0xff00d0, 0x5000ff, 0x00f0ff)]     # Ocean, Aurora, Neon
 BEATS = [1, 4, 2, 2, 2, 1, 8]       # Speed Tempo: beats a cycle for each Type
 TEMPO = 10                          # Speed's Tempo value
+FSV_HOLD = {sym: off for _, _, sym, off in footswitch_view.HOLDS}['bl_data']    # Footswitch View's hold: ms since a Home paint
 SINE = [round(127.5 + 127.5 * math.sin(2 * math.pi * a / 256)) for a in range(256)]
 
 
@@ -45,14 +46,13 @@ def test_settings_values_defaults_and_ids():
     assert bl.FLAG == 'HX_BREATHING_LINE'
 
 
-def breathing_line_paint_hooks(layout):
+def breathing_line_paint_hooks(layout, calls=None):
     paint_hooks = []
     patch = SimpleNamespace(layout=layout, modules={})
-    patch.module = lambda path, inc: {
-        'bl_paint': 'bl_paint', 'bl_paint_play': 'bl_paint_play',
-        'bl_paint_edit': 'bl_paint_edit', 'bl_tick': 'bl_tick'}
+    patch.module = lambda path, inc: {name: name for name in (
+        'bl_paint', 'bl_paint_play', 'bl_paint_edit', 'bl_tick', 'bl_view_lock', 'bl_view_unlock')}
     patch.chain_ptr = lambda site, target, **kwargs: paint_hooks.append((site, target))
-    patch.chain_bl = lambda site, target, **kwargs: None
+    patch.chain_bl = lambda site, target, **kwargs: (calls if calls is not None else []).append((site, target, kwargs))
     bl.apply(patch)
     return paint_hooks
 
@@ -61,9 +61,31 @@ def test_stomp_breathing_line_keeps_its_home_paint_hook():
     assert breathing_line_paint_hooks(pm.STOMP_MENU) == [(bl.HOME_PAINT_LIT, bl.HOME_PAINT)]
 
 
-def test_xl_breathing_line_paints_play_and_edit_views():
-    assert set(breathing_line_paint_hooks(pm.XL_MENU)) == {
-        (0x28d99a44, 0x28dcc98d), (bl.XL.paint_lit, bl.XL.paint)}
+def test_xl_breathing_line_paints_play_edit_and_pedal_edit_views():
+    """Holding MODE opens Pedal Edit, a view of its own with Play's tiles: the line drew on Play only."""
+    calls = []
+    assert set(breathing_line_paint_hooks(pm.XL_MENU, calls)) == {
+        (0x28d99a44, 0x28dcc98d), (bl.XL.paint_lit, bl.XL.paint), (gr.PEDAL_PAINT_LIT, gr.PEDAL_PAINT)}
+    assert [c for c in calls if c[0] in gr.PEDAL_LOCKS] == [
+        (site, gr.WIDGET_LOCK, {'before': 'bl_view_lock'}) for site in gr.PEDAL_LOCKS]
+    assert [c for c in calls if c[0] in gr.PEDAL_SYNCS] == [
+        (site, gr.VIEW_SYNC, {'after': 'bl_view_unlock'}) for site in gr.PEDAL_SYNCS]
+
+
+def test_xl_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
+    """Run through the chain stubs the build puts at a transition's lock and sync: mutex, widget lock; sync, mutex released."""
+    code, sym = m4emu.assemble('src/m4/breathing_line.s', features.load(), setting_ids.by_name(),
+                               inc={'gr.inc': '.equ GR_SHOWN, 0\n', 'breathing.inc': bl.line_inc(bl.XL)}, layout=pm.XL_MENU)
+    m = m4emu.M4(code, MOD)
+    lock_cave, sync_cave = MOD + 0x40000, MOD + 0x40100
+    m.load(lock_cave, pm.chain_cave(lock_cave, gr.WIDGET_LOCK, [MOD + sym['bl_view_lock']], []))
+    m.load(sync_cave, pm.chain_cave(sync_cave, gr.VIEW_SYNC, [], [MOD + sym['bl_view_unlock']]))
+    for fn in (gr.MUTEX_LOCK, gr.WIDGET_LOCK, gr.VIEW_SYNC, gr.MUTEX_UNLOCK):
+        m.stub(fn)
+    m.call(lock_cave)
+    m.call(sync_cave)
+    assert [(fn, regs[0]) for fn, regs in m.log] == [
+        (gr.MUTEX_LOCK & ~1, gr.VIEW_MUTEX), (gr.WIDGET_LOCK, 0), (gr.VIEW_SYNC, 0), (gr.MUTEX_UNLOCK & ~1, gr.VIEW_MUTEX)]
 
 
 # --- the build, on the stock firmware ---
@@ -109,6 +131,11 @@ def test_xl_build_hooks_edit_divider_and_tick():
     assert read(bl.XL.play_paint_lit, 4) != stock(bl.XL.play_paint_lit, 4)
     assert read(bl.XL.paint_lit, 4) != stock(bl.XL.paint_lit, 4)
     assert read(bl.XL.tick, 4) != stock(bl.XL.tick, 4)
+    assert struct.unpack('<I', stock(gr.PEDAL_PAINT_LIT, 4))[0] == gr.PEDAL_PAINT
+    assert read(gr.PEDAL_PAINT_LIT, 4) != stock(gr.PEDAL_PAINT_LIT, 4)
+    for site, original in [*((s, gr.WIDGET_LOCK) for s in gr.PEDAL_LOCKS), *((s, gr.VIEW_SYNC) for s in gr.PEDAL_SYNCS)]:
+        assert branch_target(site, stock(site, 4)) == original
+        assert branch_target(site, read(site, 4)) != original
     for setting in bl.SETTINGS:
         assert_virtual(entries[0], bl, setting)
 
@@ -772,6 +799,17 @@ def test_line_starts_2_s_after_the_first_home_paint(line):
 def test_tick_stops_once_the_home_view_stops_painting(line):
     line.paint(motion=3)
     assert ticks(line, 2000) == 40, 'a second of frames, then the Home view is taken to be gone'
+    line.paint(motion=3)
+    assert ticks(line, 50) == 2
+
+
+def test_tick_holds_while_the_footswitches_screen_shows(line):
+    """Footswitch View writes its hold into the ms since the last Home paint after each paint under its screen (footswitch_view.py
+    HOLDS): the Home paint goes on under the screen, yet no repaint is asked for until the next Home paint after it is left."""
+    line.paint(motion=3)
+    assert ticks(line, 50) == 2
+    line.set_data(FSV_HOLD // 4, 0xffffffff)
+    assert ticks(line, 2000) == 0
     line.paint(motion=3)
     assert ticks(line, 50) == 2
 
