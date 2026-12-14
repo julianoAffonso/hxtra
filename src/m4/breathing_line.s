@@ -839,6 +839,20 @@ bl_hue5:                            @ red, blue falling
     orr r0, r1, #0xff0000
     bx lr
 
+.if LINE_XL
+.thumb_func
+bl_view_lock:                       @ before a Pedal Edit transition's widget lock: the view-list mutex first, as the paint task takes it
+    ldr r0, =LINE_VIEW_MUTEX
+    ldr r3, =LINE_MUTEX_LOCK
+    bx r3
+
+.thumb_func
+bl_view_unlock:                     @ after the transition's view sync
+    ldr r0, =LINE_VIEW_MUTEX
+    ldr r3, =LINE_MUTEX_UNLOCK
+    bx r3
+.endif
+
 HXTRA_SETTING_GET
 .ltorg
 .balign 4
