@@ -313,6 +313,10 @@ def test_xl_save_in_bank_a_brings_the_waiting_bank_in_step(m4emu, reassigned):
     machine.call(MATCH_AT + symbols['snaps_saved'])
     assert [machine.read(manager_record(k), ms.XL.record) for k in range(ms.XL.native)] == live
     assert selects == [] and machine.read(MATCH_AT + symbols['snaps_data'], 3) == bytes([0, 1, 0])
+    flip(machine, symbols)
+    for k in range(ms.XL.native):
+        first = 0xa0 + k if reassigned else 0xb0 + k
+        assert machine.read(manager_record(k) + SWITCH_ENTRIES, 18) == switch_entry(0, first) + switch_entry(7, 0xa8 + k)
 
 
 def test_xl_save_in_bank_a_without_bank_b_changes_nothing(m4emu):
