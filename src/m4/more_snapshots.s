@@ -108,7 +108,7 @@
 .equ NODE_KIND, 9                   @ in a node: 1 a block's bypass
 .equ NODE_BLOCK, 0xc
 .equ NODE_LIT, 0x20                 @ lit, then the ring's colour in the next 3 bytes; the stomp toggle flips it, a save writes it
-.equ BLOCK_STATE, 0x28e04515        @ (engine, block, out) -> below 0 for no such block; out 1 when the block is bypassed
+.equ BLOCK_STATE, 0x28e04515        @ (engine, block, out): out 1 when the block is bypassed, 0 when on, unwritten for no such block
 .equ BLOCK_COLOUR, 0x28e0f0ed       @ (engine, block, 1, out): the block's ring colour, as the lists' block notice reads it
 .equ RING_COLOUR, 0x28db7e1d        @ (colour, lit) -> the ring's 3 bytes
 
@@ -935,15 +935,17 @@ snaps_lights1:
     ldrb r0, [r4, #NODE_KIND]
     cmp r0, #1
     bne snaps_lights_next
+    movs r5, #0xff
+    strb r5, [sp, #4]
     ldr r3, =ENGINE_GET
     blx r3
     ldr r1, [r4, #NODE_BLOCK]
     add r2, sp, #4
     ldr r3, =BLOCK_STATE
     blx r3
-    cmp r0, #0
-    blt snaps_lights_next
     ldrb r5, [sp, #4]
+    cmp r5, #1
+    bhi snaps_lights_next           @ still 0xff: a block the DSP model doesn't have
     clz r5, r5
     lsrs r5, r5, #5
     movs r0, #0

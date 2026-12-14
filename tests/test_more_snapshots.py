@@ -839,7 +839,7 @@ def footswitch_nodes(mgr, states):
         bank = states['B' if mgr.bank_b_live() else 'A']
         if m.reg('r1') in bank:
             m.u8(m.reg('r2'), bank[m.reg('r1')])
-        m.reg('r0', 0 if m.reg('r1') in bank else -0x13)
+        m.reg('r0', 0)                          # an unknown block too, its out left unwritten
         clobber(m)
 
     def colour(m):
