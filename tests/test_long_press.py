@@ -358,14 +358,17 @@ def test_xl_long_press_maps_physical_holds_to_virtual_ccs(m4emu, physical, actio
     assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == [(17 + switch, 2)]
 
 
-@pytest.mark.parametrize('fs, switch', [(7, 8), (8, 9)])
-def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu, fs, switch):
+XL_SWITCH_SLOTS = 0x2800228c         # stock: each switch's Command Center slot, which the momentary check takes
+
+
+@pytest.mark.parametrize('fs, switch, slot', [(1, 0, 0), (6, 5, 5), (7, 8, 6), (8, 9, 7)])
+def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu, fs, switch, slot):
     code, symbols = m4emu.assemble('src/m4/long_press_xl.s', MODS, IDS, inc={
         'long_press_xl.inc': long_press.xl_long_press_inc()}, layout=pm.XL_MENU)
     machine = m4emu.M4(code, CODE)
-    hold_id = IDS[f'long_press.fs{fs}_hold']
+    hold_id = IDS[f'long_press.fs{fs}_hold' if fs > 5 else f'long_press.fs{fs}']
     settings = {21: 0, hold_id: 1}
-    seen, requests = [], []
+    seen, requests, slots = [], [], []
 
     def get_setting(m):
         pid, output = m.reg('r0'), m.reg('r1')
@@ -380,16 +383,18 @@ def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu, fs, swit
     machine.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
     machine.stub(0x28d98c0c, lambda m: m.reg('r0', 0x28470000))
     machine.stub(0x28d98c14, lambda m: m.reg('r0', 0))
-    machine.stub(0x28de05ac, lambda m: m.reg('r0', 0))
+    machine.stub(0x28de05ac, lambda m: (slots.append(m.reg('r1')), m.reg('r0', 0)))
     machine.stub(0x28d9919c, lambda m: requests.append('tuner'))
     machine.stub(long_press.XL_HANDLER + 4, lambda m: seen.append(m.read(m.reg('r0'), 8)),
                  code=bytes.fromhex('bde8f083'))
+    machine.write(XL_SWITCH_SLOTS, bytes([0, 1, 2, 3, 4, 5, 0xff, 0xff, 6, 7]))
     machine.u8(0x28470000 + 4 + switch * 2, 2)
 
     for kind in (1, 5, 2):
         machine.write(EVENT, bytes([1, 17 + switch, 0, 0]) + struct.pack('<I', kind))
         machine.call(CODE + symbols['xl_hold_event'], EVENT, OBJ, 0)
     assert requests == ['tuner']
+    assert set(slots) == {slot}
     assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == [(17 + switch, 2)]
 
 

@@ -202,13 +202,6 @@ snaps_ready:
     mov r0, r10
     pop {r3-r11, pc}
 
-.thumb_func
-snaps_reset:                        @ before stock rebuilds the manager's records: bank A live and no bank B, a file's staged B kept
-    adr.w r0, snaps_data
-    movs r1, #0
-    strh r1, [r0]
-    bx lr
-
 snaps_loaded:                       @ before the preset parser fills the records: bank A, and bank B from the file or anew
     adr.w r0, snaps_data
     movs r1, #0

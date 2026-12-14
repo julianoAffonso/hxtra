@@ -81,8 +81,6 @@ XL = types.SimpleNamespace(record=0x278, native=4, extra=4, cur=0xa03, prev=0xa0
                                          (0x28deb86c, 0x28de8dcc), (0x28deb890, 0x28de8dcc)),
                            # after a paste onto the current snapshot and after the snapshot reset: a recall, never a flip
                            recall_sites=((0x28dd2008, 0x28de8dcc), (0x28dc43be, 0x28de8dcc)),
-                           # the parser (a load, or HX Edit's edit buffer) and the snapshot reset replace bank B's preset
-                           rebuilds=((0x28dea140, bytes.fromhex('2de9f04f')), (0x28de7a60, bytes.fromhex('2de9f04f'))),
                            snapshot_button=(0x28dd987c, 0x28de8dcc),
                            snapshot_mode_branch=(0x28dd988c, bytes.fromhex('7ff44fae'), 0x28dd952e, 0x28dd9890),
                            next_cur=(0x28dd992a, 0x28de958c), prev_cur=(0x28dd975a, 0x28de958c),
@@ -220,8 +218,6 @@ def apply_xl(p):
     for (site, stock), handler in ((XL_PLAY_LOOKUP, 'snaps_xl_play_lookup'), (XL_PLAY_LOOKUP_MEDIUM, 'snaps_xl_play_lookup_medium')):
         p.expect(site, stock, 'the XL Play snapshot tile lookup')
         p.put(site, pm.bl(site, m[handler]), 'the XL Play snapshot tile lookup')
-    for fn, stock in XL.rebuilds:
-        p.chain_entry(fn, stock, before=m['snaps_reset'])
 
 
 def apply(p):

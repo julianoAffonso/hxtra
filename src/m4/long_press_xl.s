@@ -7,6 +7,7 @@
 .equ TOUCH_FIRST, 9
 .equ SWITCHES, 10                   @ codes 17..26: FS1..FS6, the two dedicated switches (7 is TAP), FS7 and FS8
 .equ STOCK_HANDLER, 0x28dd9c0d
+.equ SWITCH_SLOTS, 0x2800228c       @ stock switch -> Command Center slot: 0..5, ff, ff, 6, 7
 .equ VIEW_IS, 0x28d98ce5
 .equ REQUEST_VIEW, 0x28d98eed
 .equ REQUEST_PANEL, 0x28d98f4d
@@ -413,7 +414,8 @@ eligible:
     bne disabled
     ldr r3, =0x28d98c15
     blx r3
-    mov r1, r7
+    ldr r1, =SWITCH_SLOTS
+    ldrb r1, [r1, r7]
     ldr r3, =0x28de05ad
     blx r3
     cmp r0, #0

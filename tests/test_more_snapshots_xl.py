@@ -126,17 +126,6 @@ def test_xl_medium_tile_lookup_takes_the_bank_b_variant(m4emu, bank_b):
     assert [machine.reg(r) for r in ('r0', 'r2', 'r3', 'r12')] == [0x10, table, 0x13, 0x1c]
 
 
-def test_xl_snapshot_reset_drops_bank_b_and_keeps_a_staged_file_bank(m4emu):
-    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
-                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
-    address = 0x28e60000
-    machine = m4emu.M4(code, address)
-    data = address + symbols['snaps_data']
-    machine.write(data, bytes([1, 1, 1, 0, 1, 1, 1, 0]))
-    machine.call(address + symbols['snaps_reset'], 0x28470000, 1, 2, 3)
-    assert machine.read(data, 8) == bytes([0, 0, 1, 0, 1, 1, 1, 0])
-
-
 def xl_snapshot_patch(path):
     archive = pa.load_l6ia_from_any(path)[0]
     load = lambda index: pa.get_entry_swapped(archive, index)
@@ -149,7 +138,7 @@ def xl_snapshot_patch(path):
 
 
 @pytest.mark.firmware
-def test_xl_recalls_stay_stock_and_record_rebuilds_drop_bank_b():
+def test_xl_recalls_stay_stock_and_tile_sets_take_bank_b():
     path = os.environ.get('HX_STOMP_XL_HXF')
     if not path:
         pytest.skip('HX_STOMP_XL_HXF is not set')
@@ -158,10 +147,8 @@ def test_xl_recalls_stay_stock_and_record_rebuilds_drop_bank_b():
     module = patch.modules[ms.XL_MODULE]
     for site, stock in ms.XL.recall_sites:
         assert branch_target(site, read(site, 4)) == stock
-    for fn, _stock in ms.XL.rebuilds:
-        stub = branch_target(fn, read(fn, 4))
-        assert read(stub, 6) == bytes.fromhex('7fb5 9de80f00')     # the chain stub: push {r0-r6,lr}; ldm sp, {r0-r3}
-        assert branch_target(stub + 6, read(stub + 6, 4)) == module['snaps_reset']
+    for fn in (0x28dea140, 0x28de7a60):     # the parser and the snapshot reset stay stock: HX Edit's write-back keeps bank B
+        assert read(fn, 4) == bytes.fromhex('2de9f04f')
     assert branch_target(0x28dca876, read(0x28dca876, 4)) == module['snaps_xl_play_set']
     site, _ = ms.XL_PLAY_LOOKUP_MEDIUM
     assert branch_target(site, read(site, 4)) == module['snaps_xl_play_lookup_medium']
