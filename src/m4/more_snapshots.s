@@ -505,19 +505,22 @@ snaps_load_end_out:
     pop {r4, r5, r6, pc}
 
 snaps_match:                        @ (r4 the manager) after a swap: the incoming bank's controller entries as the outgoing bank's,
-    push {r4-r9, lr}                @ which were live, wherever their keys differ (an assignment made meanwhile); its footswitch
-    add.w r4, r4, #RECS             @ entries in the live bank's order, by key (snaps_match_switches)
-    ldrb.w r7, [r4, #CONTROLLERS - RECS]
+    add.w r0, r4, #RECS             @ which were live, wherever their keys differ (an assignment made meanwhile); its footswitch
+    adr.w r1, snaps_shadow          @ entries in the live bank's order, by key (snaps_match_switches)
+snaps_match_bank:                   @ (to, from: three records each; r4 the manager): to in step with from, the live bank
+    push {r4-r9, lr}
+    ldrb.w r7, [r4, #CONTROLLERS]
     cmp r7, #64
     it hi
     movhi r7, #64
-    ldrb.w r8, [r4, #SWITCHES - RECS]
+    ldrb.w r8, [r4, #SWITCHES]
     cmp.w r8, #SLOTS
     it hi
     movhi.w r8, #SLOTS
-    adr.w r0, snaps_data
-    ldrh.w r9, [r0, #MARKED]
-    adr.w r5, snaps_shadow
+    adr.w r2, snaps_data
+    ldrh.w r9, [r2, #MARKED]
+    mov r4, r0
+    mov r5, r1
     movs r6, #3
 snaps_match_record:
     add.w r0, r4, #0x28
@@ -889,13 +892,30 @@ snaps_saving:                       @ before a preset serializer: D until snaps_
     ldrb r2, [r1]
     adr.w r3, snaps_file_head       @ the bank this serializer's file opens in, for key 0x64's writer after it
     strb r2, [r3, #MARK]
-    cbz r2, snaps_saving_done
+    cbz r2, snaps_saving_a
     movs r2, #1
     strb r2, [r1, #SAVING]
     ldr r0, =MANAGER
     bl snaps_flip_now
 snaps_saving_done:
     pop {r3, pc}
+snaps_saving_a:                     @ bank A live: bank B, waiting, is written as it is, so in step with A first, as a flip would
+    ldrb r2, [r1, #1]               @ bring it; else a slot reassigned in A keeps B's old entry after a reload, which clears MARKED
+    cmp r2, #0
+    beq snaps_saving_done
+    push {r4, lr}
+    ldr r4, =MANAGER
+    add.w r0, r4, #4                @ the manager's lock after D, as a cross takes them
+    ldr r3, =LOCK
+    blx r3
+    adr.w r0, snaps_shadow
+    add.w r1, r4, #RECS
+    bl snaps_match_bank
+    add.w r0, r4, #4
+    ldr r3, =UNLOCK
+    blx r3
+    pop {r4, lr}
+    b snaps_saving_done
 
 snaps_saved:                        @ after it: bank B again, then D let go; keeps r4 and r5, the serializer's result in its chain
     push {r3, lr}

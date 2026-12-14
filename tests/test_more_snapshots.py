@@ -1123,6 +1123,31 @@ def test_a_load_clears_the_marks(mgr):
     assert marked(mgr) == 0
 
 
+def waiting_switches(mgr, n):
+    shadow = CODE + mgr.sym['snaps_shadow']
+    return [[(mgr.m.read(shadow + REC * i + 0x1e8 + 9 * k, 2)[0], mgr.m.read(shadow + REC * i + 0x1e8 + 9 * k, 2)[1])
+             for k in range(n)] for i in range(3)]
+
+
+@pytest.mark.parametrize('reassigned', [False, True])
+def test_a_save_in_bank_a_brings_the_waiting_bank_in_step(mgr, reassigned):
+    """The save writes bank B as it waits and a reload clears the marks, so a slot reassigned in bank A since the last flip would
+    keep bank B's old entry; the save matches bank B first, as a flip would: a reassigned slot takes A's, the others keep B's own."""
+    bank_b_waits(mgr, lambda i: [(6, 0x20 + i), (9, 0x29 + i)], lambda i: [(6, 0xa0 + i)], 2)
+    if reassigned:
+        mgr.call('snaps_removing', MGR, 6)
+    live = [mgr.rec(i) for i in range(3)]
+    mgr.selects.clear()
+    mgr.call('snaps_saving', STREAM, HEADER)
+    first = (lambda i: 0x20 + i) if reassigned else (lambda i: 0xa0 + i)
+    assert waiting_switches(mgr, 2) == [[(6, first(i)), (9, 0x29 + i)] for i in range(3)]
+    assert marked(mgr) == 0 and mgr.depth == 0 and mgr.selects == []
+    mgr.call('snaps_saved', STREAM, HEADER)
+    assert [mgr.rec(i) for i in range(3)] == live, 'bank A as it was, and no flip'
+    mgr.press(0)
+    assert [switches(mgr, i, 2) for i in range(3)] == [[(6, first(i)), (9, 0x29 + i)] for i in range(3)], 'a flip after it agrees'
+
+
 @pytest.mark.parametrize('handler', SENDS)
 def test_selects_command_center_sends_wait_out_a_serializers_flips(mgr, handler):
     """A save or HX Edit's read in bank B flips to bank A and back around the serializer (SAVING set): select's sends then would

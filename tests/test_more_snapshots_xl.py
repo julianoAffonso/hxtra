@@ -292,6 +292,42 @@ def test_xl_save_keeps_saving_through_the_flip_back(m4emu):
     assert machine.read(data, 3) == bytes([1, 1, 0])
 
 
+@pytest.mark.parametrize('reassigned', [False, True])
+def test_xl_save_in_bank_a_brings_the_waiting_bank_in_step(m4emu, reassigned):
+    selects = []
+    machine, symbols = match_machine(m4emu, lambda m: (selects.append(m.reg('r1')), m.reg('r0', 1)))
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', MATCH_MANAGER))
+    shadow = MATCH_AT + symbols['snaps_shadow']
+    machine.u8(MATCH_MANAGER + ms.XL.switches, 2)
+    for k in range(ms.XL.native):
+        machine.write(manager_record(k) + SWITCH_ENTRIES, switch_entry(0, 0xa0 + k) + switch_entry(7, 0xa8 + k))
+        machine.write(shadow + k * ms.XL.record + SWITCH_ENTRIES, switch_entry(0, 0xb0 + k) + switch_entry(0xff, 0))
+    live = [machine.read(manager_record(k), ms.XL.record) for k in range(ms.XL.native)]
+    if reassigned:
+        machine.call(MATCH_AT + symbols['snaps_removing'], MATCH_MANAGER, 0)
+    machine.call(MATCH_AT + symbols['snaps_saving'])
+    for k in range(ms.XL.native):
+        first = 0xa0 + k if reassigned else 0xb0 + k
+        assert machine.read(shadow + k * ms.XL.record + SWITCH_ENTRIES, 18) == switch_entry(0, first) + switch_entry(7, 0xa8 + k)
+    assert machine.read(MATCH_AT + symbols['snaps_data'] + 8, 2) == bytes(2)
+    machine.call(MATCH_AT + symbols['snaps_saved'])
+    assert [machine.read(manager_record(k), ms.XL.record) for k in range(ms.XL.native)] == live
+    assert selects == [] and machine.read(MATCH_AT + symbols['snaps_data'], 3) == bytes([0, 1, 0])
+
+
+def test_xl_save_in_bank_a_without_bank_b_changes_nothing(m4emu):
+    machine, symbols = match_machine(m4emu)
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', MATCH_MANAGER))
+    machine.u8(MATCH_AT + symbols['snaps_data'] + 1, 0)
+    machine.u8(MATCH_MANAGER + ms.XL.switches, 1)
+    machine.write(manager_record(0) + SWITCH_ENTRIES, switch_entry(3, 0x33))
+    size = symbols['snaps_staged'] + ms.XL.extra * ms.XL.record
+    before = machine.read(MATCH_AT, size), machine.read(manager_record(0), ms.XL.native * ms.XL.record)
+    machine.call(MATCH_AT + symbols['snaps_saving'])
+    machine.call(MATCH_AT + symbols['snaps_saved'])
+    assert (machine.read(MATCH_AT, size), machine.read(manager_record(0), ms.XL.native * ms.XL.record)) == before
+
+
 @pytest.mark.firmware
 def test_xl_removal_and_select_sends_are_hooked():
     path = os.environ.get('HX_STOMP_XL_HXF')
