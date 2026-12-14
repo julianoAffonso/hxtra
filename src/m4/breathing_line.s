@@ -12,7 +12,7 @@
 .equ STRIPS_A_SEGMENT, 20
 .equ FRAME_MS, 25
 .equ HOME_GONE_MS, 1000             @ no Home paint for this long: another view is up, so no more repaint requests
-.equ FLIP_WAIT_MS, 50               @ XL: two LCD frames at 40 Hz or faster; past it the paint goes ahead as stock
+.equ FLIP_WAIT_MS, 50               @ XL: two LCD frames if the panel runs at 40 Hz or faster (unknown); past it the paint goes ahead as stock
 .equ START_MS, 2000                 @ after the first Home paint: a second after bpm.s shows, as both at once glitch at boot
 .equ CENTRE, 632                    @ the line's middle, strip 39.5, in 1/16 strips as every distance below
 .equ EYE_CORE, 4 * 16               @ Cylon's eye: full on this far either side of its centre
