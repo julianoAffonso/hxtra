@@ -196,3 +196,113 @@ def test_xl_snapshot_blink_keeps_the_bank_b_tile_lit(m4emu):
         shown.append(sets[1])
     assert shown[0] == shown[1] != lit
     assert shown[0] >= len(names)
+
+
+MATCH_AT, MATCH_MANAGER = 0x28e60000, 0x28470000
+SWITCH_ENTRIES, CONTROLLER_ENTRIES = 0x1e8, 0x28
+
+
+def switch_entry(slot, value):
+    return bytes([slot]) + bytes([value]) * 8
+
+
+def match_machine(m4emu, select=lambda m: m.reg('r0', 1)):
+    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
+                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
+    machine = m4emu.M4(code, MATCH_AT)
+    machine.stub(ms.XL.select, select)
+    machine.stub(ms.XL.redraw)
+    machine.u8(MATCH_AT + symbols['snaps_data'] + 1, 1)     # bank B already made: the flip only swaps
+    return machine, symbols
+
+
+def manager_record(k):
+    return MATCH_MANAGER + 0xc + k * ms.XL.record
+
+
+def flip(machine, symbols):
+    machine.call(MATCH_AT + symbols['snaps_flip'], MATCH_MANAGER, 0)
+
+
+@pytest.mark.parametrize('marked', [False, True])
+def test_xl_flip_keeps_footswitch_entries_in_step_with_the_live_bank(m4emu, marked):
+    machine, symbols = match_machine(m4emu)
+    shadow = MATCH_AT + symbols['snaps_shadow']
+    machine.u8(MATCH_MANAGER + ms.XL.switches, 2)
+    for k in range(ms.XL.native):
+        live, stored = manager_record(k), shadow + k * ms.XL.record      # bank A live; bank B saved before slot 7 was assigned
+        machine.write(live + SWITCH_ENTRIES, switch_entry(0, 0xa0 + k) + switch_entry(7, 0xa8 + k))
+        machine.write(stored + SWITCH_ENTRIES, switch_entry(0, 0xb0 + k) + switch_entry(0xff, 0))
+    if marked:
+        machine.call(MATCH_AT + symbols['snaps_removing'], MATCH_MANAGER, 0)
+    flip(machine, symbols)
+    for k in range(ms.XL.native):
+        first = 0xa0 + k if marked else 0xb0 + k     # a slot stock replaced in the live bank takes the live bank's entry
+        assert machine.read(manager_record(k) + SWITCH_ENTRIES, 18) == switch_entry(0, first) + switch_entry(7, 0xa8 + k)
+    assert machine.read(MATCH_AT + symbols['snaps_data'] + 8, 2) == bytes(2)
+
+
+def test_xl_flip_takes_the_live_banks_controller_entries_where_keys_differ(m4emu):
+    machine, symbols = match_machine(m4emu)
+    shadow = MATCH_AT + symbols['snaps_shadow']
+    machine.u8(MATCH_MANAGER + ms.XL.controllers, 2)
+    for k in range(ms.XL.native):
+        machine.write(manager_record(k) + CONTROLLER_ENTRIES, bytes([1, 0x11, 0, 0, 0, 0, k]) + bytes([2, 0x22, 0, 0, 0, 0, k]))
+        machine.write(shadow + k * ms.XL.record + CONTROLLER_ENTRIES,
+                      bytes([1, 0x55, 0, 0, 0, 0, k]) + bytes([9, 0x99, 0, 0, 0, 0, k]))
+    flip(machine, symbols)
+    for k in range(ms.XL.native):
+        assert machine.read(manager_record(k) + CONTROLLER_ENTRIES, 14) == (
+            bytes([1, 0x55, 0, 0, 0, 0, k]) + bytes([2, 0x22, 0, 0, 0, 0, k]))
+
+
+def test_xl_removal_marks_only_command_center_slots(m4emu):
+    machine, symbols = match_machine(m4emu)
+    marked = MATCH_AT + symbols['snaps_data'] + 8
+    for slot in (0, 13, 14, 0xff):
+        machine.call(MATCH_AT + symbols['snaps_removing'], MATCH_MANAGER, slot)
+    assert machine.read(marked, 2) == struct.pack('<H', 1 | 1 << 13)
+    machine.call(MATCH_AT + symbols['snaps_loaded'])
+    assert machine.read(marked, 2) == bytes(2)
+
+
+@pytest.mark.parametrize('handler', [handler for _, _, handler in ms.XL.sends])
+@pytest.mark.parametrize('saving', [0, 1])
+def test_xl_select_sends_nothing_during_a_saves_flips(m4emu, handler, saving):
+    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
+                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
+    machine = m4emu.M4(code, MATCH_AT)
+    target = next(target for _, target, name in ms.XL.sends if name == handler)
+    sent = []
+    machine.stub(target, lambda m: sent.append([m.reg(f'r{i}') for i in range(4)]))
+    machine.u8(MATCH_AT + symbols['snaps_data'] + 2, saving)
+    machine.call(MATCH_AT + symbols[handler], 10, 11, 12, 13)
+    assert sent == ([] if saving else [[10, 11, 12, 13]])
+
+
+def test_xl_save_keeps_saving_through_the_flip_back(m4emu):
+    during = []
+    machine, symbols = match_machine(m4emu, lambda m: (during.append(m.read(data + 2, 1)[0]), m.reg('r0', 1)))
+    data = MATCH_AT + symbols['snaps_data']
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', MATCH_MANAGER))
+    machine.u8(data, 1)
+    machine.call(MATCH_AT + symbols['snaps_saving'])
+    machine.call(MATCH_AT + symbols['snaps_saved'])
+    assert during == [1, 1]
+    assert machine.read(data, 3) == bytes([1, 1, 0])
+
+
+@pytest.mark.firmware
+def test_xl_removal_and_select_sends_are_hooked():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    read = reader(patch.entry0())
+    module = patch.modules[ms.XL_MODULE]
+    fn, _ = ms.XL.remove
+    stub = branch_target(fn, read(fn, 4))
+    assert read(stub, 6) == bytes.fromhex('7fb5 9de80f00')         # the chain stub: push {r0-r6,lr}; ldm sp, {r0-r3}
+    assert branch_target(stub + 6, read(stub + 6, 4)) == module['snaps_removing']
+    for site, _target, handler in ms.XL.sends:
+        assert branch_target(site, read(site, 4)) == module[handler]

@@ -81,6 +81,13 @@ XL = types.SimpleNamespace(record=0x278, native=4, extra=4, cur=0xa03, prev=0xa0
                                          (0x28deb86c, 0x28de8dcc), (0x28deb890, 0x28de8dcc)),
                            # after a paste onto the current snapshot and after the snapshot reset: a recall, never a flip
                            recall_sites=((0x28dd2008, 0x28de8dcc), (0x28dc43be, 0x28de8dcc)),
+                           # 64 controller entries of 7 bytes at a record's +0x28 and 14 footswitch entries of 9 at +0x1e8 (the
+                           # add path's mark at +0x266 follows them), with the manager's counts of each
+                           controllers=0xa01, switches=0xa02, slots=14,
+                           remove=(0x28de89d0, bytes.fromhex('2de9f04f')),
+                           # select (0x28de8dcc) is the HX Stomp's 0x28de2f90 moved by 0x5e3c, the same four sends with it
+                           sends=((0x28de93da, 0x28dec2dc, 'snaps_send_instant'), (0x28de94ae, 0x28deb788, 'snaps_send_hotkey'),
+                                  (0x28de94f2, 0x28debb5c, 'snaps_send_fire'), (0x28de9506, 0x28deb6fc, 'snaps_send_toggle')),
                            snapshot_button=(0x28dd987c, 0x28de8dcc),
                            snapshot_mode_branch=(0x28dd988c, bytes.fromhex('7ff44fae'), 0x28dd952e, 0x28dd9890),
                            next_cur=(0x28dd992a, 0x28de958c), prev_cur=(0x28dd975a, 0x28de958c),
@@ -108,7 +115,9 @@ def snapshots_inc(play_originals=(), play_variants=()):
               'SNAP_CUR': XL.cur, 'SNAP_PREV': XL.prev, 'SNAP_BUSY': XL.busy,
               'SNAP_MANAGER_GET': XL.manager_get, 'SNAP_SELECT': XL.select,
               'SNAP_RECORD_INIT': XL.record_init, 'SNAP_REDRAW': XL.redraw,
-              'SNAP_CC_DONE': XL.cc_done, 'SNAP_CC_DIRECT': XL.cc_direct, 'SNAP_CC_REMAINDER': XL.cc_remainder}
+              'SNAP_CC_DONE': XL.cc_done, 'SNAP_CC_DIRECT': XL.cc_direct, 'SNAP_CC_REMAINDER': XL.cc_remainder,
+              'SNAP_CONTROLLERS': XL.controllers, 'SNAP_SWITCHES': XL.switches, 'SNAP_SLOTS': XL.slots,
+              **{f'SNAP_{handler[11:].upper()}_SEND': target | 1 for _, target, handler in XL.sends}}
     text = ''.join(f'.equ {name}, {value:#x}\n' for name, value in values.items())
     play_originals = play_originals or (0,) * 24
     play_variants = play_variants or (0,) * 24
@@ -215,6 +224,10 @@ def apply_xl(p):
     p.put(XL.cc_range, pm.thumb_bw(XL.cc_range, m['snaps_xl_cc69']) + bytes.fromhex('00bf'), 'the XL MIDI CC 69 snapshot range')
     for site, stock in XL_PLAY_SET_CALLS:
         p.own_call(site, stock, 'the XL Play snapshot tile image', m['snaps_xl_play_set'])
+    fn, stock = XL.remove
+    p.chain_entry(fn, stock, before=m['snaps_removing'])
+    for site, stock, handler in XL.sends:
+        p.own_call(site, stock, f"the XL select's Command Center send at {site:#x}", m[handler])
     for (site, stock), handler in ((XL_PLAY_LOOKUP, 'snaps_xl_play_lookup'), (XL_PLAY_LOOKUP_MEDIUM, 'snaps_xl_play_lookup_medium')):
         p.expect(site, stock, 'the XL Play snapshot tile lookup')
         p.put(site, pm.bl(site, m[handler]), 'the XL Play snapshot tile lookup')
