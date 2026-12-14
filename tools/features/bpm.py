@@ -1,7 +1,7 @@
 """BPM: the tempo as text at the top left of the Home screen, and a beat dot that follows the TAP footswitch's ring (src/m4/bpm.s)."""
 import types
 
-from features import Setting, tap_color
+from features import Setting, gr, tap_color
 import patch_menu as pm
 
 FLAG = 'HX_BPM'
@@ -88,6 +88,7 @@ def apply(p):
         p.chain_bl(profile.tick_call, profile.sleep, after=m['bpm_tick'])
         for site in profile.store_write_calls:
             p.chain_bl(site, profile.store_write, after=m['bpm_written'])
+        gr.pedal_edit(p, None, m['bpm_view_lock'], m['bpm_view_unlock'])     # its repaints reach Pedal Edit too
         for site in profile.transition_locks:
             p.own_call(site, profile.widget_lock & ~1, f'the XL transition lock at {site:#x}', m['bpm_xl_transition_lock'])
         for site in profile.transition_syncs:

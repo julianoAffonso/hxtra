@@ -505,6 +505,18 @@ bpm_xl_transition_sync:
     pop {r4, pc}
 
 .thumb_func
+bpm_view_lock:                      @ before a Pedal Edit transition's widget lock: the view-list mutex first, as the paint task takes it
+    ldr r0, =BPM_VIEW_MUTEX
+    ldr r3, =BPM_MUTEX_LOCK
+    bx r3
+
+.thumb_func
+bpm_view_unlock:                    @ after the transition's view sync
+    ldr r0, =BPM_VIEW_MUTEX
+    ldr r3, =BPM_MUTEX_UNLOCK
+    bx r3
+
+.thumb_func
 bpm_before_xl:                      @ the XL Home callback: create once, then update the text before its widget erase pass
     push {r4-r8, lr}
     mov r6, r0

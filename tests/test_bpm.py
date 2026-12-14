@@ -10,7 +10,7 @@ import m4asm
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import bpm, footswitch_view, tuner
+from features import bpm, footswitch_view, gr, tuner
 from firmware import assert_virtual, branch_target, menu_entry0, reader, stock_e0
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -239,6 +239,33 @@ def test_xl_transition_acquires_view_lock_before_widget_lock(m4emu):
     assert machine.calls(bpm.XL.mutex_unlock)[0][0] == bpm.XL.view_mutex
 
 
+def test_xl_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
+    """BPM's repaints reach Pedal Edit, whose transitions lock widgets before the view-list mutex: the chain stubs take it first."""
+    code, symbols = m4emu.assemble('src/m4/bpm.s', features.load(), setting_ids.by_name(),
+                                   inc={'tap.inc': '.equ TAP_NOW, 0\n', 'bpm.inc': bpm.bpm_inc(bpm.XL)},
+                                   layout=pm.XL_MENU)
+    machine = m4emu.M4(code, MOD)
+    lock_cave, sync_cave = MOD + 0x40000, MOD + 0x40100
+    machine.load(lock_cave, pm.chain_cave(lock_cave, gr.WIDGET_LOCK, [MOD + symbols['bpm_view_lock']], []))
+    machine.load(sync_cave, pm.chain_cave(sync_cave, gr.VIEW_SYNC, [], [MOD + symbols['bpm_view_unlock']]))
+    for fn in (gr.MUTEX_LOCK, gr.WIDGET_LOCK, gr.VIEW_SYNC, gr.MUTEX_UNLOCK):
+        machine.stub(fn)
+    machine.call(lock_cave)
+    machine.call(sync_cave)
+    assert [(fn, regs[0]) for fn, regs in machine.log] == [
+        (gr.MUTEX_LOCK & ~1, gr.VIEW_MUTEX), (gr.WIDGET_LOCK, 0), (gr.VIEW_SYNC, 0), (gr.MUTEX_UNLOCK & ~1, gr.VIEW_MUTEX)]
+    assert (bpm.XL.view_mutex, bpm.XL.mutex_lock, bpm.XL.mutex_unlock) == (gr.VIEW_MUTEX, gr.MUTEX_LOCK, gr.MUTEX_UNLOCK)
+
+
+def test_xl_bpm_chains_pedal_edits_transitions_but_not_its_paint():
+    calls = []
+    p = types.SimpleNamespace(layout=pm.XL_MENU, chain_ptr=lambda *a, **k: calls.append(('ptr', a, k)),
+                              chain_bl=lambda *a, **k: calls.append(('bl', a, k)))
+    gr.pedal_edit(p, None, 'lock', 'unlock')
+    assert calls == [*(('bl', (site, gr.WIDGET_LOCK), {'before': 'lock'}) for site in gr.PEDAL_LOCKS),
+                     *(('bl', (site, gr.VIEW_SYNC), {'after': 'unlock'}) for site in gr.PEDAL_SYNCS)]
+
+
 def test_xl_home_paint_formats_and_draws_the_bpm_text(m4emu):
     code, symbols = m4emu.assemble('src/m4/bpm.s', features.load(), setting_ids.by_name(),
                                    inc={'tap.inc': '.equ TAP_NOW, 0\n', 'bpm.inc': bpm.bpm_inc(bpm.XL)},
@@ -400,6 +427,9 @@ def test_xl_builds_the_supported_bpm_settings(monkeypatch):
     for site in bpm.XL.store_write_calls:      # a tempo write repaints, as on the HX Stomp
         assert branch_target(site, original(site, 4)) == bpm.XL.store_write
         assert branch_target(site, read(site, 4)) != bpm.XL.store_write
+    for site in (*gr.PEDAL_LOCKS, *gr.PEDAL_SYNCS):    # BPM alone keeps Pedal Edit's transition lock order
+        assert read(site, 4) != original(site, 4), hex(site)
+    assert read(gr.PEDAL_PAINT_LIT, 4) == original(gr.PEDAL_PAINT_LIT, 4)
 
 
 def bits(f):

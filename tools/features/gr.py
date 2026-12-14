@@ -41,15 +41,15 @@ XL = types.SimpleNamespace(rx_cb_lit=0x28da90b4, rx_cb=RX_CB, redraw=0x28dbb631,
                            edit_paint_lit=0x28d99a38, edit_paint=0x28dc5939)
 # The XL's Pedal Edit view, MODE held: its tiles are where Play's are, so Play's drawing fits it
 PEDAL_PAINT_LIT, PEDAL_PAINT = 0x28d99a60, 0x28dcf911
-# Its two transitions take the widget lock, then the view-list mutex in the view sync: the paint task takes them the other way round,
-# so a view that repaints all the time could deadlock them, as Play's did (bpm.py). The mutex goes first, and is recursive.
+# Its transitions lock widgets then the view-list mutex, the paint task's reverse: the recursive mutex goes first, as for Play (bpm.py)
 PEDAL_LOCKS, PEDAL_SYNCS, WIDGET_LOCK, VIEW_SYNC = (0x28dcf876, 0x28dcf896), (0x28dcf87e, 0x28dcf89e), 0x28e2ad40, 0x28dbb67c
 VIEW_MUTEX, MUTEX_LOCK, MUTEX_UNLOCK = 0x281f5d80, 0x28e2af31, 0x28e2ad69
 
 
 def pedal_edit(p, paint, lock, unlock):
-    """paint after the XL Pedal Edit view's paint, and lock and unlock (the view-list mutex) around its transitions' locking."""
-    p.chain_ptr(PEDAL_PAINT_LIT, PEDAL_PAINT, after=paint)
+    """paint (if any) after XL Pedal Edit's paint; lock and unlock, the view-list mutex, around its transitions' locking."""
+    if paint is not None:
+        p.chain_ptr(PEDAL_PAINT_LIT, PEDAL_PAINT, after=paint)
     for site in PEDAL_LOCKS:
         p.chain_bl(site, WIDGET_LOCK, before=lock)
     for site in PEDAL_SYNCS:
