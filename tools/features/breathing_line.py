@@ -39,7 +39,9 @@ def line_inc(profile=STOMP):
         ('LINE_PLAY_Y_OFFSET', 36 if profile is XL else 0),
         ('LINE_REDRAW', profile.redraw | 1), ('LINE_CLOCK', profile.clock | 1),
         ('LINE_LOCK', profile.lock | 1), ('LINE_UNLOCK', profile.unlock | 1), ('LINE_GET', profile.get | 1),
-        ('LINE_XL', int(profile is XL)), ('LINE_SELECTED', getattr(profile, 'selected', 0))))
+        ('LINE_XL', int(profile is XL)), ('LINE_SELECTED', getattr(profile, 'selected', 0)),
+        *((('LINE_VIEW_MUTEX', gr.VIEW_MUTEX), ('LINE_MUTEX_LOCK', gr.MUTEX_LOCK), ('LINE_MUTEX_UNLOCK', gr.MUTEX_UNLOCK))
+          if profile is XL else ())))
 
 
 def apply(p):
@@ -51,6 +53,7 @@ def apply(p):
     if profile is XL:
         p.chain_ptr(profile.play_paint_lit, profile.play_paint, after=m['bl_paint_play'])
         p.chain_ptr(profile.paint_lit, profile.paint, after=m['bl_paint_edit'])
+        gr.pedal_edit(p, m['bl_paint_play'], m['bl_view_lock'], m['bl_view_unlock'])
         p.chain_bl(profile.tick, profile.sleep, after=m['bl_tick'])
         return
     p.chain_ptr(profile.play_paint_lit, profile.play_paint, after=m['bl_paint'])
