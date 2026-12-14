@@ -429,8 +429,14 @@ snaps_xl_play_set:                  @ (widget, original image): substitute the m
     bx r12
 
 .thumb_func
+snaps_xl_play_lookup_medium:        @ the Medium tiles' lookup, from r2's table
+    ldr.w r1, [r2, r6, lsl #2]
+    b snaps_xl_play_looked_up
+
+.thumb_func
 snaps_xl_play_lookup:              @ the stock indexed image lookup, then the same bank-B substitution
     ldr.w r1, [r3, r6, lsl #2]
+snaps_xl_play_looked_up:
     push {r0, r2, r3, r12, lr}
     sub sp, #4
     bl snaps_xl_play_image

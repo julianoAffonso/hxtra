@@ -4,7 +4,7 @@ A hold action per footswitch, FS1..FS5 Hold, and the virtual footswitches FS6..F
 
 ## HX Stomp XL port
 
-- **HX Stomp XL** [verified offline]: FS1..FS6 are built in and FS7..FS8 are external. The five virtual switches are FS9..FS13, on MIDI CC 20..24; XL hold actions default to Off.
+- **HX Stomp XL** [verified offline]: FS1..FS6 are built in and FS7..FS8 are external. The five virtual switches are FS9..FS13, on MIDI CC 20..24; XL hold actions default to Off. FS7/FS8 Hold act on press codes 25/26 (switches 8, 9); the dedicated switches (codes 23, 24) have no Hold; the momentary check takes the switch's Command Center slot from stock's table `0x2800228c` (0..5, ff, ff, 6, 7) [checked by emulation; untested on unit].
 
 ## As built [verified offline]
 
