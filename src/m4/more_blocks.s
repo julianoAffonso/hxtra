@@ -5,7 +5,7 @@
 @ A serial preset (routing byte | 0x10) runs row B after row A: its eight slots are bound to the SHARC positions post.0..7
 @ instead of lower.0..7, and the split and join members are skipped (splitToLower and joinToLower 0), as in a stock serial preset.
 @ Row A's own blocks then never reach post.0..7: the Merge stays at the end. The Lower Knob on the Output block turns a preset
-@ serial (right) or parallel (left): with row B empty by binding it again, else by loading the edit buffer again.
+@ serial (right) or parallel (left) in place: row B's blocks move to their new nodes as the clear's bind moves a kept looper.
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
@@ -44,7 +44,7 @@
 .equ SLOT, 0x14
 .equ SPLIT_TO_LOWER, 0xae8          @ app parameter handles
 .equ JOIN_TO_LOWER, 0xaec
-.equ SPLIT_CACHE, 0x69c             @ the last value each sender sent, which it does not send again
+.equ SPLIT_CACHE, 0x69c             @ the last value each setter was asked for, which it does not send again
 .equ JOIN_CACHE, 0x7f4
 .equ APP_PARAM, 0x28da82c1          @ (root, handle, &{u8 type, u32 value}): the app-parameter send 0x28df35e8 tail-calls
 .equ SAVE_CONT, 0x28e09041          @ the export after it stores the routing byte
@@ -67,16 +67,9 @@
 .equ OUTPUT_B, 0x13
 .equ COPY, 0x28daadb1               @ (dst, src, n): the title's copy
 .equ OUTPUT_TITLE, 0x28e3a764       @ "Output Main L/R"; the same copy takes "Input USB 5/6" (0x28dbee8e)
-.equ EXPORT_BUF, 0x2821fcc8         @ the edit buffer as 0x16 writes it out (0x28dea8b4), EXPORT_SIZE bytes (0x28dea8bc)
-.equ EXPORT_SIZE, 0x5000
-.equ EXPORT_WRITE, 0x28e1b2b1       @ (state, src, n): 0x16's writer callback, appends to the state's buffer
-.equ PRESET_MAGIC, 0x28e3da18       @ "l6-helix"
-.equ WRITE_STR, 0x28de905d          @ (writer, string)
-.equ WRITE_TABLE, 0x28deabdd        @ (writer, table): the 12 offsets
-.equ WRITE_PRESET, 0x28deacf5       @ (writer, table): the preset's sections, the offsets into the table
-.equ RECEIVE_BUF, 0x28225170        @ where 0x15 gathers a blob (0x28df0a08)
+.equ SET_SPLIT, 0x28df57f9          @ (context, path, value): splitToLower sent and cached, unless the cache holds it already
+.equ SET_JOIN, 0x28df5831           @ (context, path, value): joinToLower, the same
 .equ LOAD_EDIT_BUFFER, 0x28df03a9   @ (blob, length): 0x15's load, with its notices
-.equ MEMCPY, 0x28e24c79
 .equ MERGE_END, 8                   @ the Merge's position after column 8 (the preset's 9); 9 takes it down, path B to its own output
 .equ SELECTED, 0x28df0281           @ (0) -> the selected block's ID
 .equ PICK, 0x28df0285               @ (ID, 0): select the block, and post the change to the views
@@ -417,11 +410,16 @@ mb_load:                            @ before the blocks section's apply (the bl 
 
 .thumb_func
 mb_bind:                            @ after the clear 0x28df4a98 (r0 the context, r1 the path, r2 0 when the looper is kept): bind
-    push {r3-r9, lr}                @ row B for this preset. A kept looper stays in its slot: where its slot's binding changes, it
-    mov r4, r0                      @ moves as stock's move 0x28df3798 moves a block, its old disable to 1, then the new node and
-    mov r5, r1                      @ its disable to 0; the restore 0x28df5ab8 leaves a looper that stays put where it is
-    adr r2, serial
-    ldrb r6, [r2]
+    adr r2, context                 @ row B for this preset. A kept looper stays in its slot: where its slot's binding changes, it
+    str r0, [r2]                    @ moves as stock's move 0x28df3798 moves a block; the restore 0x28df5ab8 leaves a looper that
+    adr r2, serial                  @ stays put where it is
+    ldrb r2, [r2]
+
+move_rows:                          @ (context, path, serial): row B bound, each block whose slot's binding changes moved as stock's
+    push {r3-r9, lr}                @ move moves it: its old disable to 1, then the new node and its disable to 0
+    mov r4, r0
+    mov r5, r1
+    mov r6, r2
     adr r2, bound
     strb r6, [r2]
     movs r7, #0
@@ -552,109 +550,43 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     ldrb r0, [r0]
     cmp r0, r6
     beq 9f
+    adr r0, context
+    ldr r4, [r0]
+    cbz r4, 9f                      @ no preset loaded yet
     movs r0, #0
     ldr r3, =MODEL_LOCK
     blx r3
-    movs r7, #0
-    ldr r8, =PATH
-    ldrb.w r0, [r8, #SPLIT_KIND]
-    cbnz r0, 3f
-    addw r0, r8, #LOWER_SLOTS + SLOT_BLOCK
-    movs r1, #8
-2:  ldr r2, [r0], #SLOT
-    cbnz r2, 3f                     @ row B holds a block: the preset is loaded again
-    subs r1, #1
-    bne 2b
     adr r0, serial
     strb r6, [r0]
-    adr r0, bound
-    strb r6, [r0]
-    mov r0, r6
+    ldr r8, =PATH
+    ldrb.w r7, [r8, #SPLIT_CACHE]   @ the values the preset asked for, before the bind clears the caches
+    ldrb.w r9, [r8, #JOIN_CACHE]
+    mov r0, r4
     mov r1, r8
-    bl bind_rows
-    movs r7, #1
+    mov r2, r6
+    bl move_rows
+    cmp r7, #1                      @ sent again, 0 while serial (mb_param); 2: none since the last bind, no split to send
+    bhi 2f
+    mov r0, r4
+    mov r1, r8
+    mov r2, r7
+    ldr r3, =SET_SPLIT
+    blx r3
+2:  cmp r9, #1
+    bhi 3f
+    mov r0, r4
+    mov r1, r8
+    mov r2, r9
+    ldr r3, =SET_JOIN
+    blx r3
 3:  movs r0, #0
     ldr r3, =MODEL_UNLOCK
     blx r3
-    cbnz r7, 4f
-    mov r0, r6
-    bl reapply
-    cmp r0, #0
-    blt 9f
-4:  mov r0, r5
+    mov r0, r5
     movs r1, #0
     ldr r3, =PAGE_DRAW
     blx r3
 9:  ldr pc, =KNOB_RETURN
-
-reapply:                            @ (serial wanted): the edit buffer written out with the new flag and loaded again, as HX Edit
-    push {r4-r8, lr}                @ reads it (0x16) and writes it (0x15): row B's blocks are placed again on the positions the
-    sub sp, #0x50                   @ clear binds. [sp] the writer {state, its callback}, [sp+8] the state {length, buffer,
-    adr r1, serial                  @ size}, [sp+0x18] the offset table
-    ldrb r8, [r1]
-    strb r0, [r1]
-    ldr r3, =ENGINE
-    blx r3
-    mov r4, r0
-    ldr r3, =MODEL_LOCK
-    blx r3
-    add r0, sp, #8
-    movs r1, #0
-    movs r2, #0x40
-    ldr r3, =MEMSET
-    blx r3
-    ldr r0, =EXPORT_BUF
-    str r0, [sp, #0xc]
-    mov r0, #EXPORT_SIZE
-    str r0, [sp, #0x10]
-    add r0, sp, #8
-    str r0, [sp]
-    ldr r0, =EXPORT_WRITE
-    str r0, [sp, #4]
-    mov r0, sp
-    ldr r1, =PRESET_MAGIC
-    ldr r3, =WRITE_STR
-    blx r3
-    ldr r6, [sp, #8]                @ the header's length
-    mov r0, sp
-    add r1, sp, #0x18
-    ldr r3, =WRITE_TABLE
-    blx r3
-    mov r0, sp
-    add r1, sp, #0x18
-    ldr r3, =WRITE_PRESET
-    blx r3
-    mov r5, r0
-    cmp r5, #0
-    blt 1f
-    ldr r7, [sp, #8]                @ the blob's length
-    str r6, [sp, #8]
-    mov r0, sp
-    add r1, sp, #0x18
-    ldr r3, =WRITE_TABLE            @ the offsets, now known
-    blx r3
-1:  mov r0, r4
-    ldr r3, =MODEL_UNLOCK
-    blx r3
-    cmp r5, #0
-    blt 8f
-    ldr r0, =RECEIVE_BUF
-    ldr r1, =EXPORT_BUF
-    mov r2, r7
-    ldr r3, =MEMCPY
-    blx r3
-    ldr r0, =RECEIVE_BUF
-    mov r1, r7
-    ldr r3, =LOAD_EDIT_BUFFER
-    blx r3
-    mov r5, r0
-    cmp r5, #0
-    bge 9f
-8:  adr r1, serial                  @ not loaded: the flag as it was
-    strb r8, [r1]
-9:  mov r0, r5
-    add sp, #0x50
-    pop {r4-r8, pc}
 
 .thumb_func
 mb_title:                           @ the bl at 0x28dbee34: a title copied (dst, src, 0x11), the Output's or the Input's
@@ -826,6 +758,8 @@ step_parallel:                      @ stock's cells, one a column, and in the co
 
 .ltorg
 .balign 4
+context:                            @ the clear's context, saved by the last load's bind: the graph is its +0xc
+    .word 0
 serial:                             @ the preset being loaded is serial (the low byte)
     .word 0
 bound:                              @ row B is bound to post.0..7 (the low byte)
