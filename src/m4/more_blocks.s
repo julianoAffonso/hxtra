@@ -756,7 +756,8 @@ mb_merge:                           @ the start of the Merge's insert 0x28e09570
 .thumb_func
 mb_step:                            @ the start of the Edit view's block step 0x28dd3b64 (slot model, path, steps, 1)
     cmp r1, #0                      @ a serial preset: Input, A1..A8, B1..B8, Output, empty cells too, wrapping at the ends; a
-    bne 8f                          @ parallel one with a split: step_parallel; with no split: stock
+    bne 8f                          @ tail preset: its signal's order (tail_order), as a serial one's; a parallel one with a
+                                    @ split: step_parallel; with no split: stock
     cmp r2, #0
     beq 8f
     push {r0-r3, lr}                @ More Blocks Off and a preset with one block a column: stock
@@ -769,15 +770,20 @@ mb_step:                            @ the start of the Edit view's block step 0x
     ldrb r12, [r12]
     cmp r12, #SERIAL_MODE
     beq 0f
+    cmp r12, #TAIL_MODE
+    beq 1f
     ldr r12, =PATH
     ldrb r12, [r12, #SPLIT_KIND]
     cmp r12, #0
     bne step_parallel
     b 8f
+1:  push {r0-r3, r4-r6, lr}
+    bl tail_order
+    b 6f
 0:  push {r0-r3, r4-r6, lr}
     adr r5, snake
     movs r6, #SNAKE_N
-    movs r0, #0
+6:  movs r0, #0
     ldr r3, =SELECTED
     blx r3
     movs r4, #0
@@ -1176,6 +1182,59 @@ table_any:                          @ (the first slot's marks, n) -> r0 1 when o
 3:  movs r0, #1
     bx lr
 
+tail_order:                         @ (slot model) -> r5 the cells of a tail preset in its signal's order, r6 their count: Input,
+    push {r4, lr}                   @ A1..A(S), the Split, each span column's A and B, the Merge, row A's tail, row B's tail, the
+    adr r5, tail_steps              @ Output. S and M from the slot model's Split and Merge columns
+    ldrb r1, [r0, #SLOT_SPLIT_COL]
+    ldrb r2, [r0, #SLOT_MERGE_COL]
+    adds r2, #1
+    movs r6, #0
+    movs r3, #0                     @ the Input
+    strb r3, [r5, r6]
+    adds r6, #1
+    movs r3, #1
+1:  cmp r3, r1
+    bhi 2f
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, #1
+    b 1b
+2:  movs r3, #10                    @ the Split
+    strb r3, [r5, r6]
+    adds r6, #1
+    mov r4, r1
+3:  cmp r4, r2
+    bhs 4f
+    adds r3, r4, #1
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, r4, #11
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r4, #1
+    b 3b
+4:  movs r3, #OUTPUT_B              @ the Merge
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, r2, #1
+5:  cmp r3, #8
+    bhi 6f
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, #1
+    b 5b
+6:  adds r3, r2, #11
+7:  cmp r3, #18
+    bhi 8f
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, #1
+    b 7b
+8:  movs r3, #OUTPUT_A
+    strb r3, [r5, r6]
+    adds r6, #1
+    pop {r4, pc}
+
 tail_cell:                          @ (ID) -> r0 1 for a cell of row B's tail (B k, k >= M) in a tail preset
     subs r0, #11
     cmp r0, #8
@@ -1315,6 +1374,8 @@ want:                               @ a tail preset: stock's last {u8 type, u32 
     .word 0, 0, 0, 0
 tail_value:                         @ the {type, value} a resend sends
     .word 0, 0
+tail_steps:                         @ tail_order's cells, 20 at most
+    .space 20
 .balign 4
 zero_value:
     .word 0, 0
@@ -1907,7 +1968,25 @@ mb_move:                            @ the start of the move mode's step 0x28dd34
     beq 8f
     subs r8, r4, #1
     subs r6, r5, #1
-3:  ldr r3, =ENGINE                 @ r5 the column, r6 the target's, r8 the target's ID
+3:  cmp r4, #11                     @ r5 the column, r6 the target's, r8 the target's ID. A tail preset's row-B block stays on its
+    blo 9f                          @ side of the Merge: the span's and the tail's cells are on different positions
+    adr r0, bound
+    ldrb r0, [r0]
+    cmp r0, #TAIL_MODE
+    bne 9f
+    adr r0, tail_m
+    ldrb r0, [r0]
+    cmp r5, r0
+    ite lo
+    movlo r1, #1
+    movhs r1, #0
+    cmp r6, r0
+    ite lo
+    movlo r2, #1
+    movhs r2, #0
+    cmp r1, r2
+    bne 8f
+9:  ldr r3, =ENGINE
     blx r3
     str r0, [sp, #4]
     ldr r3, =ENGINE_LOCK

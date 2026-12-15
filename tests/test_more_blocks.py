@@ -655,10 +655,14 @@ SNAKE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9]
 SLOTS = 0x2812c590
 
 
-def step(patched, bound, selected, steps, path=0, split=0, on=1, cells=()):
+def step(patched, bound, selected, steps, path=0, split=0, on=1, cells=(), cols=None):
+    """cols: the slot model's (Split column, Merge column), the columns the Split comes before and the Merge after."""
     e0, m = patched
     emu = fresh(e0, m, on=on)
     emu.uc.mem_write(SLOTS + 0x37, b'\0' * 16)
+    if cols:
+        emu.w8(SLOTS + 0x21, cols[0])
+        emu.w8(SLOTS + 0x22, cols[1])
     for r, k in cells:
         emu.w8(SLOTS + (0x3f if r else 0x37) + k, 3)
     emu.w8(m['bound'], bound)
@@ -935,10 +939,14 @@ def test_home_rows_are_painted_with_the_top_views_slots(patched, which, ready, h
 
 
 
-def move(patched, selected, steps, cells, path=0, busy=0, check=0, result=0, on=1):
-    """cells: {column: (row A category, row B category)}; returns the calls and the slot model's rows after."""
+def move(patched, selected, steps, cells, path=0, busy=0, check=0, result=0, on=1, tail_m=None):
+    """cells: {column: (row A category, row B category)}; returns the calls and the slot model's rows after. tail_m: a tail
+    preset's Merge column."""
     e0, m = patched
     emu = fresh(e0, m, on=on)
+    if tail_m is not None:
+        emu.w8(m['bound'], 2)
+        emu.w8(m['tail_m'], tail_m)
     emu.uc.mem_write(MODEL, b'\0' * 0xa0)
     for k, (ca, cb) in cells.items():
         emu.w8(MODEL + 0x37 + k, ca)
@@ -1831,12 +1839,39 @@ def test_path_knob_leaves_a_tail_presets_merge(patched, bound, selected, to_stoc
     assert (emu.stopped == more_blocks.PATH_KNOB_FN + 4) == to_stock
 
 
-@pytest.mark.parametrize('selected, steps', [(1, 1), (8, 1), (11, -1), (4, 1), (13, 1)])
-def test_a_tail_preset_steps_as_a_parallel_one_for_now(patched, selected, steps):
-    cells = [(0, k) for k in range(8)] + [(1, 1), (1, 6)]
-    _, r_par, p_par = step(patched, 0, selected, steps, split=1, cells=cells)
-    _, r_tail, p_tail = step(patched, 2, selected, steps, split=1, cells=cells)
-    assert (r_tail, p_tail) == (r_par, p_par)
+def tail_order(s, m_col):
+    return ([0] + list(range(1, s + 1)) + [10] + [x for c in range(s, m_col) for x in (c + 1, c + 11)] + [19] +
+            list(range(m_col + 1, 9)) + list(range(m_col + 11, 19)) + [9])
+
+
+@pytest.mark.parametrize('s, m_col', [(0, 4), (1, 5), (2, 7), (0, 7), (3, 4)])
+@pytest.mark.parametrize('steps', [1, 3, -1, -2])
+def test_a_tail_preset_steps_in_its_signals_order(patched, s, m_col, steps):
+    """Input, A1..A(S), the Split, each span column's A and B, the Merge, row A's tail, row B's tail, the Output: empty cells
+    too, one cell a turn, wrapping at the ends."""
+    order = tail_order(s, m_col)
+    assert len(order) == 20 - s and sorted(order) == sorted(set(order))
+    for i, selected in enumerate(order):
+        emu, r, picked = step(patched, 2, selected, steps, split=1, cols=(s, m_col - 1))
+        want = order[(i + (1 if steps > 0 else -1)) % len(order)]
+        assert emu.stopped is None and r == 0 and picked == [(want, 0)], (selected, want, picked)
+        assert emu.r8(SLOTS + 0x20) == 0xf
+
+
+@pytest.mark.parametrize('selected, steps, cells, op', [
+    (15, 1, {4: (0, 5), 5: (0, 0)}, None),                                  # B5 (span, M 5) to B6 (tail): stopped
+    (16, -1, {4: (0, 0), 5: (0, 5)}, None),                                 # B6 (tail) to B5 (span): stopped
+    (16, 1, {5: (0, 5), 6: (0, 6)}, ('swap', ENGINE_ID, 17)),               # within the tail: as before
+    (14, 1, {3: (0, 5), 4: (0, 0)}, ('move', ENGINE_ID, 14, 15)),           # within the span
+    (5, 1, {4: (5, 0), 5: (6, 0)}, ('swap', ENGINE_ID, 6)),                 # row A across: the engine decides
+])
+def test_the_move_mode_keeps_a_tail_presets_row_b_block_on_its_side_of_the_merge(patched, selected, steps, cells, op):
+    emu, calls, rows = move(patched, selected, steps, cells, tail_m=5)
+    assert emu.stopped is None
+    if op is None:
+        assert calls == []
+    else:
+        assert op in calls
 
 
 def tail_rows(m_col):
