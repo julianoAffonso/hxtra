@@ -101,13 +101,18 @@ class Emu:
 
 
 def fresh(e0, m=None, e_live=EXTRA, on=1):
-    """on: the More Blocks setting the stubbed settings getter gives (On by default, the behaviour most tests check)."""
+    """on: the More Blocks setting the stubbed settings getter gives (On by default, the behaviour most tests check); other
+    settings it gives from emu.settings {ID: value}."""
     emu = Emu(e0)
     emu.setting = on
+    emu.settings = {}
 
     def get_value(e):
         if e.reg('r0') == MORE_BLOCKS_ID:
             e.w32(e.reg('r1') + 4, e.setting)
+            e.setreg('r0', 0)
+        elif e.reg('r0') in e.settings:
+            e.w32(e.reg('r1') + 4, e.settings[e.reg('r0')])
             e.setreg('r0', 0)
         else:
             e.setreg('r0', 0xffffffff)
@@ -327,7 +332,8 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
              (more_blocks.HOME_LAYOUT_FN, 4), (more_blocks.HOME_PICTURES_FN, 4), (more_blocks.HOME_PAINT_FN, 4),
              (more_blocks.MOVE_FN, 4), (more_blocks.PATH_KNOB_FN, 4), (more_blocks.SET_BLOCK_FN, 4),
              (more_blocks.HX_LOAD_CALL, 4), (more_blocks.HX_MOVE_CALL, 4), (more_blocks.HX_SELECT_CALL, 4),
-             (more_blocks.ENGINE_FN, 4), (more_blocks.NORM_CALL, 4), (more_blocks.MIXER_TITLE_CALL, 4)] + \
+             (more_blocks.ENGINE_FN, 4), (more_blocks.NORM_CALL, 4), (more_blocks.MIXER_TITLE_CALL, 4),
+             (more_blocks.INZ_CALL, 4)] + \
         [(c, 4) for c in more_blocks.PATH_ROW_CALLS + more_blocks.SPLIT_GONE_CALLS]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
@@ -1902,3 +1908,33 @@ def test_stocks_split_and_join_values_are_kept_in_any_preset(patched, bound):
     emu.w8(m['bound'], bound)
     param_send(emu, 0x52, 7, kind=4)
     assert (emu.r8(m['want'] + 8), emu.r32(m['want'] + 12), emu.r8(m['want_ok'])) == (4, 7, 1)
+
+
+def inz(patched, blocks, bound=2, m_col=4, on_only=0, on=()):
+    """Guitar In-Z's Auto in its loop's call: blocks {(region, index): n}, each with In-Z value n."""
+    emu, m = engine_emu(patched)
+    engine_preset(emu, m, 0, m_col, blocks, bound=bound)
+    for n in blocks.values():
+        emu.w8(BLOCKS + 0x1000 * n + 0x48, n)
+        emu.w32(BLOCKS + 0x1000 * n + 0x20, 1 if n in on else 0)
+    emu.settings[0x7f] = on_only
+    out = 0x28f13800
+    emu.w8(out, 8)
+    emu.stop_at(more_blocks.INZ_CALL + 4)
+    emu.call(more_blocks.INZ_CALL - 6, regs={'r6': CTX, 'r1': PATH, 'r7': 0, 'r5': 0})  # mla r1, r7, r5, r1; add r2, sp, #7
+    assert emu.stopped == more_blocks.INZ_CALL + 4
+    return emu.reg('r0'), emu.r8(STACK + 7)
+
+
+@pytest.mark.parametrize('blocks, bound, on_only, on, want', [
+    ({(3, 0): 5, (2, 4): 9}, 2, 0, (), (1, 5)),                 # A5 before B5
+    ({(3, 1): 6, (2, 4): 9}, 2, 0, (), (1, 6)),
+    ({(2, 4): 9}, 2, 0, (), (1, 9)),                            # only row B's tail
+    ({(1, 0): 1, (3, 0): 5, (2, 4): 9}, 2, 0, (), (1, 1)),      # a block before the Merge: stock's
+    ({(2, 1): 2, (3, 0): 5}, 2, 0, (), (1, 2)),
+    ({(3, 0): 5, (2, 4): 9}, 0, 0, (), (1, 9)),                 # a parallel preset: stock's order
+    ({(3, 0): 5, (3, 1): 6, (2, 4): 9}, 2, 1, (6, 9), (1, 6)),  # the first that is on
+    ({(3, 0): 5, (2, 4): 9}, 2, 1, (9,), (1, 9)),
+    ({}, 2, 0, (), (0, 8))])
+def test_in_z_auto_takes_a_tail_presets_row_a_tail_first(patched, blocks, bound, on_only, on, want):
+    assert inz(patched, blocks, bound, on_only=on_only, on=on) == want

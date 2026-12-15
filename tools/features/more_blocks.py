@@ -39,6 +39,7 @@ MERGE_FN, MERGE_STOCK = 0x28e09570, bytes.fromhex('2de9f04f')          # push.w 
 KNOB_SITE, KNOB_STOCK = 0x28dbff78, bytes.fromhex('092c d5d0 132c d3d0')   # cmp r4,#9; beq; cmp r4,#0x13; beq: the Lower Knob's turn
 TITLE_CALL, COPY_FN = 0x28dbee34, 0x28daadb0                             # the Output's title, copied from "Output Main L/R"
 MIXER_TITLE_CALL = 0x28dbed80                                            # the Merge's, from "Mixer"
+INZ_CALL, INZ_FN = 0x28e0016e, 0x28df5868                               # Guitar In-Z's Auto: the first block's value
 STEP_FN, STEP_STOCK = 0x28dd3b64, bytes.fromhex('f0b5 83b0')            # push {r4-r7,lr}; sub sp,#0xc: the Edit view's block step
 LAYOUT_FN, LAYOUT_STOCK = 0x28dc1634, bytes.fromhex('2de9f043')         # push.w {r4-r9,lr}: the Edit view's top half layout
 PICTURES_FN, PICTURES_STOCK = 0x28dc18f0, bytes.fromhex('2de9f04f')     # push.w {r4-r11,lr}: its slot pictures
@@ -118,6 +119,7 @@ def apply(p):
     detour(p, KNOB_SITE, KNOB_STOCK, m['mb_lower_knob'], 'block objects: the Lower Knob on the Output turns serial and parallel', pad=2)
     p.own_call(TITLE_CALL, COPY_FN, 'block objects: a serial preset\'s Output titled Serial Main L/R', m['mb_title'])
     p.own_call(MIXER_TITLE_CALL, COPY_FN, 'block objects: a tail preset\'s Merge titled Mixer + Serial', m['mb_mixer_title'])
+    p.own_call(INZ_CALL, INZ_FN, 'block objects: In-Z Auto takes a tail preset\'s row-A tail before its row-B tail', m['mb_inz'])
     p.chain_entry(LAYOUT_FN, LAYOUT_STOCK, after=m['mb_rows'])
     p.chain_entry(PICTURES_FN, PICTURES_STOCK, after=m['mb_rows'])
     p.chain_entry(EDIT_PAINT_FN, EDIT_PAINT_STOCK, before=m['mb_rows_erase'], after=m['mb_rows_draw'])
