@@ -50,7 +50,7 @@ def breathing_line_paint_hooks(layout, calls=None):
     paint_hooks = []
     patch = SimpleNamespace(layout=layout, modules={})
     patch.module = lambda path, inc: {name: name for name in (
-        'bl_paint', 'bl_paint_play', 'bl_paint_edit', 'bl_tick', 'bl_view_lock', 'bl_view_unlock')}
+        'bl_paint', 'bl_paint_play', 'bl_paint_edit', 'bl_tick', 'bl_view_lock', 'bl_view_unlock', 'bl_flip_wait')}
     patch.chain_ptr = lambda site, target, **kwargs: paint_hooks.append((site, target))
     patch.chain_bl = lambda site, target, **kwargs: (calls if calls is not None else []).append((site, target, kwargs))
     bl.apply(patch)
@@ -58,7 +58,16 @@ def breathing_line_paint_hooks(layout, calls=None):
 
 
 def test_stomp_breathing_line_keeps_its_home_paint_hook():
-    assert breathing_line_paint_hooks(pm.STOMP_MENU) == [(bl.HOME_PAINT_LIT, bl.HOME_PAINT)]
+    calls = []
+    assert breathing_line_paint_hooks(pm.STOMP_MENU, calls) == [(bl.HOME_PAINT_LIT, bl.HOME_PAINT)]
+    assert [c[0] for c in calls] == [bl.LED_TICK_CALL], 'the HX Stomp shows a frame at once: its paint loop is left alone'
+
+
+def test_xl_breathing_line_makes_the_paint_loop_wait_for_the_flip():
+    """The line's repaints come every 25 ms; on the XL a shown frame reaches the panel one or two LCD frames later (#272)."""
+    calls = []
+    breathing_line_paint_hooks(pm.XL_MENU, calls)
+    assert (bl.PAINT_WAKE, bl.PAINT_SEM_TAKE, {'after': 'bl_flip_wait'}) in calls
 
 
 def test_xl_breathing_line_paints_play_edit_and_pedal_edit_views():
@@ -133,6 +142,8 @@ def test_xl_build_hooks_edit_divider_and_tick():
     assert read(bl.XL.tick, 4) != stock(bl.XL.tick, 4)
     assert struct.unpack('<I', stock(gr.PEDAL_PAINT_LIT, 4))[0] == gr.PEDAL_PAINT
     assert read(gr.PEDAL_PAINT_LIT, 4) != stock(gr.PEDAL_PAINT_LIT, 4)
+    assert branch_target(bl.PAINT_WAKE, stock(bl.PAINT_WAKE, 4)) == bl.PAINT_SEM_TAKE
+    assert branch_target(bl.PAINT_WAKE, read(bl.PAINT_WAKE, 4)) != bl.PAINT_SEM_TAKE
     for site, original in [*((s, gr.WIDGET_LOCK) for s in gr.PEDAL_LOCKS), *((s, gr.VIEW_SYNC) for s in gr.PEDAL_SYNCS)]:
         assert branch_target(site, stock(site, 4)) == original
         assert branch_target(site, read(site, 4)) != original
@@ -186,6 +197,58 @@ def test_xl_build_with_gr_hands_the_line_its_middle_divider_word(monkeypatch):
                     {'HX_BREATHING_LINE': '1', 'HX_GR': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
     gr_module = seen[gr.MODULE][0]
     assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == f'.equ GR_SHOWN, {gr_module["gr_line_middle"]:#x}\n'
+
+
+PAINT_SEMAPHORE = 0x281f5764         # what the XL repaint request gives and the paint loop takes
+
+
+@pytest.mark.firmware
+def test_xl_paint_loop_paints_again_without_waiting_for_the_flip():
+    """The stock loop: take the request, paint, show, start the copy into the next buffer, take the next request. Nothing waits
+    for the panel, so a frame shown late can still be on it when the loop paints the buffer after next."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stock = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    assert stock(bl.PAINT_WAKE - 2, 2) == bytes.fromhex('5846')                 # mov r0, fp
+    assert struct.unpack('<I', stock(0x28dbb240, 4))[0] == PAINT_SEMAPHORE       # fp's literal
+    assert branch_target(bl.PAINT_WAKE, stock(bl.PAINT_WAKE, 4)) == bl.PAINT_SEM_TAKE
+    assert struct.unpack('<I', stock(0x28dbb678, 4))[0] == PAINT_SEMAPHORE       # the request (0x28dbb630) gives it
+    assert branch_target(0x28dbb1b4, stock(0x28dbb1b4, 4)) == SHOW               # show the painted buffer
+    assert branch_target(0x28dbb1cc, stock(0x28dbb1cc, 4)) == 0x28da4294         # copy it into the next
+    assert stock(0x28dbb1d6, 2) == bytes.fromhex('8fe7')                         # b 0x28dbb0f8: back to the take
+
+
+SHOW, LCD_IRQ = 0x28d9b420, 0x28d9acb0
+UPBASE_WRITE, LCD_EVENT, LCD_IRQ_OFF = 0x28da290c, 0x28d9ac34, 0x28da2978
+
+
+@pytest.mark.firmware
+def test_xl_shown_frame_reaches_the_panel_at_the_second_lcd_interrupt(m4emu):
+    """The stock XL show only marks the frame pending; the LCD interrupt writes it to UPBASE, which the panel loads at the
+    next frame, the interrupt after. The HX Stomp writes UPBASE in the show itself (0x28d9f990)."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stock = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    m = m4emu.M4(stock(SHOW, 0x50), SHOW)
+    m.load(LCD_IRQ, stock(LCD_IRQ, 0x90))
+    for fn in (0x28da2930, 0x28da2964, 0x28da2948, UPBASE_WRITE, LCD_EVENT, LCD_IRQ_OFF):
+        m.stub(fn)
+    fb = 0x28d1f650 + 0x25800
+    m.write(LCD_UP, bytes([1, 1]))
+
+    def state():
+        return tuple(m.read(LCD_PENDING, 3))
+    m.call(SHOW, fb)
+    assert m.u32(bl.LCD + 0x24) == fb and state() == (1, 0, 0) and m.calls(UPBASE_WRITE) == []
+    m.call(LCD_IRQ)
+    assert state() == (0, 1, 0) and [regs[0] for regs in m.calls(UPBASE_WRITE)] == [fb]
+    m.log.clear()
+    m.call(LCD_IRQ)
+    assert state() == (0, 0, 1) and m.calls(UPBASE_WRITE) == []
+    m.call(LCD_IRQ)
+    assert state() == (0, 0, 0) and len(m.calls(LCD_IRQ_OFF)) == 1
 
 
 # --- the handlers, run in unicorn: a model of each first ---
@@ -415,6 +478,67 @@ def test_xl_play_animation_requests_both_display_lists(line_xl):
     for _ in range(25):
         line_xl.call('bl_tick')
     assert [args[:2] for args in line_xl.m.calls(bl.XL.redraw)] == [(1, 1)]
+
+
+LCD_UP, LCD_PENDING, LCD_WRITTEN = bl.LCD, bl.LCD + bl.LCD_FLIP, bl.LCD + bl.LCD_FLIP + 1
+
+
+class Flips:
+    """The XL display state as the LCD interrupt moves a shown frame on: (pending, written) after each sleep of the wait."""
+
+    def __init__(self, line, states, up=(1, 1)):
+        self.line, self.states, self.sleeps = line, list(states), []
+        line.m.write(LCD_UP, bytes(up))
+        self.set(self.states.pop(0) if self.states else (0, 0))
+        line.m.stub(bl.XL.sleep, self.sleep)
+
+    def set(self, state):
+        self.line.m.write(LCD_PENDING, bytes(state))
+
+    def sleep(self, m):
+        self.sleeps.append(m.reg('r0'))
+        if self.states:
+            self.set(self.states.pop(0))
+
+
+def test_xl_flip_wait_returns_at_once_when_the_last_frame_is_on_the_panel(line_xl):
+    flips = Flips(line_xl, [(0, 0)])
+    line_xl.call('bl_flip_wait')
+    assert flips.sleeps == []
+
+
+def test_xl_flip_wait_sleeps_until_the_frame_is_loaded(line_xl):
+    """Pending until the next LCD interrupt writes it to UPBASE, then written until the one after loads it."""
+    flips = Flips(line_xl, [(1, 0), (1, 0), (0, 1), (0, 1), (0, 0)])
+    line_xl.call('bl_flip_wait')
+    assert flips.sleeps == [1000] * 4
+
+
+def test_xl_flip_wait_gives_up_after_its_limit(line_xl):
+    flips = Flips(line_xl, [(1, 0)])
+    line_xl.call('bl_flip_wait')
+    assert flips.sleeps == [1000] * 50
+
+
+@pytest.mark.parametrize('up', [(0, 1), (1, 0), (0, 0)])
+def test_xl_flip_wait_does_not_wait_while_the_panel_is_down(line_xl, up):
+    """No LCD interrupt runs to clear a pending frame: waiting would only slow every paint."""
+    flips = Flips(line_xl, [(1, 1)], up=up)
+    line_xl.call('bl_flip_wait')
+    assert flips.sleeps == []
+
+
+def test_xl_paint_loop_waits_for_its_request_then_the_flip(line_xl):
+    """Through the chain stub the build puts at the loop's semaphore take: the take, then the wait; the take's result kept."""
+    m = line_xl.m
+    cave = MOD + 0x40000
+    m.load(cave, pm.chain_cave(cave, bl.PAINT_SEM_TAKE, [], [MOD + line_xl.sym['bl_flip_wait']]))
+    m.stub(bl.PAINT_SEM_TAKE, lambda m: m.reg('r0', 7))
+    flips = Flips(line_xl, [(1, 0), (0, 0)])
+    m.log.clear()
+    assert m.call(cave, PAINT_SEMAPHORE) == 7
+    assert [(fn, regs[0]) for fn, regs in m.log] == [(bl.PAINT_SEM_TAKE, PAINT_SEMAPHORE), (bl.XL.sleep, 1000)]
+    assert flips.sleeps == [1000]
 
 
 def test_stomp_animation_requests_the_home_display_list(line):
