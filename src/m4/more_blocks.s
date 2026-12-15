@@ -205,6 +205,11 @@
 .equ Z_HIDDEN, 24                   @ in a desc: after the three places (x, top, w, h)
 .equ Z_ROW_B, 32                    @ row B's line: its offset in the view, x, top, w, h
 .equ Z_OUTPUT, 42                   @ the Output's picture: its offset, x, y
+.equ Z_TAIL, 48                     @ a tail chain's left turn at x0 + dx * M, and the view's eight slot widgets' offset
+.equ T_NODES, 4 * RECT              @ a tail chain: its four rectangles, their nodes, then its state: the M they are placed for
+.equ T_STATE, 4 * RECT + 4 * NODE   @ (0: to be placed at the next paint), all of row B's pictures to be drawn again, shown
+.equ IMG_NODE, 0x20                 @ an image widget's node
+.equ HOME_SLOTS, 0x634              @ the top view's eight slot widgets, 0x24 each
 
 .equ ENGINE, 0x28d92a99             @ () -> the engine the UI's block requests take
 .equ ENGINE_LOCK, 0x28e0eb9d        @ (engine): held by the move mode around its requests (it nests)
@@ -1511,6 +1516,12 @@ mb_rows:                            @ after the Edit view's layout 0x28dc1634 an
     adr r2, z_nodes
     adr r3, z_edit
     bl serial_lines
+    sub r0, r7, #EDIT_SLOTS + 8 * IMG
+    adr r1, tz_rel
+    ldr r2, [r1]
+    add r1, r2
+    adr r3, z_edit
+    bl tail_lines
     ldr r3, =W_UNLOCK
     blx r3
     add sp, #4
@@ -1618,6 +1629,240 @@ setup_lines:                        @ (three rectangles, their nodes, their plac
 2:  pop {r4-r7, pc}
 
 
+tail_shown:                         @ -> r0 1 for a tail preset with a split
+    adr r0, bound
+    ldrb r0, [r0]
+    cmp r0, #TAIL_MODE
+    bne 1f
+    ldr r0, =SLOT_MODEL
+    ldrb r0, [r0, #SLOT_SPLIT]
+    cmp r0, #0
+    it ne
+    movne r0, #1
+    bx lr
+1:  movs r0, #0
+    bx lr
+
+tail_lines:                         @ (view, the tail chain's rectangles, -, desc), in a layout under the widget lock. A tail preset
+    push {r4-r8, lr}                @ with a split is drawn as one chain past the Merge: row A's line on down the right, back along
+    mov r4, r0                      @ the gap to just past the Merge, down into row B and on to the Output, moved down to row B;
+    mov r5, r1                      @ the Split, the Merge and stock's row-B line (the span's) stay. Lines placed for another M are
+    mov r6, r3                      @ hidden and shrunk here and placed at the next paint (tail_draw): moved while shown, a line's
+    ldr r0, [r5, #-4]               @ damage would be the box around its old and new places, which the next erase blacks out
+    cbnz r0, 2f
+    movs r0, #1
+    str r0, [r5, #-4]
+    movs r7, #0
+1:  movs r0, #RECT                  @ set up once: hidden, at (0, 0) and of no size
+    mla r8, r7, r0, r5
+    movs r0, #NODE
+    mla r1, r7, r0, r5
+    add r1, #T_NODES
+    mov r0, r8
+    ldr r3, =RECT_INIT
+    blx r3
+    mov r0, r8
+    movs r1, #6
+    ldr r3, =RECT_LAYER
+    blx r3
+    mov r0, r8
+    ldr r1, =LINE_GREY
+    ldr r3, =RECT_COLOR
+    blx r3
+    mov r0, r8
+    movs r1, #0
+    ldr r3, =RECT_SHOW
+    blx r3
+    adds r7, #1
+    cmp r7, #4
+    bne 1b
+2:  bl tail_shown
+    cbz r0, 6f
+    adr r0, tail_m
+    ldrb r7, [r0]
+    ldrb r0, [r5, #T_STATE]
+    cmp r0, r7
+    bne 4f
+    movs r8, #1                     @ placed for this M: shown
+    b 5f
+4:  movs r0, #0                     @ to be placed at the next paint, with every row-B picture drawn again then
+    strb r0, [r5, #T_STATE]
+    movs r0, #1
+    strb r0, [r5, #T_STATE + 1]
+    movs r8, #0
+5:  movs r7, #0
+51: movs r0, #RECT
+    mla r0, r7, r0, r5
+    mov r1, r8
+    ldr r3, =RECT_SHOW
+    blx r3
+    cmp r8, #0
+    bne 52f
+    movs r0, #RECT
+    mla r0, r7, r0, r5
+    movs r1, #0
+    movs r2, #0
+    ldr r3, =RECT_SIZE
+    blx r3
+52: adds r7, #1
+    cmp r7, #4
+    bne 51b
+    strb r8, [r5, #T_STATE + 2]
+    ldrh r0, [r6, #Z_OUTPUT]        @ the Output down on row B: every layout puts it back on row A
+    add r0, r4
+    ldrh r1, [r6, #Z_OUTPUT + 2]
+    ldrh r2, [r6, #Z_OUTPUT + 4]
+    ldr r3, =IMG_POS
+    blx r3
+    pop {r4-r8, pc}
+6:  ldrb r0, [r5, #T_STATE + 2]     @ not a tail preset: hidden where they are; once shown, row B's pictures are drawn again at
+    cbz r0, 8f                      @ the next paint, as their erase blacks out what they covered
+    movs r0, #0
+    strb r0, [r5, #T_STATE + 2]
+    movs r0, #1
+    strb r0, [r5, #T_STATE + 1]
+    movs r7, #0
+7:  movs r0, #RECT
+    mla r0, r7, r0, r5
+    movs r1, #0
+    ldr r3, =RECT_SHOW
+    blx r3
+    adds r7, #1
+    cmp r7, #4
+    bne 7b
+8:  pop {r4-r8, pc}
+
+tail_draw:                          @ (fb, view, the tail chain's rectangles, desc), after the paint under the widget lock: the chain
+    push {r4-r9, lr}                @ placed if a layout asked for it and drawn, then the pictures under it drawn again: row B's from
+    mov r4, r0                      @ the Merge on and the Output (all of row B's once after the chain moved or went)
+    mov r5, r1
+    mov r6, r2
+    mov r7, r3
+    ldr r0, [r6, #-4]
+    cmp r0, #0
+    beq 9f
+    bl tail_shown
+    mov r8, r0
+    cmp r8, #0
+    beq 5f
+    ldrb r0, [r6, #T_STATE]
+    cbnz r0, 3f
+    mov r0, r6
+    mov r1, r7
+    bl place_tail
+3:  add r0, r6, #T_NODES
+    movs r1, #4
+    bl mark_dirty
+    mov r0, r4
+    mov r1, r6
+    movs r2, #4
+    ldr r3, =RECT_DRAW
+    bl paint_lines
+5:  ldrb r0, [r6, #T_STATE + 1]
+    movs r9, #0
+    cbnz r0, 6f
+    cmp r8, #0
+    beq 9f
+    adr r0, tail_m
+    ldrb r9, [r0]
+6:  movs r0, #0
+    strb r0, [r6, #T_STATE + 1]
+    ldrh r8, [r7, #Z_TAIL + 4]
+    add r8, r5
+7:  cmp r9, #8
+    bhs 8f
+    movs r0, #IMG
+    mla r0, r9, r0, r8
+    bl redraw
+    adds r9, #1
+    b 7b
+8:  ldrh r0, [r7, #Z_OUTPUT]
+    add r0, r5
+    bl redraw
+9:  pop {r4-r9, pc}
+
+redraw:                             @ (image widget) with r4 the fb: drawn again, its node marked dirty first
+    ldr r1, [r0, #IMG_NODE]
+    cbz r1, 1f
+    movs r2, #1
+    strb.w r2, [r1, #NODE_DIRTY]
+    mov r2, r0
+    mov r0, r4
+    mov r1, r4
+    ldr r3, =IMG_DRAW
+    bx r3
+1:  bx lr
+
+place_tail:                         @ (the tail chain's rectangles, desc): its four lines placed for M and shown: the right turn
+    push {r4-r11, lr}               @ (the serial chain's), back along the gap, the left turn 2 or 3 px past the Merge's picture
+    mov r4, r0                      @ and row B's tail on to the Output's place
+    mov r5, r1
+    adr r0, tail_m
+    ldrb r6, [r0]
+    strb r6, [r4, #T_STATE]
+    ldrh r0, [r5, #Z_TAIL]
+    ldrh r1, [r5, #Z_TAIL + 2]
+    mla r7, r6, r1, r0              @ the left turn's x
+    ldrh r8, [r5, #20]              @ the lines' width (the serial left turn's)
+    ldrh r9, [r5, #10]              @ the gap's top
+    ldrh r10, [r5, #Z_ROW_B + 4]    @ row B's line's top
+    ldrh r11, [r5]                  @ the right turn's x
+    mov r0, r4
+    ldrh r1, [r5]
+    ldrh r2, [r5, #2]
+    ldrh r3, [r5, #4]
+    ldrh r12, [r5, #6]
+    bl set_rect
+    add r0, r4, #RECT
+    mov r1, r7
+    mov r2, r9
+    add r3, r11, r8
+    sub r3, r3, r7
+    mov r12, r8
+    bl set_rect
+    add r0, r4, #2 * RECT
+    mov r1, r7
+    mov r2, r9
+    mov r3, r8
+    sub r12, r9, r10
+    add r12, r8
+    bl set_rect
+    add r0, r4, #3 * RECT
+    mov r1, r7
+    mov r2, r10
+    ldrh r3, [r5, #Z_OUTPUT + 2]
+    sub r3, r3, r7
+    mov r12, r8
+    bl set_rect
+    movs r0, #1
+    strb r0, [r4, #T_STATE + 2]
+    pop {r4-r11, pc}
+
+set_rect:                           @ (rectangle, x, top, w; r12 h): placed, then sized (no damage from where it was: it has no
+    push {r4-r6, lr}                @ size), then shown
+    mov r4, r0
+    mov r5, r3
+    mov r6, r12
+    ldr r3, =RECT_POS
+    blx r3
+    mov r0, r4
+    mov r1, r5
+    mov r2, r6
+    ldr r3, =RECT_SIZE
+    blx r3
+    mov r0, r4
+    movs r1, #1
+    ldr r3, =RECT_SHOW
+    blx r3
+    pop {r4-r6, pc}
+
+.ltorg
+.balign 4
+tz_rel:                             @ the tail chains' data from here: the code before it has grown past an adr's reach
+    .word tz_lines - tz_rel
+home_tz_rel:
+    .word home_tz_lines - home_tz_rel
+
 show_ours:                          @ (picture, -, y) on our widget r6 at column r4's x (r10 the first column's, r11 the step), shown
     push {r0, r2, r3, lr}           @ placed before its picture is set: a widget set up at (0, 0) and given a size first would
     mul r1, r4, r11                 @ damage everything from (0, 0) to its place when it moves there
@@ -1670,13 +1915,22 @@ mb_rows_erase:                      @ before the Edit view top half's paint 0x28
     ldr r0, [sp]
     ldr r3, =RECT_ERASE
     adr r1, z_lines
+    movs r2, #3
+    bl paint_lines
+    ldr r0, [sp]
+    ldr r3, =RECT_ERASE
+    adr r1, tz_rel
+    ldr r2, [r1]
+    add r1, r2
+    movs r2, #4
     bl paint_lines
     pop {r0, r1, r4, pc}
 
 .thumb_func
 mb_rows_draw:                       @ after it: ours drawn over stock's, every paint: stock's erase of a widget it moves or hides
-    push {r4, lr}                   @ can blank ours, which would stay blank while nothing marks them dirty
-    mov r4, r0
+    push {r4, r5, r6, lr}           @ can blank ours, which would stay blank while nothing marks them dirty. The lines first, so
+    mov r4, r0                      @ our cells' pictures go over a tail chain's
+    mov r5, r1
     adr r0, row_nodes
     movs r1, #8
     bl mark_dirty
@@ -1684,18 +1938,26 @@ mb_rows_draw:                       @ after it: ours drawn over stock's, every p
     movs r1, #3
     bl mark_dirty
     mov r0, r4
+    ldr r3, =RECT_DRAW
+    adr r1, z_lines
+    movs r2, #3
+    bl paint_lines
+    mov r0, r4
+    mov r1, r5
+    adr r2, tz_rel
+    ldr r3, [r2]
+    add r2, r3
+    adr r3, z_edit
+    bl tail_draw
+    mov r0, r4
     ldr r3, =IMG_DRAW
     adr r1, row_widgets
     bl paint_rows
-    mov r0, r4
-    ldr r3, =RECT_DRAW
-    adr r1, z_lines
-    bl paint_lines
     ldr r3, =W_UNLOCK               @ mb_rows_erase's; row_numbers takes the model's lock, outside the widget lock
     blx r3
     mov r0, r4
     bl row_numbers
-    pop {r4, pc}
+    pop {r4, r5, r6, pc}
 
 row_numbers:                        @ (fb): dsp_meter's numbers on the row-A blocks ours show, as it draws them on stock's slots
     push {r4-r8, lr}                @ (it draws only those: each column's row-B block when there is one); nothing without it
@@ -1764,14 +2026,15 @@ row_numbers:                        @ (fb): dsp_meter's numbers on the row-A blo
 9:  add sp, #32
     pop {r4-r8, pc}
 
-paint_lines:                        @ (fb, three rectangles with their ready word before them, -, the widget call)
+paint_lines:                        @ (fb, n rectangles with their ready word before them, n, the widget call)
     push {r4-r7, lr}
+    movs r7, #RECT
+    mla r7, r2, r7, r1
     ldr r2, [r1, #-4]
     cbz r2, 2f
     mov r5, r0
     mov r6, r3
     mov r4, r1
-    add r7, r1, #3 * RECT
     ldr r3, =W_LOCK
     blx r3
 1:  mov r0, r5
@@ -1800,6 +2063,14 @@ mb_home_erase:                      @ before the top view's paint 0x28dca358 (fb
     ldr r0, [sp]
     ldr r3, =RECT_ERASE
     adr r1, home_z_lines
+    movs r2, #3
+    bl paint_lines
+    ldr r0, [sp]
+    ldr r3, =RECT_ERASE
+    adr r1, home_tz_rel
+    ldr r2, [r1]
+    add r1, r2
+    movs r2, #4
     bl paint_lines
 9:  pop {r0, r1, r4, pc}
 
@@ -1815,13 +2086,21 @@ mb_home_draw:                       @ ours drawn every paint of the slots, as th
     movs r1, #3
     bl mark_dirty
     ldr r0, [sp]
+    ldr r3, =RECT_DRAW
+    adr r1, home_z_lines
+    movs r2, #3
+    bl paint_lines
+    ldr r0, [sp]
+    ldr r1, [sp, #4]
+    adr r2, home_tz_rel
+    ldr r3, [r2]
+    add r2, r3
+    adr r3, z_home
+    bl tail_draw
+    ldr r0, [sp]
     ldr r3, =IMG_DRAW
     adr r1, home_widgets
     bl paint_rows
-    ldr r0, [sp]
-    ldr r3, =RECT_DRAW
-    adr r1, home_z_lines
-    bl paint_lines
 9:  ldr r3, =W_UNLOCK               @ mb_home_erase's
     blx r3
     pop {r0, r1, r4, pc}
@@ -1921,6 +2200,12 @@ mb_home_rows:                       @ after the top view's layout 0x28dc9638 and
     adr r2, home_z_nodes
     adr r3, z_home
     bl serial_lines
+    mov r0, r9
+    adr r1, home_tz_rel
+    ldr r2, [r1]
+    add r1, r2
+    adr r3, z_home
+    bl tail_lines
     ldr r3, =W_UNLOCK
     blx r3
     pop {r4-r11, pc}
@@ -2437,6 +2722,7 @@ z_edit:                             @ the Edit view's chain: right turn, the lin
     .hword EDIT_SPLIT_ICON, EDIT_SPLIT_DOT, EDIT_MERGE_ICON, EDIT_MERGE_DOT
     .hword EDIT_ROW_B_LINE, Z_LEFT, ROW_B_LINE_TOP, OUTPUT_X - Z_LEFT, 2
     .hword EDIT_OUTPUT_ICON, OUTPUT_X, ROW_B_Y
+    .hword 27, SLOT_DX, EDIT_SLOTS                                          @ a tail chain: left turn at 34 (M - 1) + 61
 z_home:                             @ the top view's, 1 px lines: row A's ends at x 247 under the Output (x 72, w 176)
     .hword HOME_Z_RIGHT, HOME_A_LINE_TOP, 1, HOME_A_LINE_TOP - HOME_GAP_TOP + 1
     .hword HOME_Z_LEFT, HOME_GAP_TOP, HOME_Z_RIGHT + 1 - HOME_Z_LEFT, 1
@@ -2444,6 +2730,7 @@ z_home:                             @ the top view's, 1 px lines: row A's ends a
     .hword HOME_SPLIT_ICON, HOME_SPLIT_ALT, HOME_MERGE_ICON, HOME_MERGE_ALT
     .hword HOME_ROW_B_LINE, HOME_Z_LEFT, HOME_B_LINE_TOP, HOME_OUTPUT_X - HOME_Z_LEFT, 1
     .hword HOME_OUTPUT_ICON, HOME_OUTPUT_X, HOME_B_Y
+    .hword 82, HOME_DX, HOME_SLOTS                                          @ left turn at 20 (M - 1) + 102
 .balign 4
 z_ready:
     .word 0
@@ -2463,6 +2750,22 @@ home_widgets:
     .space 8 * IMG
 home_nodes:
     .space 8 * NODE
+tz_ready:                           @ the Edit view's tail chain: set up
+    .word 0
+tz_lines:                           @ its four lines, their nodes, its state (T_STATE)
+    .space 4 * RECT
+tz_nodes:
+    .space 4 * NODE
+tz_state:
+    .word 0
+home_tz_ready:                      @ the top view's
+    .word 0
+home_tz_lines:
+    .space 4 * RECT
+home_tz_nodes:
+    .space 4 * NODE
+home_tz_state:
+    .word 0
 .ltorg
 .balign 4
 e_objs:

@@ -1152,12 +1152,12 @@ def test_a_serial_preset_is_drawn_as_one_chain(patched):
     assert emu.r32(m['z_ready']) == 1
 
 
-@pytest.mark.parametrize('bound, split', [(0, 1), (1, 0), (0, 0), (2, 1)])
+@pytest.mark.parametrize('bound, split', [(0, 1), (1, 0), (0, 0)])
 def test_other_presets_keep_stocks_lines(patched, bound, split):
     emu, m, state, order, lines = z(patched, bound, split, ready=1)
     assert [ln.get('show') for ln in lines] == [0, 0, 0]
     assert all(EDIT_TOP + off not in state for off in Z_HIDDEN + [0x224, 0x34c])
-    assert not any(n == 'init' for kind, n, w in order if kind == 'rect')
+    assert not any(n == 'init' and m['z_lines'] <= w < m['z_lines'] + 3 * 0x1c for kind, n, w in order if kind == 'rect')
 
 
 @pytest.mark.parametrize('which', ['erase', 'draw'])
@@ -1973,3 +1973,93 @@ def inz(patched, blocks, bound=2, m_col=4, on_only=0, on=()):
     ({}, 2, 0, (), (0, 8))])
 def test_in_z_auto_takes_a_tail_presets_row_a_tail_first(patched, blocks, bound, on_only, on, want):
     assert inz(patched, blocks, bound, on_only=on_only, on=on) == want
+
+
+TZ = {False: ('tz_rel', 0x281282f8, 0x4a4, 0x34c), True: ('home_tz_rel', 0x2812aae0, 0x634, 0x4dc)}
+
+
+def tz_lines(emu, m, home):
+    rel = m[TZ[home][0]]
+    return rel + emu.r32(rel)
+
+
+@pytest.mark.parametrize('home', [False, True])
+@pytest.mark.parametrize('m_col', [4, 7])
+def test_a_tail_preset_is_drawn_as_one_chain_past_the_merge(patched, home, m_col):
+    """The layout hides and shrinks the four lines for the new M and puts the Output on row B; the next paint places them,
+    draws them, then draws again every row-B picture and the Output over them."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.uc.mem_write(MODEL, b'\0' * 0xa0)
+    emu.w8(MODEL + 0x23, 1)
+    emu.w8(m['bound'], 2)
+    emu.w8(m['tail_m'], m_col)
+    view = TZ[home][1]
+    state, order = {}, []
+
+    def rec(kind, name):
+        def f(e):
+            w = e.reg('r2') if name == 'draw' else e.reg('r0')
+            order.append((kind, name, w))
+            st = state.setdefault(w, {})
+            if name in ('pos', 'size'):
+                st[name] = (e.reg('r1'), e.reg('r2'))
+            elif name in ('show',):
+                st[name] = e.reg('r1')
+        return f
+    for name, fn in W.items():
+        emu.stub(fn, rec('img', name))
+    for name, fn in R.items():
+        emu.stub(fn, rec('rect', name))
+    emu.stub(0x28e24970, lambda e: None)
+    emu.stub(0x28e24ae8, lambda e: None)
+    emu.stub(0x28df0280, lambda e: e.setreg('r0', 0))
+    nodes = 0x28f50000
+    for k in range(8):                                  # stock's slot widgets with a node each, and the Output's
+        emu.w32(view + TZ[home][2] + 0x24 * k + 0x20, nodes + 0x28 * k)
+    emu.w32(view + TZ[home][3] + 0x20, nodes + 0x28 * 8)
+    emu.call(m['mb_home_rows'] if home else m['mb_rows'], view)
+    tz = tz_lines(emu, m, home)
+    rects = [tz + 0x1c * k for k in range(4)]
+    assert emu.r8(tz + 4 * 0x1c + 4 * 0x28) == 0 and emu.r8(tz + 4 * 0x1c + 4 * 0x28 + 1) == 1, 'to be placed at the paint'
+    assert all(state[r]['show'] == 0 and state[r]['size'] == (0, 0) for r in rects), 'hidden and shrunk in the layout'
+    assert not any(n == 'pos' and w in rects for kind, n, w in order), 'not moved in the layout'
+    out = TZ[home][3]
+    assert state[view + out]['pos'] == ((0x136, 0x95) if not home else (0xf8, 0x85)), 'the Output on row B'
+    order.clear()
+    state.clear()
+    fb = 0x28f60000
+    emu.call(m['mb_home_draw'] if home else m['mb_rows_draw'], fb, view)
+    if home:
+        x0, dx, t, right, gap, b_top, out_x, a_top = 82, 20, 1, 247, 0x8d, 0x86, 0xf8, 0x94
+    else:
+        x0, dx, t, right, gap, b_top, out_x, a_top = 27, 34, 2, 299, 0xa6, 0x96, 0x136, 0xb6
+    xl = x0 + dx * m_col
+    want = [((right, a_top), (t, a_top - gap + t)), ((xl, gap), (right + t - xl, t)), ((xl, gap), (t, gap - b_top + t)),
+            ((xl, b_top), (out_x - xl, t))]
+    assert [(state[r]['pos'], state[r]['size']) for r in rects] == want
+    assert all(state[r]['show'] == 1 for r in rects)
+    for r in rects:
+        mine = [n for kind, n, w in order if w == r and n in ('pos', 'size', 'draw')]
+        assert mine == ['pos', 'size', 'draw'], 'placed, sized, then drawn'
+    drawn = [w for kind, n, w in order if kind == 'img' and n == 'draw']
+    stock = [view + TZ[home][2] + 0x24 * k for k in range(8)] + [view + out]
+    assert [w for w in drawn if w in stock] == stock, 'every row-B picture and the Output drawn again, after the lines'
+    last_line = max(i for i, (kind, n, w) in enumerate(order) if w in rects and n == 'draw')
+    assert all(i > last_line for i, (kind, n, w) in enumerate(order) if kind == 'img' and n == 'draw' and w in stock)
+    assert all(emu.r8(nodes + 0x28 * k + 0x24) == 1 for k in range(9)), 'their nodes marked dirty first'
+    assert emu.r8(tz + 4 * 0x1c + 4 * 0x28) == m_col and emu.r8(tz + 4 * 0x1c + 4 * 0x28 + 1) == 0
+    order.clear()                                       # the next paint: the lines drawn, only the tail's pictures again
+    emu.call(m['mb_home_draw'] if home else m['mb_rows_draw'], fb, view)
+    assert not any(n in ('pos', 'size') for kind, n, w in order if w in rects)
+    drawn = [w for kind, n, w in order if kind == 'img' and n == 'draw' and w in stock]
+    assert drawn == stock[m_col:], 'the tail\'s pictures and the Output'
+
+
+@pytest.mark.parametrize('bound, split', [(0, 1), (1, 1), (2, 0)])
+def test_other_presets_keep_the_tail_chain_hidden(patched, bound, split):
+    emu, m, state, order, lines = z(patched, bound, split)
+    tz = tz_lines(emu, m, False)
+    rects = [tz + 0x1c * k for k in range(4)]
+    assert all(state.get(r, {}).get('show', 0) == 0 for r in rects)
+    assert not any(n in ('pos', 'size') and w in rects for kind, n, w in order)
