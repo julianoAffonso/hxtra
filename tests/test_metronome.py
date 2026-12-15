@@ -66,6 +66,7 @@ def test_xl_metronome_ui_hooks_match_stock(m4emu):
     assert read(module, len(code)) == code
     for site in mt.XL.tile_calls:
         assert branch_target(site, stock(site, 4)) == mt.TILE_CATEGORY
+        assert stock(site + 4, 8) == bytes.fromhex('97f82030 9df81420'), 'ldrb r3, [r7, #0x20]; ldrb r2, [sp, #0x14]: r2, r3 reloaded'
         assert branch_target(site, read(site, 4)) == module + sym['metronome_tile_cat']
 
 
