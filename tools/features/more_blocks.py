@@ -5,14 +5,15 @@ to the SHARC positions post.0..7 and the split and join members are skipped, and
 Output block turns a preset serial or parallel, loading the edit buffer again when row B holds blocks, and a serial preset's Output is
 titled Serial Main L/R. A tail preset (| 0x20) runs row B's cells past the Merge after row A's tail, on post.M..7, with its Merge
 (after column 4..7) pinned: the move engine, the Merge's insert, the slot model's rebuild and the Path knob leave it where it is.
-The Lower Knob on the Merge turns a parallel preset tail and back; its Merge is titled Mixer + Serial. The Edit view and the Home view draw both rows, a serial preset as one chain. The Upper Knob steps every cell
-of both rows in a serial preset; in a parallel one with a split, both rows' cells in the columns row B's line is drawn through (from
-the Split's to the Merge's) and stock's one cell in the others. The move mode keeps the selected block in its row. HX Edit's
-whole-preset write is refused while it would drop row B (a block there and two in a column, or a serial preset), and so is its
-move onto a taken cell; its preset select is run by the UI task, as a MIDI Program Change's. Global Settings > More Blocks (0xf5),
-Off by default: Off, a preset with one block a column and no serial flag steps, moves and turns as stock, while a preset that needs
-both rows still shows and steps them and every preset opens and plays as saved. In every web page build. HX Stomp only: an HX
-Stomp XL build leaves it out (STOMP_ONLY)."""
+The Lower Knob on the Merge turns a parallel preset tail and back; its Merge is titled Mixer + Serial. The Edit view and the Home
+view draw both rows, a serial preset as one chain and a tail preset as one past the Merge. The Upper Knob steps every cell of both
+rows in a serial preset, a tail preset's in its signal's order; in a parallel one with a split, both rows' cells in the columns row
+B's line is drawn through (from the Split's to the Merge's) and stock's one cell in the others. The move mode keeps the selected
+block in its row. HX Edit's whole-preset write is refused while it would drop row B (a block there and two in a column, or a serial
+or tail preset), and so is its move onto a taken cell or, in a tail preset, from or to row B's tail; its preset select is run by
+the UI task, as a MIDI Program Change's. Global Settings > More Blocks (0xf5), Off by default: Off, a preset with one block a column
+and no serial flag steps, moves and turns as stock, while a preset that needs both rows still shows and steps them and every preset
+opens and plays as saved. In every web page build. HX Stomp only: an HX Stomp XL build leaves it out (STOMP_ONLY)."""
 
 import patch_menu as pm
 from features import Setting
@@ -116,9 +117,10 @@ def apply(p):
     p.own_call(NORM_CALL, NORM_FN, 'block objects: a tail preset\'s row-B tail stays past its Merge', m['mb_norm'])
     for site in SPLIT_GONE_CALLS:
         p.chain_bl(site, SPLIT_GONE_FN, after=m['mb_split_gone'])
-    p.own_call(PARAM_SITE, PARAM_FN, 'block objects: splitToLower and joinToLower sent as 0 in a serial preset', m['mb_param'])
+    p.own_call(PARAM_SITE, PARAM_FN, 'block objects: splitToLower and joinToLower 0 in a serial preset or an empty span',
+               m['mb_param'])
     detour(p, SAVE_SITE, SAVE_STOCK, m['mb_save'], 'block objects: the serial flag in the exported routing byte')
-    detour(p, KNOB_SITE, KNOB_STOCK, m['mb_lower_knob'], 'block objects: the Lower Knob on the Output turns serial and parallel', pad=2)
+    detour(p, KNOB_SITE, KNOB_STOCK, m['mb_lower_knob'], 'block objects: the Lower Knob turns serial (Output) or tail (Merge)', pad=2)
     p.own_call(TITLE_CALL, COPY_FN, 'block objects: a serial preset\'s Output titled Serial Main L/R', m['mb_title'])
     p.own_call(MIXER_TITLE_CALL, COPY_FN, 'block objects: a tail preset\'s Merge titled Mixer + Serial', m['mb_mixer_title'])
     p.own_call(INZ_CALL, INZ_FN, 'block objects: In-Z Auto takes a tail preset\'s row-A tail before its row-B tail', m['mb_inz'])
