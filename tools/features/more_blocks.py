@@ -52,6 +52,9 @@ SET_BLOCK_FN, SET_BLOCK_STOCK = 0x28e0fba0, bytes.fromhex('2de9f043')  # push.w 
 HX_LOAD_CALL, LOAD_FN = 0x28e1c1c2, 0x28df03a8                         # 0x15's load of a whole preset, once gathered
 HX_MOVE_CALL, MOVE_BLOCK_FN = 0x28e1c4b2, 0x28e030bc                   # 0x2b's move
 HX_SELECT_CALL, SELECT_FN = 0x28e1b308, 0x28df02fc                     # 0x14's select of a stored preset, on the USB task
+ENGINE_FN, ENGINE_STOCK = 0x28df781c, bytes.fromhex('2de9f04f')        # push.w {r4-r11,lr}: the move engine
+NORM_CALL, NORM_FN = 0x28dd2c70, 0x28e041e0                             # the slot model's rebuild asks for the Merge past row B
+SPLIT_GONE_CALLS, SPLIT_GONE_FN = (0x28df568a, 0x28df7ae2), 0x28df3f14  # the Split's removal, once row B is empty
 
 
 DSP_METER = 'src/m4/dsp_meter.s'    # built before this one (same ORDER, name first): its numbers go on the row-A blocks too
@@ -81,13 +84,15 @@ def apply(p):
     step = p.own_entry(STEP_FN, STEP_STOCK, 'block objects: the Edit view steps row A, then row B')
     move = p.own_entry(MOVE_FN, MOVE_STOCK, 'block objects: the move mode moves the selected block within its row')
     path_knob = p.own_entry(PATH_KNOB_FN, PATH_KNOB_STOCK, 'block objects: the Path knob leaves a taken cell alone')
+    engine = p.own_entry(ENGINE_FN, ENGINE_STOCK, 'block objects: a tail preset\'s Merge stays where the move engine would move it')
     m = p.module(MODULE, inc=inc(dsp_meter(p), output=output.stock, merge=merge.stock, step=step.stock, move=move.stock,
-                                 path_knob=path_knob.stock))
+                                 path_knob=path_knob.stock, engine=engine.stock))
     output.to(m['mb_output_guard'])
     merge.to(m['mb_merge'])
     step.to(m['mb_step'])
     move.to(m['mb_move'])
     path_knob.to(m['mb_path_knob'])
+    engine.to(m['mb_engine'])
     p.chain_entry(SET_BLOCK_FN, SET_BLOCK_STOCK, after=m['mb_added'])
     p.own_call(HX_LOAD_CALL, LOAD_FN, 'block objects: HX Edit\'s whole-preset write refused while it would drop row B', m['mb_hx_load'])
     p.own_call(HX_MOVE_CALL, MOVE_BLOCK_FN, 'block objects: HX Edit\'s move refused onto a taken cell', m['mb_hx_move'])
@@ -103,7 +108,10 @@ def apply(p):
     detour(p, RC_MAP, RC_MAP_STOCK, m['mb_rc_map'], 'block objects: the resource count turn -> object', pad=3)
     detour(p, RC_TAIL, RC_TAIL_STOCK, m['mb_rc_tail'], 'block objects: poly-pitch blocks in the added objects')
     p.chain_bl(TOTAL_CALL, TOTAL_FN, after=m['mb_total'])
-    p.chain_bl(LOAD_CALL, APPLY_FN, before=m['mb_load'])
+    p.chain_bl(LOAD_CALL, APPLY_FN, before=m['mb_load'], after=m['mb_loaded'])
+    p.own_call(NORM_CALL, NORM_FN, 'block objects: a tail preset\'s row-B tail stays past its Merge', m['mb_norm'])
+    for site in SPLIT_GONE_CALLS:
+        p.chain_bl(site, SPLIT_GONE_FN, after=m['mb_split_gone'])
     p.own_call(PARAM_SITE, PARAM_FN, 'block objects: splitToLower and joinToLower sent as 0 in a serial preset', m['mb_param'])
     detour(p, SAVE_SITE, SAVE_STOCK, m['mb_save'], 'block objects: the serial flag in the exported routing byte')
     detour(p, KNOB_SITE, KNOB_STOCK, m['mb_lower_knob'], 'block objects: the Lower Knob on the Output turns serial and parallel', pad=2)
