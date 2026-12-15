@@ -6,7 +6,7 @@ so an ID never moves once a build has used it, and an ID that held another setti
 A feature claims an ID by putting its setting's '<feature>.<key>' on the ID's line. Two branches claiming the same ID edit the same
 line, so the merge conflicts; tests/test_hxtra.py fails on a duplicate, on a setting with no ID and on an ID claimed by no setting.
 
-A new setting takes a virtual ID instead (VIRTUAL): an ID in 0xcc..0xf9, which no stock settings function knows, served by
+A new setting takes a virtual ID instead (VIRTUAL): an ID in 0xcc..0xff, which no stock settings store holds, served by
 tools/patch_menu.py's engine (src/m4/virtual_settings.s) from a bit field of the record of a dead float ID 105..116 (CONTAINERS),
 which the stock Globals file saves. A virtual setting's line names its ID, its container, its first bit and its width; like an ID,
 a field never moves once a build has used it, so a removed setting's line stays, with None, to keep its bits.
@@ -43,7 +43,7 @@ IDS = (   # (ID, the '<feature>.<key>' using it or None, what is known: its stoc
 )
 
 
-VIRTUAL_IDS = range(0xcc, 0xfa)     # every stock settings function returns -3 or does nothing for these
+VIRTUAL_IDS = range(0xcc, 0x100)    # no stock store holds these: get, set, limits and label return -3; the engine answers their class
 CONTAINERS = range(105, 117)        # the main-store records whose bits hold the virtual settings' values
 
 VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>' using it or None, notes)
@@ -88,6 +88,7 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xf2, 115, 4, 4, 'gr.seg_size', "beside looper's bits 0..3"),
     (0xf3, 115, 8, 2, 'gr.show_db', ''),
     (0xf4, 105, 6, 2, 'volume_off.controls', "beside tuner.notes' bits 4..5"),
+    (0xf5, 112, 5, 2, 'more_blocks.enabled', "beside phones_block.monitor's bits 2..4"),
     (0xed, 116, 0, 4, 'long_press.fs6_hold', ''),
     (0xee, 116, 4, 4, 'long_press.fs7_hold', ''),
     (0xef, 116, 8, 4, 'long_press.fs8_hold', ''),
