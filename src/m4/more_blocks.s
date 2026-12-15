@@ -6,6 +6,10 @@
 @ instead of lower.0..7, and the split and join members are skipped (splitToLower and joinToLower 0), as in a stock serial preset.
 @ Row A's own blocks then never reach post.0..7: the Merge stays at the end. The Lower Knob on the Output block turns a preset
 @ serial (right) or parallel (left): with row B empty by binding it again, else by loading the edit buffer again.
+@ A tail preset (routing byte | 0x20) keeps the Split and the Merge and runs row B's cells past the Merge (columns M..7, M 4..7)
+@ after row A's tail: their slots are bound to post.M..7, so row A's tail (post.0..) runs first. Its Merge stays put while it
+@ lasts, as moving it would move those positions; with no block in the span's row B, splitToLower and joinToLower are 0. The
+@ Lower Knob on the Merge turns a parallel preset tail (right) and back (left).
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
