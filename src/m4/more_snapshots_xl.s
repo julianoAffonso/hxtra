@@ -303,10 +303,19 @@ snaps_saving:                       @ before a preset serializer: bank A live, a
     pop {r3, lr}
     adr.w r1, snaps_data
     ldrb r2, [r1]
-    cbz r2, snaps_none
+    cbz r2, snaps_saving_a
     movs r2, #1
     strb r2, [r1, #SAVING]
     b snaps_flip_now
+snaps_saving_a:                     @ bank A live: bank B, waiting, is written as it is, so in step with A first, as a flip would
+    ldrb r2, [r1, #1]               @ bring it; else a slot reassigned in A keeps B's old entry after a reload, which clears MARKED
+    cbz r2, snaps_none
+    push {r4, lr}
+    mov r4, r0
+    adr.w r0, snaps_shadow
+    add.w r1, r4, #RECS
+    bl snaps_match_bank
+    pop {r4, pc}
 snaps_none:
     bx lr
 
@@ -500,19 +509,22 @@ snaps_swap1:
     pop {r4-r6, pc}
 
 snaps_match:                        @ (r4 the manager) after a swap: the incoming bank's controller entries as the outgoing bank's,
-    push {r4-r9, lr}                @ which were live, wherever their keys differ (an assignment made meanwhile); its footswitch
-    add.w r4, r4, #RECS             @ entries in the live bank's order, by key (snaps_match_switches)
-    ldrb.w r7, [r4, #CONTROLLERS - RECS]
+    add.w r0, r4, #RECS             @ which were live, wherever their keys differ (an assignment made meanwhile); its footswitch
+    adr.w r1, snaps_shadow          @ entries in the live bank's order, by key (snaps_match_switches)
+snaps_match_bank:                   @ (to, from: four records each; r4 the manager): to in step with from, the live bank
+    push {r4-r9, lr}
+    ldrb.w r7, [r4, #CONTROLLERS]
     cmp r7, #64
     it hi
     movhi r7, #64
-    ldrb.w r8, [r4, #SWITCHES - RECS]
+    ldrb.w r8, [r4, #SWITCHES]
     cmp.w r8, #SLOTS
     it hi
     movhi.w r8, #SLOTS
-    adr.w r0, snaps_data
-    ldrh.w r9, [r0, #MARKED]
-    adr.w r5, snaps_shadow
+    adr.w r2, snaps_data
+    ldrh.w r9, [r2, #MARKED]
+    mov r4, r0
+    mov r5, r1
     movs r6, #NATIVE
 snaps_match_record:
     add.w r0, r4, #0x28
