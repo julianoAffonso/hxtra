@@ -596,7 +596,7 @@ row_target:                         @ (k, path) -> r0 node, r1 disable parameter
 .thumb_func
 mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn: r4 the selected block's ID, r5 the Edit view, r7 the steps
     cmp r4, #OUTPUT_B
-    beq 9f
+    beq merge_knob
     cmp r4, #OUTPUT_A
     beq 1f
     ldr pc, =KNOB_NEXT
@@ -910,6 +910,9 @@ merge_end:                          @ {kind 6, position 8}
     .word 6, MERGE_END
 serial_title:                       @ 16 bytes at most with its NUL
     .asciz "Serial Main L/R"
+tail_title:                         @ the Merge's in a tail preset
+    .asciz "Mixer + Serial"
+.balign 4
 snake:                              @ block IDs: Input, A1..A8, B1..B8, Output
     .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9
 .balign 4
@@ -1854,6 +1857,26 @@ record_taken:                       @ (record index) -> r0 1 when the DSP model'
 
 .thumb_func
 mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value
+    push {r4, r5}                   @ stock's splitToLower and joinToLower kept whatever the mode, for a tail preset's resends
+    ldr r12, =PATH
+    ldr r4, [r12, #SPLIT_TO_LOWER]
+    movs r5, #0
+    cmp r1, r4
+    beq 1f
+    ldr r4, [r12, #JOIN_TO_LOWER]
+    movs r5, #8
+    cmp r1, r4
+    bne 2f
+1:  adr r4, want
+    add r4, r5
+    ldrb r5, [r2]
+    strb r5, [r4]
+    ldr r5, [r2, #4]
+    str r5, [r4, #4]
+    movs r5, #1
+    adr r4, want_ok
+    strb r5, [r4]
+2:  pop {r4, r5}
     adr r12, bound
     ldrb r12, [r12]
     cmp r12, #TAIL_MODE
@@ -2039,6 +2062,88 @@ mb_split_gone:                      @ after the Split's removal 0x28df3f14 (cont
     b bind_rows
 9:  bx lr
 
+merge_knob:                         @ mb_lower_knob on the Merge: right makes a parallel preset whose Merge is up and after column
+    bl mb_ui_on                     @ 4..7 a tail preset, left makes a tail preset parallel again; a serial preset's Merge does
+    cmp r0, #0                      @ nothing. Row B's tail is empty in a parallel preset (stock's rebuild takes the Merge past
+    beq 9f                          @ its row-B blocks), so turning on binds it again; turning off with blocks there loads the
+    cmp r7, #0                      @ preset again, where the Merge goes past them. r4..r9 are free: the return pops them
+    beq 9f
+    adr r0, bound
+    ldrb r6, [r0]
+    cmp r6, #SERIAL_MODE
+    beq 9f
+    ldr r8, =PATH
+    cmp r7, #0
+    blt 5f
+    cmp r6, #TAIL_MODE
+    beq 9f
+    ldrb r0, [r8, #SPLIT_KIND]
+    cmp r0, #1
+    beq 1f
+    cmp r0, #3
+    bne 9f
+1:  ldr r9, [r8, #POST_LEN]
+    rsb r9, r9, #8
+    sub r0, r9, #TAIL_M_MIN
+    cmp r0, #TAIL_M_MAX - TAIL_M_MIN
+    bhi 9f
+    adr r0, tail_m
+    strb r9, [r0]
+    movs r6, #TAIL_MODE
+    b 6f
+5:  cmp r6, #TAIL_MODE
+    bne 9f
+    movs r6, #0
+6:  movs r0, #0
+    ldr r3, =MODEL_LOCK
+    blx r3
+    adr r0, tail_m
+    ldrb r1, [r0]
+    movs r2, #SLOT
+    mla r0, r1, r2, r8
+    addw r0, r0, #LOWER_SLOTS + SLOT_BLOCK
+    rsb r1, r1, #8
+2:  ldr r2, [r0], #SLOT
+    cbnz r2, 3f                     @ a block in row B's tail: the preset is loaded again
+    subs r1, #1
+    bne 2b
+    adr r0, serial
+    strb r6, [r0]
+    adr r0, bound
+    strb r6, [r0]
+    mov r0, r8
+    bl bind_rows
+    movs r0, #8
+    bl span_taken
+    adr r1, span_on
+    strb r0, [r1]
+    movs r7, #1
+    b 4f
+3:  movs r7, #0
+4:  movs r0, #0
+    ldr r3, =MODEL_UNLOCK
+    blx r3
+    cbnz r7, 7f
+    mov r0, r6
+    bl reapply
+    cmp r0, #0
+    blt 9f
+7:  mov r0, r5
+    movs r1, #0
+    ldr r3, =PAGE_DRAW
+    blx r3
+9:  ldr pc, =KNOB_RETURN
+
+.thumb_func
+mb_mixer_title:                     @ the bl at 0x28dbed80: the Merge's title "Mixer" copied (dst, src, 0x11); a tail preset's
+    adr r12, bound                  @ Merge is titled Mixer + Serial
+    ldrb r12, [r12]
+    cmp r12, #TAIL_MODE
+    bne 9f
+    adr r1, tail_title
+9:  ldr r12, =COPY
+    bx r12
+
 tail_cell:                          @ (ID) -> r0 1 for a cell of row B's tail (B k, k >= M) in a tail preset
     subs r0, #11
     cmp r0, #8
@@ -2057,7 +2162,7 @@ tail_param:                         @ mb_param in a tail preset: splitToLower an
     ldr r4, =PATH                   @ of a span slot's disable (0 a block comes, 1 it goes) that changes that sends them again
     ldr r5, [r4, #SPLIT_TO_LOWER]
     cmp r1, r5
-    beq 1f
+    beq 2f
     ldr r5, [r4, #JOIN_TO_LOWER]
     cmp r1, r5
     beq 2f
@@ -2090,20 +2195,7 @@ tail_param:                         @ mb_param in a tail preset: splitToLower an
     strb r0, [r1]
     bl resend
 7:  pop {r0-r3, r4-r8, pc}
-1:  movs r6, #0
-    b 5f
-2:  movs r6, #8
-5:  adr r7, want                    @ stock's value kept for the resends
-    add r7, r6
-    ldr r2, [sp, #8]
-    ldrb r3, [r2]
-    strb r3, [r7]
-    ldr r3, [r2, #4]
-    str r3, [r7, #4]
-    movs r3, #1
-    adr r0, want_ok
-    strb r3, [r0]
-    movs r0, #8                     @ no slot counted by a value
+2:  movs r0, #8                     @ splitToLower or joinToLower, stock's value kept by mb_param: no slot counted by a value
     bl span_taken
     adr r1, span_on
     strb r0, [r1]

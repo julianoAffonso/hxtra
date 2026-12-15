@@ -327,7 +327,7 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
              (more_blocks.HOME_LAYOUT_FN, 4), (more_blocks.HOME_PICTURES_FN, 4), (more_blocks.HOME_PAINT_FN, 4),
              (more_blocks.MOVE_FN, 4), (more_blocks.PATH_KNOB_FN, 4), (more_blocks.SET_BLOCK_FN, 4),
              (more_blocks.HX_LOAD_CALL, 4), (more_blocks.HX_MOVE_CALL, 4), (more_blocks.HX_SELECT_CALL, 4),
-             (more_blocks.ENGINE_FN, 4), (more_blocks.NORM_CALL, 4)] + \
+             (more_blocks.ENGINE_FN, 4), (more_blocks.NORM_CALL, 4), (more_blocks.MIXER_TITLE_CALL, 4)] + \
         [(c, 4) for c in more_blocks.PATH_ROW_CALLS + more_blocks.SPLIT_GONE_CALLS]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
@@ -476,8 +476,9 @@ EXPORT_BUF, RECEIVE_BUF = 0x2821fcc8, 0x28225170
 ENGINE_ID = 0x5a5a
 
 
-def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0, on=1, cells=()):
-    """cells: the slot model's (row, column) pairs holding a block, as the More Blocks check reads them."""
+def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0, on=1, cells=(), m_col=8):
+    """cells: the slot model's (row, column) pairs holding a block, as the More Blocks check reads them. m_col: the Merge's
+    column M; serial 2 (tail) binds row B's slots from it on to post."""
     e0, m = patched
     emu = fresh(e0, m, on=on)
     emu.uc.mem_write(SLOTS + 0x37, b'\0' * 16)
@@ -489,14 +490,16 @@ def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0, 
         emu.w32(m['lower_set'] + 8 * k + 4, LOWER[k][1])
         emu.w32(SERIAL_PATH + 0x944 + 0x14 * k, POST[k][0])
         emu.w32(SERIAL_PATH + 0x950 + 0x14 * k, POST[k][1])
-        bound = POST[k] if serial else LOWER[k]
+        bound = POST[k] if serial == 1 or (serial == 2 and k >= m_col) else LOWER[k]
         emu.w32(SERIAL_PATH + 0x9e8 + 0x14 * k, bound[0])
         emu.w32(SERIAL_PATH + 0x9f4 + 0x14 * k, bound[1])
     for k in row_b:
         emu.w32(SERIAL_PATH + 0x9ec + 0x14 * k, 0x28f40000 + k)
     emu.w8(SERIAL_PATH + 1, split)
+    emu.w32(SERIAL_PATH + 0xabc, 8 - m_col)
     emu.w8(m['serial'], serial)
     emu.w8(m['bound'], serial)
+    emu.w8(m['tail_m'], m_col if serial == 2 else 0)
     calls = []
 
     def append(e, n):
@@ -1828,3 +1831,74 @@ def test_a_tail_preset_steps_as_a_parallel_one_for_now(patched, selected, steps)
     _, r_par, p_par = step(patched, 0, selected, steps, split=1, cells=cells)
     _, r_tail, p_tail = step(patched, 2, selected, steps, split=1, cells=cells)
     assert (r_tail, p_tail) == (r_par, p_par)
+
+
+def tail_rows(m_col):
+    return [POST[k] if k >= m_col else LOWER[k] for k in range(8)]
+
+
+@pytest.mark.parametrize('split, m_col', [(1, 4), (1, 7), (3, 5)])
+def test_lower_knob_on_the_merge_turns_a_parallel_preset_into_a_tail_one(patched, split, m_col):
+    """The Split and the Merge up (state 1, or 3 with the Split down) and M 4..7: row B's empty tail bound to post.M..7."""
+    emu, m, calls, rows = knob(patched, 0x13, 1, 0, (0,), split, m_col=m_col)
+    assert emu.stopped == KNOB_RETURN
+    assert (emu.r8(m['serial']), emu.r8(m['bound']), emu.r8(m['tail_m'])) == (2, 2, m_col)
+    assert rows == tail_rows(m_col)
+    assert calls == [('lock', 0), ('unlock', 0), ('draw', VIEW, 0)]
+
+
+@pytest.mark.parametrize('serial, split, m_col, steps', [(0, 1, 8, 1), (0, 1, 3, 1), (0, 0, 5, 1), (0, 2, 5, 1), (0, 4, 5, 1),
+                                                         (1, 1, 8, 1), (1, 1, 8, -1), (2, 1, 5, 1), (0, 1, 5, -1),
+                                                         (0, 1, 5, 0)])
+def test_lower_knob_on_the_merge_does_nothing_otherwise(patched, serial, split, m_col, steps):
+    """No Split, the Merge down, M outside 4..7, a serial preset, already there, or no turn."""
+    emu, m, calls, rows = knob(patched, 0x13, steps, serial, (0,), split, m_col=m_col)
+    assert emu.stopped == KNOB_RETURN and calls == []
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (serial, serial)
+
+
+def test_lower_knob_on_the_merge_turns_a_tail_preset_with_its_tail_empty_parallel(patched):
+    emu, m, calls, rows = knob(patched, 0x13, -1, 2, (1,), 1, m_col=5)
+    assert emu.stopped == KNOB_RETURN
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (0, 0) and rows == LOWER
+    assert calls == [('lock', 0), ('unlock', 0), ('draw', VIEW, 0)]
+
+
+@pytest.mark.parametrize('row_b', [(5,), (1, 7)])
+def test_lower_knob_on_the_merge_loads_a_tail_preset_again_with_blocks_in_its_tail(patched, row_b):
+    """The load places them again as a parallel preset's, where stock's rebuild takes the Merge past them."""
+    emu, m, calls, rows = knob(patched, 0x13, -1, 2, row_b, 1, m_col=5)
+    assert emu.stopped == KNOB_RETURN
+    assert calls == [('lock', 0), ('unlock', 0)] + reload(0) + [('draw', VIEW, 0)]
+    assert emu.r8(m['serial']) == 0 and emu.r8(m['bound']) == 2, 'the binding is left to the load\'s clear'
+
+
+def test_lower_knob_on_the_output_turns_a_tail_preset_serial(patched):
+    emu, m, calls, rows = knob(patched, 9, 1, 2, (6,), 1, m_col=5)
+    assert emu.stopped == KNOB_RETURN
+    assert calls == [('lock', 0), ('unlock', 0)] + reload(1) + [('draw', VIEW, 0)]
+
+
+@pytest.mark.parametrize('bound, title', [(0, b'Mixer'), (1, b'Mixer'), (2, b'Mixer + Serial')])
+def test_the_merges_title_in_a_tail_preset(patched, bound, title):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w8(m['bound'], bound)
+    copied = []
+
+    def copy(e):
+        src = bytes(e.uc.mem_read(e.reg('r1'), 0x11))
+        copied.append((src[:src.index(0)], e.reg('r2')))
+    emu.stub(more_blocks.COPY_FN, copy)
+    emu.stop_at(more_blocks.MIXER_TITLE_CALL + 4)
+    emu.call(more_blocks.MIXER_TITLE_CALL - 6, regs={'sb': STACK + 0x24})   # ldr r1, =Mixer; movs r2, #0x11; mov r0, sb; bl
+    assert emu.stopped == more_blocks.MIXER_TITLE_CALL + 4 and copied == [(title, 0x11)]
+    assert len(title) < 0x11
+
+
+@pytest.mark.parametrize('bound', [0, 1, 2])
+def test_stocks_split_and_join_values_are_kept_in_any_preset(patched, bound):
+    emu, m, sent = tail_params(patched, (2,), want_ok=0, span_on=1)
+    emu.w8(m['bound'], bound)
+    param_send(emu, 0x52, 7, kind=4)
+    assert (emu.r8(m['want'] + 8), emu.r32(m['want'] + 12), emu.r8(m['want_ok'])) == (4, 7, 1)
