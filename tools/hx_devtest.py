@@ -917,6 +917,78 @@ def t_more_snapshots_tap(u):
         u.home()
 
 
+LIT_NAMES = ('Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot')    # snapshots 1..6, named so Vision reads FS1's label
+LIT_CALLS = (1, 2, 0)               # the bank's snapshot each one's FS1 Press calls: 1 -> 2 -> 3 -> 1
+FS1_LABEL = (0, 130, 106, 60)       # Home's FS1 label column
+SLOTS = (0, 0, 320, 120)            # the Command Center's slot name
+
+
+def turn_to(u, knob, want, steps=12):
+    """Turns knob 1..3 until its value matches want (a compiled pattern on the normalised value), right first, then left."""
+    for way in (1, -1):
+        for _ in range(steps):
+            if want.search(norm(u.value(knob))):
+                return
+            u.turn(f'knob{knob}', way, settle=0.3)
+    raise Fail(f'knob {knob} never read {want.pattern!r}; it reads {u.value(knob)!r}')
+
+
+def command_center_fs1(u):
+    """The Menu's Command Center on its FS1 slot: the Upper Knob to the first slot (Instant 1), then six slots on."""
+    u.home()
+    u.both_pages()
+    u.see('menu', (0, 120, 160, 30), what='the Menu')
+    tiles = (0, 150, 320, 90)
+    for _ in range(3):
+        if u.find('command', tiles):
+            break
+        u.press('page_right')
+    else:
+        raise Fail('no Command Center in the Menu')
+    u.press(knob_under(u.see('command', tiles).cx), settle=0.6)
+    u.turn('knob4', -20, settle=0.4)
+    u.turn('knob4', 6, settle=0.4)
+    u.see(re.compile(r'(^|\W)fs ?1(\W|$)'), SLOTS, what="the Command Center's FS1 slot")
+
+
+def set_fs1_snapshot(u, n):
+    """In the snapshot playing, FS1's Command Center command becomes Snpsht with Press calling the bank's snapshot n (1..3)."""
+    command_center_fs1(u)
+    turn_to(u, label_knob(u, 'Command'), re.compile(r'snpsht|snapshot'))
+    turn_to(u, label_knob(u, 'Press'), re.compile(rf'snap\w* ?{n}$'))
+    u.home()
+
+
+@case('cc_snap_lit', 'Lit Snapshot Switches: FS1 with a Command Center Snpsht cycling 1 -> 2 -> 3 shows the snapshot playing on '
+      'its label, in 1..3 and in 4..6')
+def t_cc_snap_lit(u):
+    start = u.preset()                  # the Command Center, the names and bank B all go with a reload of the saved preset
+    ctl = u.s.ctl
+    try:
+        for bank in (0, 3):
+            for i in range(bank, bank + 3):
+                ctl.snap_select(i)      # 3 makes bank B
+                ctl.snap_rename(i, LIT_NAMES[i])
+                u.s.wait(0.5)
+                set_fs1_snapshot(u, LIT_CALLS[i - bank] + 1)
+            ctl.snap_select(bank)
+            u.s.wait(0.5)
+            u.home()
+            i = bank
+            for _ in range(4):
+                u.see(LIT_NAMES[i], FS1_LABEL, what=f'{LIT_NAMES[i]} (snapshot {i + 1}, playing) on FS1\'s label')
+                nxt = bank + LIT_CALLS[i - bank]
+                if u.find(LIT_NAMES[nxt], FS1_LABEL):
+                    raise Fail(f'FS1\'s label shows {LIT_NAMES[nxt]}, the snapshot its press calls, as stock does')
+                foot_tap(u, 'fs1', settle=0.8)
+                now = ctl.snap_banks()['current']
+                if now != nxt:
+                    raise Fail(f'FS1 selected snapshot {now + 1}, not {nxt + 1}: the press must work as stock')
+                i = nxt
+    finally:
+        u.reload(start)
+
+
 @case('metronome', 'Metronome: Volume/Pan > Metronome > Metronome adds the block, Time 1/4, Level -14.0 dB, Accent Off')
 def t_metronome(u):
     at = u.preset()
