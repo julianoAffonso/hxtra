@@ -1091,6 +1091,7 @@ STOCK_LIMIT = 0xf423f
 XPSR_C, XPSR_Z = 1 << 29, 1 << 30
 LED_COLOURS, LED_MODES = long_press.LED_DRIVER['LED_COLOURS'], long_press.LED_DRIVER['LED_MODES']
 LED_COLOUR, LED_MODE, CLOCK = (long_press.LED_DRIVER[k] & ~1 for k in ('LED_COLOUR', 'LED_MODE', 'CLOCK'))
+LED_MUTEX, LED_LOCK, LED_UNLOCK, LED_SEND = (long_press.LED_DRIVER[k] & ~1 for k in ('LED_MUTEX', 'LED_LOCK', 'LED_UNLOCK', 'LED_SEND'))
 LIT, DARK = 0xceff6a, 0x000001
 
 
@@ -1129,7 +1130,8 @@ def test_xl_build_puts_hold_time_in_its_key_task():
 def test_hold_time_include_names_the_footswitch_codes_and_the_ring_driver():
     inc = long_press.long_press_inc()
     for line in ('.equ HOLD_FIRST_CODE, 12', '.equ HOLD_CODES, 5', '.equ BLINK_LEDS, 3', '.equ LED_COLOUR, 0x28db81fd',
-                 '.equ LED_MODE, 0x28db8261', '.equ LED_COLOURS, 0x281f35e0', '.equ LED_MODES, 0x281f35f8', '.equ CLOCK, 0x28da6459'):
+                 '.equ LED_MODE, 0x28db8261', '.equ LED_COLOURS, 0x281f35e0', '.equ LED_MODES, 0x281f35f8', '.equ CLOCK, 0x28da6459',
+                 '.equ LED_MUTEX, 0x281f35ec', '.equ LED_LOCK, 0x28e249a1', '.equ LED_UNLOCK, 0x28e24a31', '.equ LED_SEND, 0x28d98f75'):
         assert line + '\n' in inc
 
 
@@ -1215,16 +1217,82 @@ def test_a_press_still_reaches_the_stock_handler_after_reading_hold_time(h):
     assert h.run(*tap(12)) == ([(12, PRESS), (12, RELEASE), (12, CLICK)], 0)
 
 
+class XlHolds:
+    """long_press_xl.s under the emulator, its Holds Off: xl_hold_event fed key events, and its lp_hold_cmp."""
+
+    def __init__(self, m4emu):
+        code, self.sym = m4emu.assemble('src/m4/long_press_xl.s', MODS, IDS, inc={
+            'long_press_xl.inc': long_press.xl_long_press_inc()}, layout=pm.XL_MENU)
+        self.m = m4emu.M4(code, CODE)
+        hold_ids = [IDS[f'long_press.fs{n}'] for n in range(1, 6)] + [IDS[f'long_press.fs{n}_hold'] for n in (6, 7, 8)]
+        self.settings, self.seen = {21: 0, **{pid: 0 for pid in hold_ids}}, []
+        self.m.stub(pm.XL_MENU.get, self._get)
+        self.m.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
+        self.m.stub(long_press.XL_HANDLER + 4, lambda m: self.seen.append(m.read(m.reg('r0'), 2)), code=bytes.fromhex('bde8f083'))
+
+    def _get(self, m):
+        pid, output = m.reg('r0'), m.reg('r1')
+        if pid not in self.settings:
+            m.reg('r0', -1)
+            return
+        m.u8(output, 2)
+        m.u32(output + 4, self.settings[pid])
+        m.reg('r0', 0)
+
+    def event(self, code, kind):
+        self.m.write(EVENT, bytes([1, code, 0, 0]) + struct.pack('<I', kind))
+        self.m.call(CODE + self.sym['xl_hold_event'], EVENT, OBJ, 0)
+
+
+def test_xl_footswitch_holds_follow_hold_time_from_a_press_through_xl_hold_event(m4emu):
+    xl = XlHolds(m4emu)
+    assert all(fires_at(xl, key) == 1000000 for key in (9, 17, 26)), 'stock before any press'
+    xl.settings[HOLD_TIME_ID] = 1
+    for code, kind in ((9, PRESS), (12, PRESS), (17, RELEASE), (17, CLICK), (17, HOLD)):
+        xl.event(code, kind)
+    assert fires_at(xl, 17) == 1000000, 'a touch, an HX Stomp code, and footswitch events but the press read nothing'
+    xl.event(26, PRESS)
+    for key in range(17, 27):
+        assert fires_at(xl, key) == 500000, f'footswitch code {key}'
+    for key in (0, 9, 11, 12, 16, 27):
+        assert fires_at(xl, key) == 1000000, f'code {key} keeps the stock 1 s'
+    xl.settings[HOLD_TIME_ID] = 0
+    xl.event(17, PRESS)
+    assert fires_at(xl, 20) == 400000
+    assert [bytes(s) for s in xl.seen if s[1] == 17][-1] == bytes([1, 17]), 'the press still reaches the stock handler'
+
+
 class Leds:
     """The ring driver under lp_blink_tick: its colour and mode stores, its setters as the stock ones, and the µs clock."""
 
     def __init__(self, h):
         self.h, self.m, self.now, self.sent = h, h.m, 0, []
+        self.held, self.locks, self.wrong, self.on_lock = False, 0, [], []
         self.m.stub(CLOCK, lambda m: m.reg('r0', self.now))
         self.m.stub(LED_COLOUR, self._colour)
         self.m.stub(LED_MODE, self._mode)
+        self.m.stub(LED_LOCK, self._lock)
+        self.m.stub(LED_UNLOCK, self._unlock)
+        self.m.stub(LED_SEND, self._send)
         for led in range(3):
             self.set(led, 0x00ff06, 1)
+
+    def _lock(self, m):
+        if m.reg('r0') != LED_MUTEX or self.held:
+            self.wrong.append(('lock', m.reg('r0'), self.held))
+        while self.on_lock:                 # another task's store, made while it held the lock just before this one got it
+            self.on_lock.pop(0)()
+        self.held, self.locks = True, self.locks + 1
+
+    def _unlock(self, m):
+        if m.reg('r0') != LED_MUTEX or not self.held:
+            self.wrong.append(('unlock', m.reg('r0'), self.held))
+        self.held = False
+
+    def _send(self, m):
+        if not self.held:
+            self.wrong.append(('send unlocked',))
+        self.sent.append(('send', m.reg('r0'), m.reg('r1')))
 
     def set(self, led, colour, mode):
         """As stock code sets a ring, behind the blink's back."""
@@ -1235,11 +1303,15 @@ class Leds:
         return int.from_bytes(self.m.read(LED_COLOURS + 3 * led, 3), 'little'), self.m.read(LED_MODES + led, 1)[0]
 
     def _colour(self, m):
+        if self.held:
+            self.wrong.append(('colour setter under the lock',))
         led, colour = m.reg('r0'), m.reg('r1')
         m.write(LED_COLOURS + 3 * led, (colour & 0xffffff).to_bytes(3, 'little'))
         self.sent.append(('colour', led, colour))
 
     def _mode(self, m):
+        if self.held:
+            self.wrong.append(('mode setter under the lock',))
         m.u8(LED_MODES + m.reg('r0'), m.reg('r1'))
         self.sent.append(('mode', m.reg('r0'), m.reg('r1')))
 
@@ -1285,6 +1357,30 @@ def test_a_blink_is_two_flashes_then_the_ring_back(h, k):
     assert [state for _, state in got] == [(DARK, 1), (LIT, 1), (DARK, 1), (LIT, 1), (0x123456, 1)]
     assert [t for t, _ in got] == [1, 121, 241, 361, 481], '120 ms a step, from the first tick after the request'
     assert all(leds.get(other) == (0x00ff06, 1) for other in range(3) if other != k), 'only that ring'
+    assert leds.wrong == [] and not leds.held and leds.locks == 5, 'each step reads under the lock; no setter runs holding it'
+
+
+def test_the_restore_writes_and_sends_the_rings_own_colour_under_one_hold_of_the_lock(h):
+    leds = Leds(h)
+    leds.set(0, 0x123456, 1)
+    leds.start(0)
+    frames(leds, 0, range(0, 400, 5))
+    leds.sent.clear()
+    leds.tick(481)
+    assert leds.sent == [('send', 0, 0x123456), ('mode', 0, 1)], 'the setter\'s store and send, then the mode after the unlock'
+    assert leds.get(0) == (0x123456, 1) and leds.wrong == [] and not leds.held
+
+
+@pytest.mark.parametrize('mode', [1, 0])
+def test_a_stock_store_just_before_the_restore_gets_the_lock_stands(h, mode):
+    leds = Leds(h)
+    leds.set(1, 0x111111, 1)
+    leds.start(1)
+    frames(leds, 1, range(0, 400, 5))
+    leds.on_lock.append(lambda: leds.set(1, 0x444444, mode))
+    leds.sent.clear()
+    leds.tick(481)
+    assert leds.sent == [] and leds.get(1) == (0x444444, mode) and leds.wrong == []
 
 
 def test_idle_ticks_touch_no_ring(h):

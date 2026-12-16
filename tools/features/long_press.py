@@ -56,10 +56,14 @@ LABEL_CALLS = ((0x28dbb6c2, 'lp_label_redraw'), (0x28dbbce6, 'lp_label_refresh')
 HOLD_CMP, HOLD_CMP_STOCK, HOLD_LIMIT = 0x28db8c66, bytes.fromhex('38444045'), 0x28db8ed0
 # The blink: the LED task's 1 ms sleep is its clock; the ring driver's colour and mode setters and stores (LEDs 0..2, FS1..FS3).
 LED_TICK_CALL, LED_SLEEP = 0x28db7f44, 0x28e24c58
-LED_DRIVER = dict(LED_COLOUR=0x28db81fd, LED_MODE=0x28db8261, LED_COLOURS=0x281f35e0, LED_MODES=0x281f35f8, CLOCK=0x28da6459)
+LED_DRIVER = dict(LED_COLOUR=0x28db81fd, LED_MODE=0x28db8261, LED_COLOURS=0x281f35e0, LED_MODES=0x281f35f8, CLOCK=0x28da6459,
+                  LED_MUTEX=0x281f35ec, LED_LOCK=0x28e249a1, LED_UNLOCK=0x28e24a31, LED_SEND=0x28d98f75)
 LED_CHECKS = (
     (0x28db81fc, '10b5 82b0 0228', 'the ring colour setter'),
     (0x28db8254, 'ec351f28 e0351f28 f8351f28', 'the ring colour setter\'s lock and stores'),
+    (0x28db820e, '6cf0c7fb', 'the ring colour setter\'s lock call'),
+    (0x28db824e, 'e0f791fe', 'the ring colour setter\'s send, made holding the lock'),
+    (0x28db8238, '6cf0fabb', 'the ring colour setter\'s unlock'),
     (0x28db8260, '0228 16d8 0329', 'the ring mode setter'),
     (0x28da6458, '0120 fdf7a7b9', 'the µs clock'),
 )
