@@ -376,6 +376,7 @@ def test_xl_flip_selects_with_byte_0_on_the_bank_it_selects_in(m4emu, start):
     assert seen == [start ^ 1]
 
 
+@pytest.mark.firmware
 def test_xl_cc_69_out_hook_follows_the_stock_code():
     path = os.environ.get('HX_STOMP_XL_HXF')
     if not path:

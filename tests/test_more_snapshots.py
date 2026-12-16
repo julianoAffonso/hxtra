@@ -1285,13 +1285,12 @@ def test_the_command_center_hooks_follow_the_stock_code():
         assert site + 8 + off - (0x1000 if off & 0x800 else 0) == 0x28de31c8, 'back into the loop'
 
 
-
 @pytest.mark.parametrize('bank', [0, 1])
 @pytest.mark.parametrize('crossing', [0, 1])
 @pytest.mark.parametrize('index', [0, 1, 2])
 def test_cc_69_out_is_the_snapshots_value_in_either_bank(mgr, bank, crossing, index):
-    """Select's last call posts CC 69 out with its index; snaps_cc69_out adds 3 in bank B, as CC 69 in reads 3..5. A cross's select
-    runs before byte 0 flips, so there the bank is the other one."""
+    """Select's last call posts CC 69 out with its index; snaps_cc69_out adds 3 in bank B, as CC 69 in reads 3..5. A cross's
+    select runs before byte 0 flips, so there the bank is the other one."""
     mgr.data(0, bank)
     mgr.data(CROSSING, crossing)
     mgr.call('snaps_cc69_out', index)
@@ -1312,7 +1311,8 @@ def test_every_way_to_a_snapshot_sends_its_own_cc_69_value(mgr):
     on, 0..2 for 1..3 and 3..5 for 4..6."""
     steps = ((lambda: mgr.press(0), [3]), (lambda: mgr.press(1), [4]), (lambda: mgr.press(2), [5]),
              (lambda: mgr.m.call(SELECT, MGR, 0), [3]), (lambda: mgr.m.call(SELECT, MGR, 2), [5]),
-             (lambda: mgr.press(2), [2]), (lambda: mgr.m.call(SELECT, MGR, 1), [1]), (lambda: mgr.m.call(SELECT, MGR, 2), [2]), (lambda: mgr.cc(4), [4]), (lambda: mgr.cc(3), [3]), (lambda: mgr.cc(1), [1]),
+             (lambda: mgr.press(2), [2]), (lambda: mgr.m.call(SELECT, MGR, 1), [1]), (lambda: mgr.m.call(SELECT, MGR, 2), [2]),
+             (lambda: mgr.cc(4), [4]), (lambda: mgr.cc(3), [3]), (lambda: mgr.cc(1), [1]),
              (lambda: mgr.cc(5), [5]), (lambda: mgr.step(1), [0]), (lambda: mgr.step(-1, 'cc'), [5]),
              (lambda: mgr.step(-1), [4]), (lambda: mgr.step(-1), [3]), (lambda: mgr.step(-1, 'cc'), [2]),
              (lambda: mgr.step(1), [3]))
@@ -3458,8 +3458,8 @@ def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_sa
              *((s, 'snaps_cc_wrap') for s in ms.CC_WRAP_CALLS), (ms.EVENT_CALL, 'snaps_event'),
              *((s, 'snaps_layout_cur') for s in ms.LAYOUT_CUR_CALLS), *((s, 'snaps_layout_colour') for s in ms.LAYOUT_COLOUR_CALLS),
              (ms.LAYOUT_NAME_CALL, 'snaps_layout_name'), (ms.LAYOUT_RENAMED_CALL, 'snaps_layout_renamed'),
-             (ms.LED_CUR_CALL, 'snaps_layout_cur'), (ms.LED_COLOUR_CALL, 'snaps_layout_colour'), *((s, h) for s, _, h in ms.SENDS),
-             (ms.CC69_OUT_CALL, 'snaps_cc69_out'))
+             (ms.LED_CUR_CALL, 'snaps_layout_cur'), (ms.LED_COLOUR_CALL, 'snaps_layout_colour'),
+             *((s, h) for s, _, h in ms.SENDS), (ms.CC69_OUT_CALL, 'snaps_cc69_out'))
     assert [branch_target(s, read(s, 4)) for s, _ in hooks] == [module + sym[h] for _, h in hooks]
     for fn, before, after in ((ms.SELECT, 'snaps_selecting', None), (ms.PARSE, 'snaps_loaded', None), (ms.REMOVE, 'snaps_removing', None),
                               *((fn, 'snaps_saving', 'snaps_saved') for fn, _ in ms.SERIALIZERS)):

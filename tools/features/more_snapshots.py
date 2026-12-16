@@ -7,7 +7,8 @@ has a bank B, the next and previous snapshot footswitches and MIDI CC 69 run thr
 previous on 1 to 6, previous on 4 to 3. MIDI CC 69's values 0..2 select snapshots 1..3 and 3..5 snapshots 4..6, from either bank. In
 4-6 the preset list's Knob 2 shows 4, 5 or 6 and CC69:003..005, so they are renamed there as 1-3 are, and a cleared name is SNAPSHOT 4..6.
 MIDI out's CC 69 sends 3..5 for snapshots 4..6, as CC 69 in takes them, and a save in bank B sends none.
-On the HX Stomp XL (src/m4/more_snapshots_xl.s) the lit snapshot footswitch pressed again flips between 1-4 and 5-8, and 5-8 send 4..7."""
+On the HX Stomp XL (src/m4/more_snapshots_xl.s) the lit snapshot footswitch pressed again flips between 1-4 and 5-8, and 5-8
+send 4..7."""
 import usb_commands
 import struct
 import types
