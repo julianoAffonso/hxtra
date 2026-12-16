@@ -3,22 +3,45 @@
 (tools/m4cache.py) attached, which the Pages workflow (.github/workflows/pages.yml) then publishes with the page.
 
 usage: release.py <HX_Stomp_v3.80.0_0x103966115.hxf> <tag> --xl-stock HX_Stomp_XL_v3.80.0_0x103966115.hxf
-                   [--notes "text"] [--dry-run] [--jobs N] [--one-pass]
+                   [--notes "text"] [--dry-run] [--jobs N] [--one-pass] [--pack-check]
 
 Run it on a Mac (the code is assembled with clang) from a clean checkout of a pushed commit, usually main. It refuses a tag
 the boot text doesn't show when that text is a version (tools/features/splash.py TEXT). --dry-run makes both caches
 and stops before the release.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
 import subprocess
+import sys
+import tempfile
 
 import m4cache
 from features import splash
 
 ROOT = m4cache.ROOT
+WORKER = os.path.join(ROOT, 'web', 'firmware-worker.js')
+# web/firmware-worker.js's build step: tools/hxf.py pack, run by the worker's Pyodide (argv: node_modules, hxf.py, image, stock)
+NODE_PACK = r"""
+const { loadPyodide } = require(process.argv[1] + '/pyodide');
+const fs = require('fs');
+(async () => {
+  const [, , hxf, image, stock] = process.argv;
+  const py = await loadPyodide();
+  py.FS.mkdir('/w');
+  py.FS.writeFile('/w/hxf.py', fs.readFileSync(hxf));
+  py.FS.writeFile('/w/in.l6ia', fs.readFileSync(image));
+  py.FS.writeFile('/w/stock.hxf', fs.readFileSync(stock));
+  process.stdout.write(py.runPython(
+    "import contextlib, hashlib, io, runpy, sys\n" +
+    "sys.argv = ['/w/hxf.py', 'pack', '/w/in.l6ia', '/w/out.hxf', '--donor', '/w/stock.hxf']\n" +
+    "with contextlib.redirect_stdout(io.StringIO()):\n" +
+    "    runpy.run_path('/w/hxf.py', run_name='__main__')\n" +
+    "hashlib.md5(open('/w/out.hxf', 'rb').read()).hexdigest()"));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
 
 
 def git(*args):
@@ -40,6 +63,41 @@ def check_version(tag, text):
         raise SystemExit(f'release: the boot text says {text} (tools/features/splash.py TEXT), not {tag}')
 
 
+def pyodide_version(worker=WORKER):
+    """The Pyodide the page builds with: web/firmware-worker.js's PYODIDE."""
+    m = re.search(r'var PYODIDE = "https://cdn\.jsdelivr\.net/pyodide/v([\d.]+)/full/";', open(worker).read())
+    if not m:
+        raise SystemExit(f'release: no Pyodide version in {worker}')
+    return m.group(1)
+
+
+def pack_check(stock, cache):
+    """The page's default combination, built with build.py through cache, then its image packed by tools/hxf.py under the
+    page's Pyodide (npm, run in node): both .hxf must be the same bytes, or a page build's .hxf could differ from build.py's."""
+    every = m4cache.combos()
+    combo = m4cache.page_default(every) or every[0]
+    with tempfile.TemporaryDirectory() as d:
+        out, work = os.path.join(d, 'out.hxf'), os.path.join(d, 'work')
+        env = {k: v for k, v in os.environ.items() if not k.startswith('HX_')} | m4cache.flag_env(combo)
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'build.py'), os.path.abspath(stock), '-o', out, '--no-check',
+                            '--work', work], env=env | {m4cache.m4asm.CACHE: os.path.abspath(cache)}, cwd=ROOT,
+                           capture_output=True, text=True)
+        if r.returncode or 'ALL OK' not in r.stdout:
+            raise SystemExit(f'release: the pack check build failed:\n{r.stdout}{r.stderr}')
+        r = subprocess.run(['npm', 'install', '--prefix', d, '--no-audit', '--no-fund', f'pyodide@{pyodide_version()}'],
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(f'release: npm could not install Pyodide:\n{r.stdout}{r.stderr}')
+        r = subprocess.run(['node', '-e', NODE_PACK, os.path.join(d, 'node_modules'), os.path.join(ROOT, 'tools', 'hxf.py'),
+                            os.path.join(work, 'nam_lite.l6ia'), os.path.abspath(stock)], capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(f'release: Pyodide could not pack the image:\n{r.stdout}{r.stderr}')
+        want = hashlib.md5(open(out, 'rb').read()).hexdigest()
+        if r.stdout.strip() != want:
+            raise SystemExit(f'release: Pyodide packs {m4cache.combo_key(combo)} to {r.stdout.strip()}, build.py to {want}')
+    print(f'[+] Pyodide {pyodide_version()} packs the same .hxf as build.py ({want})')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('stock', help='the stock HX Stomp 3.80.0 .hxf')
@@ -49,6 +107,8 @@ def main():
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--jobs', type=m4cache.job_count, help=f'builds at once (default {m4cache.jobs()}: every core but two)')
     ap.add_argument('--one-pass', action='store_true', help='make each cache with tools/m4cache.py --one-pass')
+    ap.add_argument('--pack-check', action='store_true', help="check that the page's Pyodide packs the .hxf as build.py does "
+                    '(needs node and npm)')
     a = ap.parse_args()
     check_version(a.tag, splash.TEXT)
     if git('status', '--porcelain', '--untracked-files=no'):
@@ -64,6 +124,8 @@ def main():
     with open(out, 'w') as f:
         json.dump(cache, f, separators=(',', ':'), sort_keys=True)
     print(f'[+] Wrote {out}: {len(cache["modules"])} modules for {", ".join(cache["features"])}')
+    if a.pack_check:
+        pack_check(a.stock, out)
     xl_out = os.path.join(ROOT, 'build', 'm4cache-xl.json')
     xl_cache = m4cache.make(a.xl_stock, a.tag, a.jobs, unit=m4cache.XL_UNIT, one_pass=a.one_pass)
     with open(xl_out, 'w') as f:

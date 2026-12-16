@@ -329,6 +329,38 @@ def test_release_version(tag, text, ok):
             release.check_version(tag, text)
 
 
+def test_release_pyodide_is_the_workers():
+    import re
+    import release
+    v = release.pyodide_version()
+    assert re.fullmatch(r"\d+\.\d+\.\d+", v) and f"/pyodide/v{v}/full/" in open(release.WORKER).read()
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_release_pack_check_compares_pyodide_with_build_py(monkeypatch, same):
+    import hashlib
+    import release
+    seen = []
+
+    def run(argv, **kw):
+        seen.append(argv[0] if argv[0] in ("npm", "node") else "build.py")
+        if argv[0] == "node":
+            assert argv[-2].endswith("nam_lite.l6ia")
+            return type("R", (), {"returncode": 0, "stdout": hashlib.md5(b"hxf").hexdigest() if same else "other", "stderr": ""})()
+        if argv[0] != "npm":
+            assert kw["env"]["HX_A"] == "1" and kw["env"]["HX_NAM_SLOTS"] == "2" and kw["env"][m4asm.CACHE].endswith("c.json")
+            open(argv[argv.index("-o") + 1], "wb").write(b"hxf")
+        return type("R", (), {"returncode": 0, "stdout": "ALL OK", "stderr": ""})()
+    monkeypatch.setattr(release.subprocess, "run", run)
+    monkeypatch.setattr(m4cache, "combos", lambda: [["HX_A", "HX_B", "HX_NAM_SLOTS=2"], ["HX_A", "HX_NAM_SLOTS=2"]])
+    if same:
+        release.pack_check("stock.hxf", "c.json")
+    else:
+        with pytest.raises(SystemExit, match="Pyodide packs HX_A\\+HX_NAM_SLOTS=2 to other"):
+            release.pack_check("stock.hxf", "c.json")
+    assert seen == ["build.py", "npm", "node"]
+
+
 def _fake_step_script(calls):
     def script(args, cwd):
         calls.append(args)
