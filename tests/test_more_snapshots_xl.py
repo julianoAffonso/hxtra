@@ -346,3 +346,38 @@ def test_xl_removal_and_select_sends_are_hooked():
     assert branch_target(stub + 6, read(stub + 6, 4)) == module['snaps_removing']
     for site, _target, handler in ms.XL.sends:
         assert branch_target(site, read(site, 4)) == module[handler]
+
+
+def test_xl_bank_flip_repaints_play_on_redraws_first_list(m4emu):
+    """XL Play (the main view 0x2812b5e8) registers on REDRAW's first list, so a flip asks for (1, 0), as stock's label update does."""
+    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
+                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
+    address, manager = 0x28e60000, 0x28470000
+    machine = m4emu.M4(code, address)
+    selected, redraws = [], []
+    machine.stub(ms.XL.select, lambda m: (selected.append(m.reg('r1')), m.reg('r0', 1)))
+    machine.stub(ms.XL.redraw, lambda m: redraws.append((m.reg('r0'), m.reg('r1'))))
+    machine.u8(manager + ms.XL.cur, 2)
+    machine.u8(manager + ms.XL.busy, 0)
+    machine.u8(address + symbols['snaps_data'] + 1, 1)      # bank B already waiting in snaps_shadow
+    machine.call(address + symbols['snaps_select'], manager, 2)
+    assert selected == [2]
+    assert redraws == [(1, 0)]
+    assert machine.read(address + symbols['snaps_data'], 1) == b'\x01'
+
+
+@pytest.mark.firmware
+def test_xl_play_is_registered_on_redraws_first_list():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    read = reader(pa.get_entry_swapped(archive, 0))
+    redraw = ms.XL.redraw & ~1
+    u32 = lambda address: struct.unpack('<I', read(address, 4))[0]
+    assert (u32(0x28d99a3c), u32(0x28d99a44)) == (0x2812b5e8, 0x28dcc98d)     # the main view and its paint, as registered
+    assert branch_target(0x28d9983e, read(0x28d9983e, 4)) == 0x28dbb6bc       # by the first list's registration
+    assert [u32(redraw + 0x40), u32(0x28dbb230)] == [0x281f5778, 0x281f5d7c]  # REDRAW's first flag, and the list it walks
+    assert u32(0x28dbb714) == 0x281f5d7c                                    # the list head that registration appends to
+    assert read(0x28dcc8dc, 4) == bytes.fromhex('00210120')                  # stock's label update ends REDRAW(1, 0)
+    assert branch_target(0x28dcc8e0, read(0x28dcc8e0, 4)) == redraw
