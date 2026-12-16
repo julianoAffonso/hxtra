@@ -2,6 +2,8 @@
 Input block's two meters, which capture (L + R) / 2; the stereo bus reader on the Main bus (2) adds DB_GAIN times the capture
 into both halves of its 32 output words, once a capture, while Path A Out keeps path A on Main; every other instance runs as it
 came."""
+import itertools
+import os
 import re
 import struct
 
@@ -334,23 +336,35 @@ def _e2(data):
 
 
 @pytest.mark.firmware
-def test_the_feature_after_usb_monitor_and_gate_sidechain(monkeypatch):
-    """patch_diblend.patch after patch_sidechain and patch_usbmon, as build.py runs them: 0x80's control function ours, handing on
-    to USB monitoring's; the process entries of 0x2aac, 0x2390 and 0x261a ours, handing on to what was there; the add reads
-    USB monitoring's mode word; the knob named DI Blend, shown and saved; only Entries 0, 2 and 3 change."""
+@pytest.mark.parametrize('wrappers', [w for n in range(4) for w in itertools.combinations(
+    ('HX_PHONES_BLOCK', 'HX_GATE_SC', 'HX_USB_MONITOR'), n)])
+def test_the_feature_after_the_other_wrappers(monkeypatch, wrappers):
+    """patch_diblend.patch after whichever of patch_phones, patch_sidechain and patch_usbmon are on, as build.py runs them: 0x80's
+    control function ours, handing on to what was there; the process entries of 0x2aac, 0x2390 and 0x261a ours, handing on to
+    what was there; the add reads USB monitoring's mode word; the knob named DI Blend, shown and saved; only Entries 0, 2 and 3
+    change."""
     import firmware
+    import patch_phones
     import patch_sidechain
     import patch_usbmon
-    for k in ('HX_USB_MONITOR', 'HX_GATE_SC', pd.FLAG):
+    for k in (*wrappers, pd.FLAG):
         monkeypatch.setenv(k, '1')
-    monkeypatch.setenv('HX_NAM_SLOTS', '2')
+    monkeypatch.setenv('HX_NAM_SLOTS', '1')
     quiet = dict(log=lambda *_: None)
-    before = patch_usbmon.patch_dsp(patch_sidechain.patch_dsp(firmware.stock(), **quiet), **quiet)
+    before = firmware.stock()
+    if 'HX_PHONES_BLOCK' in wrappers:
+        before = patch_phones.add_phones(before, **quiet)[0]
+    if 'HX_GATE_SC' in wrappers:
+        before = patch_sidechain.patch_dsp(before, **quiet)
+    if 'HX_USB_MONITOR' in wrappers:
+        before = patch_usbmon.patch_dsp(before, **quiet)
     rows = {rid: pd.registry_row(_e2(before), rid)[1] for rid in (pd.USB_OUT, pd.METER, pd.BUS, pd.GAIN)}
-    assert rows[pd.GAIN][4] != pd.GAIN_CTRL and rows[pd.METER][5] != pd.METER_PROC and rows[pd.USB_OUT][5] != pd.USB_OUT_PROC
+    out = 'HX_PHONES_BLOCK' in wrappers or 'HX_USB_MONITOR' in wrappers
+    assert (rows[pd.GAIN][4] != pd.GAIN_CTRL, rows[pd.USB_OUT][5] != pd.USB_OUT_PROC) == (out, out)
+    assert (rows[pd.METER][5] != pd.METER_PROC) == ('HX_GATE_SC' in wrappers) and rows[pd.BUS][5] == pd.BUS_PROC
     new = pd.patch(before, **quiet)
     dm, pm = pd.dsp_place()
-    mode = patch_usbmon.mode_word()
+    mode = pd.mode_word(os.environ)
     _, syms = pd.pa.sasm.assemble(pd.dsp_asm(dm, pm, rows[pd.USB_OUT][5], rows[pd.METER][5], None, rows[pd.GAIN][4], mode), 'x')
     after = {rid: pd.registry_row(_e2(new), rid)[1] for rid in rows}
     assert after[pd.GAIN] == rows[pd.GAIN][:4] + [syms['CTRL_80']] + rows[pd.GAIN][5:], 'ours outermost'
