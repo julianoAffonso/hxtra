@@ -817,6 +817,90 @@ def test_a_save_in_bank_a_changes_nothing(mgr):
     assert [mgr.rec(i) for i in range(3)] == [bank_a(i) for i in range(3)] and mgr.inits == []
 
 
+BLOCK_STATE, BLOCK_COLOUR, RING_COLOUR, RING = 0x28e04514, 0x28e0f0ec, 0x28db7e1c, 0x28600700
+
+
+def footswitch_nodes(mgr, states):
+    """The footswitch lists' nodes as a bank B snapshot lit them, and the blocks' states by the bank live (1 bypassed), which the
+    fake select does not switch: FS1 holds block 3 (on in B, bypassed in A) and block 4 (the other way round), FS2 a Command
+    Center node on block 3, FS3 a node on block 9, which the DSP model does not have."""
+    nodes = {0: (1, 3, 1), 1: (1, 4, 0), 8: (3, 3, 1), 16: (1, 9, 1)}
+    for i, (kind, block, lit) in nodes.items():
+        node = LISTS + 0xc0 + 0x38 * i
+        mgr.m.write(node, bytes(0x38))
+        mgr.m.u8(node + 9, kind)
+        mgr.m.u32(node + 0xc, block)
+        mgr.m.write(node + 0x20, bytes([lit, 0xb0, 0xb1, 0xb2]))
+    reads = []
+
+    def state(m):
+        mgr.d_held('a block state read')
+        assert m.reg('r0') == DSP_ENGINE
+        reads.append(m.reg('r1'))
+        bank = states['B' if mgr.bank_b_live() else 'A']
+        if m.reg('r1') in bank:
+            m.u8(m.reg('r2'), bank[m.reg('r1')])
+        m.reg('r0', 0)                          # an unknown block too, its out left unwritten
+        clobber(m)
+
+    def colour(m):
+        assert (m.reg('r0'), m.reg('r2')) == (DSP_ENGINE, 1)
+        m.u8(m.reg('r3'), 0x40 + m.reg('r1'))
+        clobber(m)
+
+    def ring(m):
+        m.write(RING, bytes([m.reg('r0'), m.reg('r1'), 0xc5]))
+        m.reg('r0', RING)
+        clobber(m)
+    mgr.m.stub(BLOCK_STATE, state)
+    mgr.m.stub(BLOCK_COLOUR, colour)
+    mgr.m.stub(RING_COLOUR, ring)
+    return reads
+
+
+def ring_of(mgr, i):
+    return mgr.m.read(LISTS + 0xc0 + 0x38 * i + 0x20, 4)
+
+
+def test_a_save_in_bank_b_writes_the_rings_bank_a_lights(mgr):
+    """The footswitch lists hear of each block select switched only after D is let go (0x28ddb116), and a save holds D across both
+    flips, so the serializer wrote bank B's rings with bank A's blocks: a preset saved on 4 and opened on 1 lit FS1 over its
+    bypassed block, and the first press of FS1 changed nothing. After each flip every bypass node's lit and colour follow its
+    block's state, as that notice sets them (lit when not bypassed); Command Center nodes and unknown blocks are left alone."""
+    mgr.press(0)
+    reads = footswitch_nodes(mgr, {'A': {3: 1, 4: 0}, 'B': {3: 0, 4: 1}})
+    mgr.call('snaps_saving', STREAM, HEADER)
+    assert not mgr.bank_b_live()
+    assert [ring_of(mgr, i) for i in (0, 1, 8, 16)] == [
+        bytes([0, 0x43, 0, 0xc5]), bytes([1, 0x44, 1, 0xc5]), bytes([1, 0xb0, 0xb1, 0xb2]), bytes([1, 0xb0, 0xb1, 0xb2])]
+    assert reads == [3, 4, 9]
+    mgr.call('snaps_saved', STREAM, HEADER)
+    assert mgr.bank_b_live()
+    assert [ring_of(mgr, i) for i in (0, 1, 8, 16)] == [
+        bytes([1, 0x43, 1, 0xc5]), bytes([0, 0x44, 0, 0xc5]), bytes([1, 0xb0, 0xb1, 0xb2]), bytes([1, 0xb0, 0xb1, 0xb2])]
+
+
+def test_a_save_in_bank_a_leaves_the_rings_alone(mgr):
+    reads = footswitch_nodes(mgr, {'A': {3: 1, 4: 0}, 'B': {3: 0, 4: 1}})
+    mgr.save()
+    assert reads == [] and ring_of(mgr, 0) == bytes([1, 0xb0, 0xb1, 0xb2])
+
+
+def test_the_rings_follow_the_stock_block_notice():
+    """The footswitch lists' handler of a block's notice (class 5, message 0x11) reads the block's colour and sets the first bypass
+    node on that block lit when its state is 0, then the ring's colour, as snaps_lights does for every node."""
+    read = reader(stock_e0())
+    assert read(0x28ddb116, 4) == bytes.fromhex('ab79 012b'), 'ldrb r3, [r5, #6]; cmp r3, #1: not from a footswitch'
+    assert read(0x28ddb12c, 4) == bytes.fromhex('94f8 c930'), 'ldrb.w r3, [r4, #0xc9]: node 0 kind'
+    assert read(0x28ddcbe8, 4) == bytes.fromhex('d4f8 cc30'), 'ldr.w r3, [r4, #0xcc]: node 0 block'
+    assert branch_target(0x28ddc9a6, read(0x28ddc9a6, 4)) == 0x28d92a98
+    assert read(0x28ddc9aa, 6) == bytes.fromhex('a968 04ab 0122'), 'ldr r1, [r5, #8]; add r3, sp, #0x10; movs r2, #1'
+    assert branch_target(0x28ddc9b0, read(0x28ddc9b0, 4)) == BLOCK_COLOUR
+    assert read(0x28ddb668, 14) == bytes.fromhex('b1fa 81f1 4909 9df8 1000 84f8 e010'), \
+        'clz r1, r1; lsrs r1, r1, #5; ldrb.w r0, [sp, #0x10]; strb.w r1, [r4, #0xe0]'
+    assert branch_target(0x28ddb676, read(0x28ddb676, 4)) == RING_COLOUR
+
+
 def test_a_preset_load_during_a_save_does_not_flip_after_it(mgr):
     mgr.press(0)
     mgr.call('snaps_saving', STREAM, HEADER)
@@ -1122,6 +1206,31 @@ def test_a_load_clears_the_marks(mgr):
     marked(mgr, 0x7ff)
     mgr.call('snaps_loaded', MGR, 0, 0, 0)
     assert marked(mgr) == 0
+
+
+def waiting_switches(mgr, n):
+    shadow = CODE + mgr.sym['snaps_shadow']
+    return [[(mgr.m.read(shadow + REC * i + 0x1e8 + 9 * k, 2)[0], mgr.m.read(shadow + REC * i + 0x1e8 + 9 * k, 2)[1])
+             for k in range(n)] for i in range(3)]
+
+
+@pytest.mark.parametrize('reassigned', [False, True])
+def test_a_save_in_bank_a_brings_the_waiting_bank_in_step(mgr, reassigned):
+    """The save writes bank B as it waits and a reload clears the marks, so a slot reassigned in bank A since the last flip would
+    keep bank B's old entry; the save matches bank B first, as a flip would: a reassigned slot takes A's, the others keep B's own."""
+    bank_b_waits(mgr, lambda i: [(6, 0x20 + i), (9, 0x29 + i)], lambda i: [(6, 0xa0 + i)], 2)
+    if reassigned:
+        mgr.call('snaps_removing', MGR, 6)
+    live = [mgr.rec(i) for i in range(3)]
+    mgr.selects.clear()
+    mgr.call('snaps_saving', STREAM, HEADER)
+    first = (lambda i: 0x20 + i) if reassigned else (lambda i: 0xa0 + i)
+    assert waiting_switches(mgr, 2) == [[(6, first(i)), (9, 0x29 + i)] for i in range(3)]
+    assert marked(mgr) == 0 and mgr.depth == 0 and mgr.selects == []
+    mgr.call('snaps_saved', STREAM, HEADER)
+    assert [mgr.rec(i) for i in range(3)] == live, 'bank A as it was, and no flip'
+    mgr.press(0)
+    assert [switches(mgr, i, 2) for i in range(3)] == [[(6, first(i)), (9, 0x29 + i)] for i in range(3)], 'a flip after it agrees'
 
 
 @pytest.mark.parametrize('handler', SENDS)
