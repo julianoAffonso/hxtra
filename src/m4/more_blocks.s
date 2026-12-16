@@ -112,6 +112,7 @@
 .equ EDIT_TOP, 0x281282f8           @ the Edit view's top half, whose layout and slot pictures its handler sets up (0x28dc21f8)
 .equ ROWS_LAYOUT, 0x28dc1635        @ (top half): its layout, and its slot pictures, each followed by mb_rows
 .equ ROWS_PICTURES, 0x28dc18f1
+.equ REPAINT, 0x28db8509            @ (views, page): the UI loop's paints asked for; PAGE_DRAW asks for the page's (0, 1) only
 .equ SNAKE_N, 18
 
 .equ SLOT_MODEL, 0x2812c590         @ the slot model: [+0x23] a split, [+0x27+k] row A's column k off, [+0x2f+k] row B's,
@@ -740,6 +741,10 @@ switch:                             @ r6 the mode wanted, r7 the Merge to the en
     blx r3
     ldr r0, =EDIT_TOP
     ldr r3, =ROWS_PICTURES
+    blx r3
+    movs r0, #1                     @ and painted, as the handler asks after laying it out (0x28dc2206)
+    movs r1, #0
+    ldr r3, =REPAINT
     blx r3
     mov r0, r5
     movs r1, #0
