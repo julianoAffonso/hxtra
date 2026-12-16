@@ -628,12 +628,16 @@ def t_tuner(u):
         u.home()
 
 
-@case('long_press', 'Long press: Footswitches has FS1..FS5 Hold Function and FS6..FS10 Function')
+@case('long_press', 'Long press: Footswitches has FS1..FS5 Hold Function, FS6..FS10 Function and Hold Time')
 def t_long_press(u):
     u.global_settings('Footswitches')
     try:
         u.page_to('FS1 Hold')
         u.page_to('FS6')
+        knob = label_knob(u, re.compile(r'^(hold|holdtime|timehold)$'))
+        values = ('0.4 s', '0.5 s', '0.6 s', '0.7 s', '0.8 s', '0.9 s', '1.0 s')
+        if norm(u.value(knob)) not in {norm(v) for v in values}:
+            raise Fail(f'Hold Time reads {u.value(knob)!r}')
     finally:
         u.home()
 
@@ -806,6 +810,49 @@ def t_global_eq(u):
             u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp 6
         else:
             step_to(u, fn, fn_was, -1)
+        u.home()
+
+
+@case('hold_blink', 'Long press blink: a hold that presses FS6 blinks the held footswitch\'s ring (0xceff6a) at most twice, then '
+                    'gives the ring back')
+def t_hold_blink(u):
+    from features import long_press
+    holds = [v.decode() for v in long_press.VALUES]
+    stomp = long_press.FUNCTIONS[0].values[1].decode()
+    u.home()
+    tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
+    tap = int(tap.cx // (hm.W / 3)) if tap else None
+    fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
+    k = int(fs[2]) - 1
+    u.global_settings('Footswitches')
+    hold_was = u.dial(label_knob(u, f'FS{fs[2]} Hold'), 'FS6', holds)
+    fn = label_knob(u, 'FS6')
+    fn_was = own_value(u, fn)
+    try:
+        if norm(fn_was) != norm(stomp):
+            u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp 6
+        u.home()
+        for _ in range(2):                      # twice, so the blocks on FS6 end as they were
+            before = u.leds()[k]
+            seen = []
+
+            def look():
+                end = time.monotonic() + 0.8
+                while time.monotonic() < end:
+                    seen.append(u.leds()[k][0])
+            foot_hold(u, fs, seconds=1.3, look=look)
+            lit = sum(1 for i, c in enumerate(seen) if c == 0xceff6a and (i == 0 or seen[i - 1] != c))
+            if not 1 <= lit <= 2:
+                raise Fail(f'{fs}\'s ring lit the blink colour {lit} times in {len(seen)} frames: {[hex(c) for c in seen]}')
+            after = u.leds()[k]
+            if after != before:
+                raise Fail(f'{fs}\'s ring is {after} after the blink, {before} before')
+    finally:
+        u.home()
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
+        if norm(fn_was) != norm(stomp):
+            step_to(u, label_knob(u, 'FS6'), fn_was, -1)
         u.home()
 
 

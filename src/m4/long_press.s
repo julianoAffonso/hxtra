@@ -1,7 +1,7 @@
 @ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set, no looper and no
 @ Command Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and
-@ runs the action when held for 1 s: the tuner, a press of FS4/FS5, or a press of a virtual footswitch FS6..FS10, which runs its
-@ FS6..FS10 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24
+@ runs the action when held for Hold Time (1 s by default): the tuner, a press of FS4/FS5, or a press of a virtual footswitch
+@ FS6..FS10, which runs its FS6..FS10 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24
 @ (Bypass Assign > MIDI In, where they read FS6..FS10 under the label FootswIn), GlobalEQ opens Global EQ, and any other function
 @ runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
@@ -65,6 +65,10 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
     bhs touch
     adr.w r8, pending
     ldr r0, [r4, #4]
+    cmp r0, #PRESS                  @ every footswitch hold starts with its press, so the key task's compare has Hold Time in time
+    it eq
+    bleq hold_read
+    ldr r0, [r4, #4]
     bl global_eq_exit
     cmp r0, #0
     bne out
@@ -98,10 +102,15 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
 other_switch:
     adds r0, #13                    @ 2 FS4, 3 FS5: codes 15, 16
     bl replay
-    b out
+    b blink
 virtual_switch:
     subs r0, #VIRTUAL
     bl virtual_press
+    cmp r0, #0
+    beq out
+blink:
+    mov r0, r7
+    bl lp_blink_start
     b out
 tuner:
     bl open_tuner
@@ -169,7 +178,7 @@ replay:                             @ r0 a footswitch code: its press, then its 
     add sp, #8
     pop {r7, pc}
 
-virtual_press:                      @ r0 virtual footswitch 0..4: its function, for footswitch r7 (r5 the handler's object)
+virtual_press:                      @ r0 virtual footswitch 0..4: its function, for footswitch r7 (r5 the handler's object) -> r0 1 to blink
     push {r4, r9, r10, lr}
     mov r4, r0
     adr r3, function_ids
@@ -203,7 +212,7 @@ virtual_press:                      @ r0 virtual footswitch 0..4: its function, 
     ldr r2, =SWITCH
     mov r3, r9
     bl stock_case
-    b vp_out
+    b vp_blink
 vp_exp:                             @ unpressed past its check, so its stomp tail leaves footswitch r7's blocks alone
     mov r1, r10
     ldr r2, =TOGGLE_EXP_BODY
@@ -211,12 +220,15 @@ vp_exp:                             @ unpressed past its check, so its stomp tai
 vp_toggle:
     mov r0, r4
     bl toggle_cc
-    b vp_out
+    b vp_blink
 vp_global_eq:
     bl open_global_eq
+vp_blink:
+    movs r0, #1
     b vp_out
-vp_tuner:
+vp_tuner:                           @ the tuner's screen says the hold landed
     bl open_tuner
+    movs r0, #0
 vp_out:
     pop {r4, r9, r10, pc}
 
@@ -579,5 +591,7 @@ latched:                            @ per virtual footswitch 0..4: 1 when the la
     .space 8
 exiting:                            @ per footswitch 0..4: its press left Global EQ
     .space 8
+
+.include "hold_time.inc"
 
 HXTRA_SETTING_GET
