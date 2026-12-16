@@ -110,7 +110,8 @@ MIX_DEFAULT = 1.0                                         # Mix's default: wet a
 # up to m = 0.5, then 1, raises the dry signal by D (how much louder the drive is than the clean input, dB) on the
 # way to the middle, so at 50 % both are equally loud and at 0 % the dry signal is the input at 0 dB. D is a curve
 # on the model's gain knob (GAIN_KNOBS): MIX_DELTAS where measured, else constant MIX_DELTA. Where D is measured
-# (auto gain, plan['auto']), the wet signal is lowered by D instead: wet dB = C_w(m) - D(gain), dry dB = C_d(m) +
+# (auto gain, plan['auto']), with Global Setting Auto-Gain On (AG_KEY; Off, the default, keeps the stock level and
+# no rise), the wet signal is lowered by D instead: wet dB = C_w(m) - D(gain), dry dB = C_d(m) +
 # L(Level), so at the reference level the block is as loud as its input at every Mix and Gain; Level raises both.
 MIX_FLOOR = -120.0                                     # op 0x28's dB for 0
 MIX_END = 0.001                                        # Mix below (above 1 - it): wet (dry) at MIX_FLOOR
@@ -1406,7 +1407,8 @@ def _sum(terms):
 
 
 # Global Setting Auto-Gain (src/m4/auto_gain.s, src/sharc/auto_gain.asm): the DSP posts 1.0 on this message key while it
-# is Off, 0 while On; every auto mixer's wet gain takes it in an op 0x2 node and leaves out -D and E while it is 1.
+# is On, 0 while Off; every auto mixer's wet gain takes it in an op 0x2 node and adds -D and E only while it is 1. A reader
+# holds 0 until a post, so a block nothing has posted to is Off: the stock block's level at Mix 100 %.
 # Stock keys are (1, odd 13..111, 0 or 1) (docs/research/sharc/model-blobs.md, Messages)
 AG_KEY = (1, 201, 1)
 
@@ -1475,7 +1477,7 @@ def mix_exprs(plan):
         ag = ('curve', z([0.0 - d for d in plan['delta']]), g)      # Auto-Gain: -D, and with Freq on its E
         if e is not None:
             ag = ('add', ag, ('sel', on, ('const', 0.0), e))
-        wet = ('add', wdb, ('sel', ('recv', AG_KEY), ag, ('const', 0.0)))   # Global Setting Auto-Gain Off: none
+        wet = ('add', wdb, ('sel', ('recv', AG_KEY), ('const', 0.0), ag))   # Global Setting Auto-Gain Off (0): none
         if plan.get('bits') is not None:                   # Bitcrusher below 8 bits (MIX_BITS_TOP), else 0
             kb = ('knob', plan['bits'])
             b = ('mul', kb, ('curve', [1.0 / MIX_BITS_TOP] * 9, m))
@@ -1496,11 +1498,12 @@ def mix_exprs(plan):
 
 def mix_init(plan):
     """The mixer's init values [(pid, word)] for an auto-gain model: what mix_exprs gives at the knob defaults (Mix
-    MIX_DEFAULT, the gain knob at its default, Level at its default: 0 dB). The unit evaluates the expressions only when
-    a knob moves; a block inserted on the unit starts from these values, with the shared composite's (WET 0 dB, the
-    stock sound) it was D too loud until a knob moved (2026-11-28). A preset load evaluates them at once."""
+    MIX_DEFAULT, the gain knob at its default, Level at its default: 0 dB) with Auto-Gain Off, as nothing has posted
+    yet. The unit evaluates the expressions only when a knob moves or a post arrives; a block inserted on the unit
+    starts from these values (2026-11-28), and with Auto-Gain On src/sharc/auto_gain.asm posts On to its new reader.
+    A preset load evaluates them at once."""
     assert MIX_DEFAULT > 1.0 - MIX_END, 'mix_init assumes Mix at its wet end'
-    return [(1, f2u(0.0 - pt.curve_at(plan['delta'], plan['gain_default']))), (2, f2u(MIX_FLOOR))]
+    return [(1, f2u(0.0)), (2, f2u(MIX_FLOOR))]
 
 HIDDEN_SLOT = pt.HIDDEN_SLOT                           # Bronze Master's Smart: hidden, no state, writes nothing
 SHOWN_META = ('displayParamCount', 'presetParamCount')

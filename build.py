@@ -30,7 +30,8 @@ Steps:
      with HX_PHONES_BLOCK=1, tools/patch_phones.py: the Phones block and HP Block;
      with HX_FX_GATE=1, tools/patch_gate.py: the gate in
      the FX Loop and Return blocks; with HX_GATE_SC=1, tools/patch_sidechain.py: the Noise Gate's Input Sidechain;
-     with HX_DIST_XOVER=1, tools/patch_dist.py: Freq, Mode and Mix on the mono distortions;
+     with HX_DIST_XOVER=1, tools/patch_dist.py: Freq, Mode and Mix on the mono distortions, and tools/patch_autogain.py:
+       Global Setting Auto-Gain's DSP code;
      with HX_GR=1, tools/patch_comp.py: the GR meter's compressor knobs and DSP code;
      with HX_DIST_XOVER=1, last, tools/e4_compact.py: Entry 4 without dead copies, and the space each limited part uses)
   4. tools/l6ia_verify.py: every checksum of the result
@@ -169,6 +170,9 @@ def main():
             sys.exit("build.py: HX_DIST_XOVER is not ported to the HX Stomp XL")
         # after every step that adds a model, before patch_comp: its knobs live in the tails those steps rebuild
         run(py, "tools/patch_dist.py", image, titled)
+        os.replace(titled, image)
+        # after patch_usbmon and patch_phones: it wraps the Level gain's control function they leave
+        run(py, "tools/patch_autogain.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_GR"):
         # last: every step that adds a model rebuilds the Entry 3 and 4 tails the knobs live in

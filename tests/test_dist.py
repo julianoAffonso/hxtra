@@ -420,10 +420,15 @@ def test_each_models_knobs_write_crossover_and_mixer(full, name):
     wet, dry = mix[(mx, 1)]['expr'], mix[(mx, 2)]['expr']
     knobs = {q['slot']: q['default'] for q in rn['params']}
 
-    def at(m, over=None):
+    def at(m, over=None, ag=1.0):
         k = {**knobs, mixn['slot']: m, **(over or {})}
-        return pmap.evaluate(wet, k), pmap.evaluate(dry, k)
-    # 0 %: the clean input alone at 0 dB; 100 %: the stock block alone (auto gain: lowered by the delta); 50 %: both
+        posted = pmap.POSTED[pdist.AG_KEY]
+        pmap.POSTED[pdist.AG_KEY] = ag                          # Auto-Gain On unless asked for Off
+        try:
+            return pmap.evaluate(wet, k), pmap.evaluate(dry, k)
+        finally:
+            pmap.POSTED[pdist.AG_KEY] = posted
+    # 0 %: the clean input alone at 0 dB; 100 %: the stock block alone (auto gain On: lowered by the delta); 50 %: both
     # at the model's law, the dry signal the delta above the wet one
     g = 0.5 if p['gain'] is None else knobs[p['gain']] / p.get('gain_max', 1.0)   # Bitcrusher: Gain / 48
     dg = pdist.pt.curve_at(p['delta'], g)
@@ -431,9 +436,10 @@ def test_each_models_knobs_write_crossover_and_mixer(full, name):
     assert auto == (name in pdist.MIX_DELTAS)
     assert at(0.0)[0] < -100 and at(0.0)[1] == pytest.approx(0.0, abs=1e-3)
     assert at(1.0)[0] == pytest.approx(-dg if auto else 0.0, abs=1e-3) and at(1.0)[1] < -100
-    if auto:   # a block inserted on the unit starts from the mixer's init values: those of the defaults (mix_init)
+    assert at(1.0, ag=0.0)[0] == pytest.approx(0.0, abs=1e-3), 'Auto-Gain Off: the stock level at Mix 100 %'
+    if auto:   # a block inserted on the unit starts from the mixer's init values: the defaults' with Auto-Gain Off
         mixer = next(c for c in rn['chain'] if tuple(c['path']) == mx)
-        w0, d0 = at(pdist.MIX_DEFAULT)
+        w0, d0 = at(pdist.MIX_DEFAULT, ag=0.0)
         assert mixer['init'][1] == pytest.approx(w0, abs=1e-3) and mixer['init'][2] == pytest.approx(d0, abs=1e-3)
     w5, d5 = at(0.5)
     pl = pdist.pt.curve_at(p['law'], g) if isinstance(p['law'], list) else p['law']   # per gain where measured
@@ -728,18 +734,22 @@ def test_web_worker_compacts_where_build_py_does():
 
 def test_build_runs_it_after_every_step_that_adds_a_model_and_before_the_gr_knobs(tmp_path, monkeypatch):
     from test_gate import build_steps
-    for k in ('HX_DIST_XOVER', 'HX_GATE_SC', 'HX_USB_MONITOR'):
+    for k in ('HX_DIST_XOVER', 'HX_GATE_SC', 'HX_USB_MONITOR', 'HX_PHONES_BLOCK'):
         monkeypatch.delenv(k, raising=False)
-    flags = ('HX_CLICK', 'HX_FX_GATE', 'HX_GATE_SC', 'HX_USB_MONITOR', 'HX_DIST_XOVER', 'HX_GR')
+    flags = ('HX_CLICK', 'HX_FX_GATE', 'HX_GATE_SC', 'HX_USB_MONITOR', 'HX_PHONES_BLOCK', 'HX_DIST_XOVER', 'HX_GR')
     ran = build_steps(tmp_path, monkeypatch, 'HX_Stomp', {k: '1' for k in flags})
-    adders = ('tools/patch_click.py', 'tools/patch_gate.py', 'tools/patch_sidechain.py', 'tools/patch_usbmon.py')
+    adders = ('tools/patch_click.py', 'tools/patch_gate.py', 'tools/patch_sidechain.py', 'tools/patch_phones.py',
+              'tools/patch_usbmon.py')
     assert max(ran.index(s) for s in adders) < ran.index('tools/patch_dist.py') < ran.index('tools/patch_comp.py')
+    # Auto-Gain wraps the Level gain's control function the Phones block and USB monitoring leave
+    assert ran.index('tools/patch_dist.py') < ran.index('tools/patch_autogain.py') < ran.index('tools/patch_comp.py')
 
 
 def test_build_without_the_flag_has_no_crossover(tmp_path, monkeypatch):
     from test_gate import build_steps
     monkeypatch.delenv('HX_DIST_XOVER', raising=False)
-    assert 'tools/patch_dist.py' not in build_steps(tmp_path, monkeypatch, 'HX_Stomp', {})
+    ran = build_steps(tmp_path, monkeypatch, 'HX_Stomp', {})
+    assert 'tools/patch_dist.py' not in ran and 'tools/patch_autogain.py' not in ran
 
 
 def test_web_worker_runs_it_where_build_py_does():
@@ -748,8 +758,10 @@ def test_web_worker_runs_it_where_build_py_does():
     js = (Path(__file__).resolve().parent.parent / 'web/firmware-worker.js').read_text()
     at = lambda s: js.index(s, js.index('step(5,'))
     assert at('"tools/patch_usbmon.py", "build/') < at('"tools/patch_dist.py", "build/') < at('"tools/patch_comp.py", "build/')
+    assert at('"tools/patch_dist.py", "build/') < at('"tools/patch_autogain.py", "build/') < at('"tools/patch_comp.py", "build/')
     assert 'flags.indexOf("HX_DIST_XOVER")' in js
-    for f in ('tools/patch_dist.py', 'tools/features/dist_xover.py', 'tools/patch_teemah.py', 'tools/sharc/pmap.py'):
+    for f in ('tools/patch_dist.py', 'tools/features/dist_xover.py', 'tools/patch_teemah.py', 'tools/sharc/pmap.py',
+              'tools/patch_autogain.py', 'src/m4/auto_gain.s', 'src/sharc/auto_gain.asm'):
         assert f'"{f}"' in js
 
 
@@ -759,10 +771,10 @@ def test_off_unless_asked_for_and_a_box_on_the_page():
     from features import dist_xover
     mods = features.load()
     assert dist_xover.FLAG == 'HX_DIST_XOVER'
-    assert dist_xover.FLAG in m4cache.web_options() and dist_xover.FLAG not in m4cache.web_flags() + m4cache.web_dsp()
+    assert dist_xover.WEB == 'dsp' and dist_xover.FLAG in m4cache.web_dsp()
+    assert dist_xover.FLAG not in m4cache.web_flags() + m4cache.web_options()
     assert dist_xover not in features.enabled(mods, {})
     assert dist_xover in features.enabled(mods, {'HX_DIST_XOVER': '1'})
-    assert not hasattr(dist_xover, 'apply') and not hasattr(dist_xover, 'SETTINGS')
 
 
 # ---- tools/space_report.py: the space each limited part of the finished image uses
@@ -887,9 +899,10 @@ def _recv(e, acc):
 
 
 def test_auto_gain_switch_takes_out_d(full, monkeypatch):
-    """Global Setting Auto-Gain: each auto mixer's wet gain reads AG_KEY in an op 0x2 node; with 1.0 posted (Off) wet
-    has no -D (and no E) left, with 0.0 (On) it is the auto gain law. Dry never reads the key."""
+    """Global Setting Auto-Gain: each auto mixer's wet gain reads AG_KEY in an op 0x2 node; with 0.0 posted (Off, and
+    before any post) wet has no -D (and no E), with 1.0 (On) it is the auto gain law. Dry never reads the key."""
     import pmap
+    assert pmap.POSTED[pdist.AG_KEY] == 0.0, 'a reader nothing has posted to is Off'
     _, _, plans, reports = full
     for name, table in pdist.MIX_DELTAS.items():
         p, (ro, rn) = plans[name], reports[name]
@@ -900,9 +913,9 @@ def test_auto_gain_switch_takes_out_d(full, monkeypatch):
         knobs = {q['slot']: q['default'] for q in rn['params']}
         for k, d in enumerate(table):
             kn = {**knobs, mixn['slot']: 1.0, p['gain']: k / 8 * p.get('gain_max', 1.0)}
-            monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 0.0)
-            on = pmap.evaluate(wet, kn)
             monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 1.0)
+            on = pmap.evaluate(wet, kn)
+            monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 0.0)
             off = pmap.evaluate(wet, kn)
             assert off == pytest.approx(0.0, abs=0.02), (name, k)          # Mix 100 %: C_w = 0 dB
             if name not in pdist.MIX_SONE_FREQ:
@@ -1041,11 +1054,11 @@ def test_bitcrusher_wet_follows_bitdepth_below_8_bits(full):
 # ---- whole builds through build.py, pinned as the other features' builds are
 
 DIST_BUILT_MD5 = {
-    'HX_DIST_XOVER': '24ea3c00e0a5cf6402b8f7463d0c245e',
-    'HX_DIST_XOVER HX_NAM_SLOTS=0': '73a91aa34059d1e6de8958bad7752c87',              # Xenomorph Fuzz keeps its row and gets the knobs
-    # every DSP option that fits beside 2 NAM slots: the most Entry 3 and RAM-run overlay
-    'HX_NAM_SLOTS=2 HX_DIST_XOVER HX_GR HX_CLICK HX_FX_GATE HX_GATE_SC HX_USB_MONITOR HX_MIDI_BLOCK HX_PHONES_BLOCK HX_REAL_NAMES '
-    'HX_LABEL_COLOR': 'a7f49249f0bbd58e47e3d6ee7ae9ee6d',
+    'HX_DIST_XOVER': '5e26a43afd0d916deffbc289317ebcbf',
+    'HX_DIST_XOVER HX_NAM_SLOTS=0': '54bf6fca042c33559c429f44d4ba2abb',               # Xenomorph Fuzz keeps its row and gets the knobs
+    # every DSP option but Hold Sustain, which only fit beside 1 NAM slot with Distortion Mix: the most Entry 3 and RAM-run overlay
+    'HX_NAM_SLOTS=1 HX_DIST_XOVER HX_GR HX_CLICK HX_FX_GATE HX_GATE_SC HX_USB_MONITOR HX_MIDI_BLOCK HX_PHONES_BLOCK HX_REAL_NAMES '
+    'HX_LABEL_COLOR': 'db442d36d0520fed1e44ab3db9e9a91d',
 }
 
 

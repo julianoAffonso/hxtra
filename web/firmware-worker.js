@@ -74,6 +74,7 @@ var SOURCES = [
   "tools/patch_usbmon.py",
   "tools/patch_comp.py",
   "tools/patch_dist.py",
+  "tools/patch_autogain.py",
   "tools/patch_teemah.py",
   "tools/e4_compact.py",
   "tools/space_report.py",
@@ -127,6 +128,7 @@ var SOURCES = [
   "tools/sharc/ssim.py",
   "tools/sharc/visa_dis.py",
   "tools/ramboot/ramboot-hook.bin",
+  "src/m4/auto_gain.s",
   "src/m4/blocks_off.s",
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
@@ -169,6 +171,7 @@ var SOURCES = [
   "src/sharc/gate_sidechain.asm",
   "src/sharc/usb_monitor.asm",
   "src/sharc/main_send.asm",
+  "src/sharc/auto_gain.asm",
 ];
 // The release's M4 code for the features (tools/m4cache.py); a page from a checkout has none, and offers no features.
 var CACHE = { HX_Stomp: "m4cache.json", HX_Stomp_XL: "m4cache-xl.json" };
@@ -395,6 +398,9 @@ async function build(stock, flags, slots, requestedUnit) {
       step(5, "Adding the Distortion Mix knobs…",
            ["tools/patch_dist.py", "build/nam_lite.l6ia", "build/nam_lite_dist.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_dist.l6ia", "/repo/build/nam_lite.l6ia");
+      step(5, "Adding the Auto-Gain setting's DSP code…",
+           ["tools/patch_autogain.py", "build/nam_lite.l6ia", "build/nam_lite_ag.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_ag.l6ia", "/repo/build/nam_lite.l6ia");
     }
     if (flags.indexOf("HX_GR") >= 0) {
       // last, as in build.py: every step that adds a model rebuilds the tails its knobs live in

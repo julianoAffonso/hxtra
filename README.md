@@ -294,11 +294,12 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 ### <img src="docs/assets/icons/dist-xover.svg" width="28" height="28" align="top" alt=""> Distortion Mix
 
-*Frequency, Mode and Mix knobs on the mono distortions; a box on the setup page*
+*Frequency, Mode and Mix knobs on the mono distortions, and Global Settings › Distortion › Auto-Gain; a DSP box on the setup page*
 
 - **Frequency** (Off, 20 … 1000 Hz): the drive hears only the input above it, so the lows of a bass stay clean under a distorted top.
 - **Mode**: the clean signal mixed back in carries the full range (Full) or only what is below Frequency (Xover).
-- **Mix** (0 … 100 %): from the clean input alone to the drive alone, at about the same loudness. Named Blend on Megaphone and Bitcrusher.
+- **Mix** (0 … 100 %): from the clean input alone to the drive alone. Named Blend on Megaphone and Bitcrusher.
+- **Auto-Gain** (Off by default): On turns the drive down by as much as it adds, so Mix keeps an even loudness; Off leaves the block's own level.
 - At the defaults (Frequency Off, Mix 100 %) each block sounds as on stock firmware, and counts 1% more toward the DSP limit.
 
 ### <img src="docs/assets/icons/hold-sustain.svg" width="28" height="28" align="top" alt=""> Hold Sustain
@@ -447,7 +448,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 - **Compressor Gain Reduction Meter**, on the compressors that have it
 - **Metronome**, while the block is in a preset
 - **Hold Sustain**, while the block is in a preset
-- **Distortion Mix**, 1% on each mono distortion block, when ticked on the setup page
+- **Distortion Mix**, 1% on each mono distortion block, when ticked on the setup page, and a little for the Auto-Gain setting
 - **FX Loop Noise Gate**, on each FX Loop and Return block
 - **Noise Gate Input Sidechain**, on each Noise Gate block
 - **USB & Send Routing**, to move path A's output, and to trim USB 3/4's playback on the Send jacks while USB In 3/4 Trim is not at 0 dB
@@ -463,7 +464,7 @@ If you hear crackling, leave those out on the setup page.
 <td valign="top">
 
 ### <img src="docs/assets/icons/faq-choose.svg" width="28" height="28" align="top" alt=""> Can I choose which features I get?
-Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box) and Hold Sustain. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names and Distortion Mix are boxes too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
+Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box), Hold Sustain and Distortion Mix. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
 
 &nbsp;
 
