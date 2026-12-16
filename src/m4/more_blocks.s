@@ -78,6 +78,7 @@
 .equ ENGINE_MERGE, 0xa74            @ the engine's copy of path 0's Merge: given as the block, the insert moves it and makes none
 .equ SELECTED, 0x28df0281           @ (0) -> the selected block's ID
 .equ PICK, 0x28df0285               @ (ID, 0): select the block, and post the change to the views
+.equ SLOT_FILL, 0x28dd2b49          @ (slot model, path): the slot model read again from the block model, as the UI does after a load
 .equ SNAKE_N, 18
 
 .equ SLOT_MODEL, 0x2812c590         @ the slot model: [+0x23] a split, [+0x27+k] row A's column k off, [+0x2f+k] row B's,
@@ -618,8 +619,16 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     movs r2, #0
     ldr r3, =MUTE
     blx r3
+    ldr r0, =SLOT_MODEL             @ the Split's and the Merge's columns where the switch left them
+    movs r1, #0
+    ldr r3, =SLOT_FILL
+    blx r3
     movs r0, #0
     ldr r3, =MODEL_UNLOCK
+    blx r3
+    movs r0, #OUTPUT_A              @ selected again: the views lay the rows out again, a serial preset as one chain
+    movs r1, #0
+    ldr r3, =PICK
     blx r3
     mov r0, r5
     movs r1, #0
