@@ -346,6 +346,17 @@ snaps_flip_now:                     @ (manager): a flip on the current snapshot;
     pop {r4-r6, pc}
 
 .thumb_func
+snaps_xl_parsing:                   @ before a load's parse, even one that fails: no stale bank to flip into; key 0x64 waits for the end
+    adr.w r0, snaps_data
+    movs r1, #0
+    strb r1, [r0]
+    strb r1, [r0, #1]
+    strb r1, [r0, #4]
+    strb r1, [r0, #WRAP]
+    strh r1, [r0, #MARKED]
+    bx lr
+
+.thumb_func
 snaps_xl_load_finish:               @ XL preset-load epilogue: commit a staged extra bank only on success
     cmp r0, #0
     blt snaps_xl_load_return

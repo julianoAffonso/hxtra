@@ -94,7 +94,11 @@ XL = types.SimpleNamespace(record=0x278, native=4, extra=4, cur=0xa03, prev=0xa0
                            snapshot_mode_branch=(0x28dd988c, bytes.fromhex('7ff44fae'), 0x28dd952e, 0x28dd9890),
                            next_cur=(0x28dd992a, 0x28de958c), prev_cur=(0x28dd975a, 0x28de958c),
                            load_finish_sites=((0x28df183e, bytes.fromhex('bde8f081')),
-                                              (0x28df1880, bytes.fromhex('bde8f081'))))
+                                              (0x28df1880, bytes.fromhex('bde8f081'))),
+                           # 0x15's parse (0x28df138a) stays stock: the XL's 0x16 read gives the live bank, which a write-back restores
+                           parse_call=(0x28df189a, 0x28dea140),
+                           # a save writes through both serializers; the other (0x28df0d34) is flipped through the preset keys
+                           serializer=(0x28df0904, bytes.fromhex('2de9f041')))
 # 0x28dca844 and 0x28dca876: Snapshot mode's blink tick (0x28dca644), whose second phase sets the lit tile again
 XL_PLAY_SET_CALLS = tuple((site, 0x28e2ade0) for site in (
     0x28dca844, 0x28dca876, 0x28dd5532, 0x28dca91c, 0x28dca93c, 0x28dca94c, 0x28dca95e,
@@ -213,6 +217,8 @@ def apply_xl(p):
     p.preset_key(FILE_KEY, m['snaps_key_write'], m['snaps_key_found'], before=m['snaps_saving'], after=m['snaps_saved'])
     for site, stock in XL.load_finish_sites:
         p.own_entry(site, stock, 'the XL preset-load snapshot state', m['snaps_xl_load_finish'])
+    p.chain_bl(*XL.parse_call, before=m['snaps_xl_parsing'])
+    p.chain_entry(*XL.serializer, before=m['snaps_saving'], after=m['snaps_saved'])
     for site, stock in XL.select_sites:
         p.own_call(site, stock, 'the XL native snapshot selection', m['snaps_select'])
     site, stock = XL.snapshot_button

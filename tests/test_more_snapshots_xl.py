@@ -381,3 +381,70 @@ def test_xl_play_is_registered_on_redraws_first_list():
     assert u32(0x28dbb714) == 0x281f5d7c                                    # the list head that registration appends to
     assert read(0x28dcc8dc, 4) == bytes.fromhex('00210120')                  # stock's label update ends REDRAW(1, 0)
     assert branch_target(0x28dcc8e0, read(0x28dcc8e0, 4)) == redraw
+
+
+def xl_machine(m4emu, patch):
+    """The built XL Entry 0 in unicorn, every segment of it."""
+    e0 = patch.entry0()
+    segments = [s for s in pa._parse_e0_segments(e0) if 0x28000000 <= s[3] < 0x29000000]
+    machine = m4emu.M4(bytes(e0[segments[0][1]:segments[0][1] + segments[0][2]]), segments[0][3])
+    for segment in segments[1:]:
+        machine.load(segment[3], bytes(e0[segment[1]:segment[1] + segment[2]]))
+    return machine, reader(e0)
+
+
+@pytest.mark.firmware
+def test_xl_load_parse_resets_the_bank_state_even_when_it_fails(m4emu):
+    """The section loop's parser call (0x28df189a) drops bank B before the parse; HX Edit's 0x15 parse (0x28df138a) stays stock."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    data = patch.modules[ms.XL_MODULE]['snaps_data']
+    site, parser = ms.XL.parse_call
+    assert read(parser, 4) == bytes.fromhex('2de9f04f')
+    assert branch_target(0x28df138a, read(0x28df138a, 4)) == parser
+    seen = []
+    machine.stub(parser, lambda m: (seen.append(m.read(data, 12)), m.reg('r0', 0xffffffff)))
+    machine.write(data, bytes([1, 1, 0, 0, 1, 1, 1, 0, 0xff, 0x3f, 0, 0]))     # bank B live, a staged key 0x64, slots marked
+    assert machine.call(branch_target(site, read(site, 4)), 0x28470000, 0x11, 0x12, 1) == 0xffffffff
+    assert seen == [bytes([0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0])]
+    assert machine.calls(parser) == [(0x28470000, 0x11, 0x12, 1)]
+
+
+@pytest.mark.firmware
+def test_xl_save_in_bank_b_serializes_bank_a_through_both_writers(m4emu):
+    """A save calls the preset-file serializer (0x28df0d34, via the preset keys at 0x28df820a) and 0x28df0904: both see bank A."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    module = patch.modules[ms.XL_MODULE]
+    data, shadow = module['snaps_data'], module['snaps_shadow']
+    manager, stream, write = 0x28470000, 0x28490000, 0x28ef0000
+    fn, stock = ms.XL.serializer
+    assert read(fn, 4) != stock
+    marks = lambda base: [machine.read(base + i * ms.XL.record + 0x274, 1)[0] for i in range(4)]
+    seen = []
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', manager))
+    machine.stub(ms.XL.select, lambda m: (m.u8(manager + ms.XL.cur, m.reg('r1')), m.reg('r0', 1)))
+    machine.stub(ms.XL.redraw)
+    machine.stub(write, lambda m: m.reg('r0', m.reg('r2')))
+    machine.stub(0x28df0d34, lambda m: (seen.append(('file', machine.read(data, 1)[0], marks(manager + 0xc))), m.reg('r0', 1)))
+    machine.stub(fn + 4, lambda m: seen.append(('second', machine.read(data, 1)[0], marks(manager + 0xc))),
+                 code=bytes.fromhex('bde8f081'))                 # the serializer's body: pop.w {r4-r8, pc}, as its push came first
+    for i in range(4):
+        machine.u8(manager + 0xc + i * ms.XL.record + 0x274, 0xbb)
+        machine.u8(shadow + i * ms.XL.record + 0x274, 0xaa)
+    machine.u8(manager + ms.XL.cur, 0)
+    machine.u8(manager + ms.XL.busy, 1)
+    machine.write(data, bytes([1, 1]))
+    machine.write(stream, struct.pack('<II', 0, write | 1))
+    machine.call(branch_target(0x28df820a, read(0x28df820a, 4)), stream, 0x284a0000)
+    machine.call(fn, stream, 0x284a0000)
+    assert seen == [('file', 0, [0xaa] * 4), ('second', 0, [0xaa] * 4)]
+    assert machine.read(data, 3) == bytes([1, 1, 0])               # bank B live again, SAVING cleared
+    assert marks(manager + 0xc) == [0xbb] * 4 and marks(shadow) == [0xaa] * 4
+    assert machine.read(manager + ms.XL.busy, 1) == b'\x01'
