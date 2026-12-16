@@ -583,3 +583,25 @@ def test_pages_publishes_every_source():
     site = ROOT / ".github/workflows/pages.yml"
     copied = [p for line in re.findall(r"^\s*cp -r (.*) _site/", site.read_text(), re.M) for p in line.split()]
     assert [p for p in listed_sources() if not any(p == c or p.startswith(c + "/") for c in copied)] == []
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_worker_checks_the_image_where_the_release_pins_no_hxf():
+    """A release made with tools/m4cache.py --payload pins every combination's image ("payload_md5") and only a sample's .hxf."""
+    script = r"""
+const vm = require('vm'), fs = require('fs');
+global.self = {postMessage() {}};
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
+const cache = {md5: {HX_Stomp: {sampled: 'hxf1'}}, payload_md5: {HX_Stomp: {sampled: 'img1', other: 'img2'}}};
+console.log(JSON.stringify([
+  pinFor(cache, 'HX_Stomp', 'sampled', 'hxf1', 'img1'), pinFor(cache, 'HX_Stomp', 'sampled', 'hxfX', 'img1'),
+  pinFor(cache, 'HX_Stomp', 'other', 'hxfX', 'img2'), pinFor(cache, 'HX_Stomp', 'other', 'hxfX', 'imgX'),
+  pinFor(cache, 'HX_Stomp', 'unknown', 'hxfX', 'imgX'), pinFor({md5: {HX_Stomp: {}}}, 'HX_Stomp', 'other', 'h', 'i'),
+  pinFor(null, 'HX_Stomp', '', BUILT_MD5.HX_Stomp, 'i').pinned]));
+"""
+    result = subprocess.run(["node", "-e", script, str(ROOT / "web/firmware-worker.js")],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == [
+        {"pinned": True, "by": "hxf", "want": "hxf1"}, {"pinned": False, "by": "hxf", "want": "hxf1"},
+        {"pinned": True, "by": "image", "want": "img2"}, {"pinned": False, "by": "image", "want": "img2"},
+        {"pinned": None}, {"pinned": None}, True]
