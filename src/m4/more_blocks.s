@@ -5,7 +5,8 @@
 @ A serial preset (routing byte | 0x10) runs row B after row A: its eight slots are bound to the SHARC positions post.0..7
 @ instead of lower.0..7, and the split and join members are skipped (splitToLower and joinToLower 0), as in a stock serial preset.
 @ Row A's own blocks then never reach post.0..7: the Merge stays at the end. The Lower Knob on the Output block turns a preset
-@ serial (right) or parallel (left) in place: row B's blocks move to their new nodes as the clear's bind moves a kept looper.
+@ serial (right) or parallel (left) in place, under stock's mute: turning serial, the Merge goes to the end first; then row B's
+@ blocks move to their new nodes as the clear's bind moves a kept looper.
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
@@ -71,6 +72,10 @@
 .equ SET_JOIN, 0x28df5831           @ (context, path, value): joinToLower, the same
 .equ LOAD_EDIT_BUFFER, 0x28df03a9   @ (blob, length): 0x15's load, with its notices
 .equ MERGE_END, 8                   @ the Merge's position after column 8 (the preset's 9); 9 takes it down, path B to its own output
+.equ MUTE, 0x28dfa435               @ (context, path, 1 or 0): stock's counted mute around its load (0x28e0e602) and its Merge's
+                                    @ moves (0x28df7208); the first 1 waits 11 ms (0x2af8 to 0x28e24c58), the last 0 sends it off
+.equ ENGINE_CONTEXT, 0x43fc         @ the context's place in the engine, which the Merge's insert takes
+.equ ENGINE_MERGE, 0xa74            @ the engine's copy of path 0's Merge: given as the block, the insert moves it and makes none
 .equ SELECTED, 0x28df0281           @ (0) -> the selected block's ID
 .equ PICK, 0x28df0285               @ (ID, 0): select the block, and post the change to the views
 .equ SNAKE_N, 18
@@ -415,13 +420,11 @@ mb_bind:                            @ after the clear 0x28df4a98 (r0 the context
     adr r2, serial                  @ stays put where it is
     ldrb r2, [r2]
 
-move_rows:                          @ (context, path, serial): row B bound, each block whose slot's binding changes moved as stock's
-    push {r3-r9, lr}                @ move moves it: its old disable to 1, then the new node and its disable to 0
-    mov r4, r0
+move_rows:                          @ (context, path, serial) -> <0 when a send fails: row B bound, each block whose slot's binding
+    push {r3-r9, lr}                @ changes moved as stock's move moves it: its old disable to 1, then the new node and its
+    mov r4, r0                      @ disable to 0. A failed send stops it there, as stock's move stops (0x28df37e8, 0x28df384c)
     mov r5, r1
     mov r6, r2
-    adr r2, bound
-    strb r6, [r2]
     movs r7, #0
     movs r8, #0                     @ the slots moved, a bit each
 1:  movs r3, #SLOT
@@ -450,6 +453,8 @@ move_rows:                          @ (context, path, serial): row B bound, each
     mov r1, r9
     movs r2, #1
     bl slot_disable
+    cmp r0, #0
+    blt 9f
     movs r3, #1
     lsls r3, r7
     orr r8, r8, r3
@@ -459,6 +464,8 @@ move_rows:                          @ (context, path, serial): row B bound, each
     mov r0, r6
     mov r1, r5
     bl bind_rows
+    adr r2, bound
+    strb r6, [r2]
     movs r7, #0
 6:  movs r3, #1
     lsls r3, r7
@@ -474,14 +481,19 @@ move_rows:                          @ (context, path, serial): row B bound, each
     ldr r2, [r2, #BLOCK_DSP]
     ldr r3, =ATTACH
     blx r3
+    cmp r0, #0
+    blt 9f
     mov r0, r4
     mov r1, r9
     movs r2, #0
     bl slot_disable
+    cmp r0, #0
+    blt 9f
 7:  adds r7, #1
     cmp r7, #8
     bne 6b
-    pop {r3-r9, pc}
+    movs r0, #0
+9:  pop {r3-r9, pc}
 
 slot_disable:                       @ (context, slot, value): the slot's disable parameter to value
     push {r4, lr}
@@ -552,19 +564,41 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     beq 9f
     adr r0, context
     ldr r4, [r0]
-    cbz r4, 9f                      @ no preset loaded yet
+    cmp r4, #0
+    beq 9f                          @ no preset loaded yet
     movs r0, #0
     ldr r3, =MODEL_LOCK
     blx r3
-    adr r0, serial
-    strb r6, [r0]
     ldr r8, =PATH
-    ldrb.w r7, [r8, #SPLIT_CACHE]   @ the values the preset asked for, before the bind clears the caches
+    mov r0, r4
+    mov r1, r8
+    movs r2, #1
+    ldr r3, =MUTE
+    blx r3
+    cmp r0, #0
+    blt 4f
+    cmp r6, #0
+    beq 1f                          @ parallel: the Merge stays at the end, where the serial preset had it
+    ldrb.w r0, [r8, #SPLIT_KIND]
+    cbz r0, 1f                      @ no split, no Merge
+    movw r0, #ENGINE_CONTEXT
+    subs r0, r4, r0
+    addw r3, r0, #ENGINE_MERGE
+    movs r1, #0
+    adr r2, merge_end               @ up again if it was down, then a column at a time to the end, row B still on lower.0..7
+    bl merge_stock
+    cmp r0, #0
+    blt 4f
+1:  ldrb.w r7, [r8, #SPLIT_CACHE]   @ the values the preset asked for, before the bind clears the caches
     ldrb.w r9, [r8, #JOIN_CACHE]
     mov r0, r4
     mov r1, r8
     mov r2, r6
     bl move_rows
+    adr r0, bound                   @ still the old binding when move_rows stopped before the bind
+    ldrb r0, [r0]
+    adr r1, serial
+    strb r0, [r1]
     cmp r7, #1                      @ sent again, 0 while serial (mb_param); 2: none since the last bind, no split to send
     bhi 2f
     mov r0, r4
@@ -573,13 +607,18 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     ldr r3, =SET_SPLIT
     blx r3
 2:  cmp r9, #1
-    bhi 3f
+    bhi 4f
     mov r0, r4
     mov r1, r8
     mov r2, r9
     ldr r3, =SET_JOIN
     blx r3
-3:  movs r0, #0
+4:  mov r0, r4                      @ the mute off again on every way out
+    mov r1, r8
+    movs r2, #0
+    ldr r3, =MUTE
+    blx r3
+    movs r0, #0
     ldr r3, =MODEL_UNLOCK
     blx r3
     mov r0, r5
@@ -616,7 +655,9 @@ mb_merge:                           @ the start of the Merge's insert 0x28e09570
     cmp r12, #MERGE_END
     beq 9f
 1:  adr r2, merge_end               @ any other request, a column, the Merge moved down (9) or any other kind, goes to the end
-9:  ldr r12, =MERGE_STOCK
+9:
+merge_stock:                        @ the insert itself, past mb_merge
+    ldr r12, =MERGE_STOCK
     bx r12
 
 .thumb_func
