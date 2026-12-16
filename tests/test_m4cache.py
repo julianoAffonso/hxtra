@@ -306,3 +306,104 @@ def test_release_version(tag, text, ok):
     else:
         with pytest.raises(SystemExit):
             release.check_version(tag, text)
+
+
+def _fake_step_script(calls):
+    def script(args, cwd):
+        calls.append(args)
+        with open(args[4], 'wb') as f:
+            f.write(b'out of ' + open(args[3], 'rb').read())
+        return 0, 'ran'
+    return script
+
+
+def test_step_runs_a_nam_step_once(monkeypatch, tmp_path):
+    import sys
+    stock, memo = tmp_path / "stock.hxf", tmp_path / "memo"
+    stock.write_bytes(b"stock")
+    memo.mkdir()
+    calls = []
+    monkeypatch.setattr(m4cache, "_script", _fake_step_script(calls))
+    m4cache._know(str(stock), "stock")
+    for work in ("w1", "w2"):
+        (tmp_path / work).mkdir()
+        out = tmp_path / work / "nam_lite_0.l6ia"
+        r = m4cache._step(str(memo), None, [sys.executable, "tools/patch_amp.py", "remove-model", str(stock), str(out),
+                                            "--preset-id", "555"], cwd=str(tmp_path))
+        assert r.returncode == 0 and r.stdout == "ran" and out.read_bytes() == b"out of stock"
+    assert len(calls) == 1
+
+
+def test_step_runs_a_step_on_an_unknown_input_every_time(monkeypatch, tmp_path):
+    # a file the memo didn't make (patch_menu.py's output) may hold anything
+    import sys
+    memo = tmp_path / "memo"
+    memo.mkdir()
+    calls = []
+    monkeypatch.setattr(m4cache, "_script", _fake_step_script(calls))
+    for work in ("w1", "w2"):
+        (tmp_path / work).mkdir()
+        base = tmp_path / work / "nam_lite_menu.l6ia"
+        base.write_bytes(work.encode())
+        m4cache._step(str(memo), None, [sys.executable, "tools/patch_amp.py", "patch", str(base),
+                                        str(tmp_path / work / "nam_lite.l6ia")], cwd=str(tmp_path))
+        assert (tmp_path / work / "nam_lite.l6ia").read_bytes() == b"out of " + work.encode()
+    assert len(calls) == 2
+
+
+def test_step_payload_pins_skip_the_pack(monkeypatch, tmp_path):
+    import hashlib
+    import sys
+    image = tmp_path / "nam_lite.l6ia"
+    image.write_bytes(b"image")
+    monkeypatch.setattr(m4cache, "_script", lambda args, cwd: pytest.fail("packed"))
+    pins = {}
+    m4cache._step(str(tmp_path), pins, [sys.executable, "tools/hxf.py", "pack", str(image), str(tmp_path / "o.hxf"),
+                                        "--donor", "stock.hxf"], cwd=str(tmp_path))
+    assert pins == {"payload": hashlib.md5(b"image").hexdigest()} and not (tmp_path / "o.hxf").exists()
+
+
+def _one_pass_fakes(monkeypatch, module, through_cache):
+    import concurrent.futures as cf
+    monkeypatch.setattr(m4cache.cf, "ProcessPoolExecutor", cf.ThreadPoolExecutor)
+    monkeypatch.setattr(m4cache, "_took",
+                        lambda stock, c, memo, unit, payload: (m4cache.combo_key(c), {m4cache.combo_key(c): module}))
+    sampled = []
+
+    def built_here(stock, c, cache, memo, unit, payload):
+        sampled.append(c)
+        assert json.load(open(cache))["modules"][m4cache.combo_key(c)] == module
+        return through_cache(c)
+    monkeypatch.setattr(m4cache, "built_here", built_here)
+    return sampled
+
+
+ONE_PASS = [["HX_A", "HX_NAM_SLOTS=3"], ["HX_B", "HX_NAM_SLOTS=3"], ["HX_A", "HX_NAM_SLOTS=0"], ["HX_B", "HX_NAM_SLOTS=0"]]
+
+
+def test_one_pass_builds_the_first_of_each_slot_count_through_the_cache(monkeypatch):
+    module = {"code": "00bf", "symbols": {"go": 0}}
+    sampled = _one_pass_fakes(monkeypatch, module, m4cache.combo_key)
+    md5, mods = m4cache._one_pass("stock.hxf", ONE_PASS, 2, m4cache.UNIT, False)
+    assert md5 == {m4cache.combo_key(c): m4cache.combo_key(c) for c in ONE_PASS}
+    assert mods == {m4cache.combo_key(c): module for c in ONE_PASS}
+    assert sorted(map(m4cache.combo_key, sampled)) == sorted(m4cache.combo_key(c) for c in (ONE_PASS[0], ONE_PASS[2]))
+
+
+def test_one_pass_stops_when_a_build_through_the_cache_differs(monkeypatch):
+    _one_pass_fakes(monkeypatch, {"code": "00bf", "symbols": {}}, lambda c: "another")
+    with pytest.raises(SystemExit, match="through the cache"):
+        m4cache._one_pass("stock.hxf", ONE_PASS, 2, m4cache.UNIT, False)
+
+
+def test_one_pass_stops_when_the_cache_lost_a_module(monkeypatch):
+    # #163's failure: a module a build took, which the written cache doesn't give back as it was (a tuple comes back a list)
+    _one_pass_fakes(monkeypatch, {"code": "00bf", "symbols": {"go": (0,)}}, m4cache.combo_key)
+    with pytest.raises(SystemExit, match="lost a module"):
+        m4cache._one_pass("stock.hxf", ONE_PASS, 2, m4cache.UNIT, False)
+
+
+def test_make_payload_pins_need_one_pass(monkeypatch):
+    monkeypatch.delenv(m4asm.CACHE, raising=False)
+    with pytest.raises(SystemExit, match="one_pass"):
+        m4cache.make("stock.hxf", payload=True)
