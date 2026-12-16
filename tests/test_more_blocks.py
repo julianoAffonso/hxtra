@@ -473,7 +473,7 @@ POST = [(0x300 + k, 0x400 + k) for k in range(8)]
 ENGINE_ID = 0x5a5a
 SET_SPLIT, SET_JOIN, SEND, ATTACH, LOAD = 0x28df57f8, 0x28df5830, 0x28df35e8, 0x28df35e0, 0x28df03a8
 ROOT_P, ROOT_Q, ROOT_ID = 0x28f30000, 0x28f30100, 0x777
-MUTE, SLOT_FILL, PICK = 0x28dfa434, 0x28dd2b48, 0x28df0284
+MUTE, SLOT_FILL, ROWS_LAYOUT, ROWS_PICTURES = 0x28dfa434, 0x28dd2b48, 0x28dc1634, 0x28dc18f0
 ENGINE = CTX - 0x43fc               # the engine whose +0x43fc is the context
 MERGE_COPY = ENGINE + 0xa74         # the engine's copy of path 0's Merge
 REFUSED = -304
@@ -519,7 +519,8 @@ def knob(patched, ident, steps, serial=0, row_b=(), caches=(0, 0), context=CTX, 
     emu.stub(PAGE_DRAW, lambda e: calls.append(('draw', e.reg('r0'), e.reg('r1'))))
     emu.stub(MUTE, lambda e: answer(e, ('mute', e.reg('r0'), e.reg('r1'), e.reg('r2'))))
     emu.stub(SLOT_FILL, lambda e: calls.append(('fill', e.reg('r0'), e.reg('r1'))))
-    emu.stub(PICK, lambda e: calls.append(('pick', e.reg('r0'), e.reg('r1'))))
+    emu.stub(ROWS_LAYOUT, lambda e: calls.append(('layout', e.reg('r0'))))
+    emu.stub(ROWS_PICTURES, lambda e: calls.append(('pictures', e.reg('r0'))))
     emu.stub(m['merge_stock'], lambda e: answer(e, ('merge', e.reg('r0'), e.reg('r1'), e.r8(e.reg('r2')), e.r32(e.reg('r2') + 4),
                                                     e.reg('r3'))))
     emu.stub(SEND, lambda e: answer(e, ('send', e.reg('r0'), e.reg('r1'), e.reg('r2'), e.r8(e.reg('r3')),
@@ -534,13 +535,14 @@ def knob(patched, ident, steps, serial=0, row_b=(), caches=(0, 0), context=CTX, 
     return emu, m, calls, rows
 
 
-REDRAWN = [('mute', CTX, SERIAL_PATH, 0), ('fill', 0x2812c590, 0), ('unlock', 0), ('pick', 9, 0), ('draw', VIEW, 0)]
+REDRAWN = [('mute', CTX, SERIAL_PATH, 0), ('fill', 0x2812c590, 0), ('unlock', 0), ('layout', 0x281282f8),
+           ('pictures', 0x281282f8), ('draw', VIEW, 0)]
 
 
 def switched(caches=(0, 0), moves=(), merge=False):
     """The calls of a switch: under the model lock and stock's mute, the Merge to the end (merge), row B's blocks moved, the
-    preset's split and join values sent again; then the slot model read again from the block model and the Output selected
-    again, so the views lay the rows out again."""
+    preset's split and join values sent again; then the slot model read again from the block model, and the Edit view's top
+    half laid out again from it."""
     sent = [(w, CTX, SERIAL_PATH, v) for w, v in zip(('split', 'join'), caches) if v <= 1]
     ended = [('merge', ENGINE, 0, 6, 8, MERGE_COPY)] if merge else []
     return [('lock', 0), ('mute', CTX, SERIAL_PATH, 1)] + ended + list(moves) + sent + REDRAWN
