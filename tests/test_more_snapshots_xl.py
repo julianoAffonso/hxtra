@@ -414,8 +414,9 @@ def test_xl_load_parse_resets_the_bank_state_even_when_it_fails(m4emu):
 
 
 @pytest.mark.firmware
-def test_xl_save_in_bank_b_serializes_bank_a_through_both_writers(m4emu):
-    """A save calls the preset-file serializer (0x28df0d34, via the preset keys at 0x28df820a) and 0x28df0904: both see bank A."""
+@pytest.mark.parametrize('first_fails', [False, True])
+def test_xl_save_in_bank_b_flips_once_around_both_writers(m4emu, first_fails):
+    """A save flips to bank A before its first writer (0x28df877a) and back before its lock release (0x28df878e), once for both."""
     path = os.environ.get('HX_STOMP_XL_HXF')
     if not path:
         pytest.skip('HX_STOMP_XL_HXF is not set')
@@ -423,28 +424,48 @@ def test_xl_save_in_bank_b_serializes_bank_a_through_both_writers(m4emu):
     machine, read = xl_machine(m4emu, patch)
     module = patch.modules[ms.XL_MODULE]
     data, shadow = module['snaps_data'], module['snaps_shadow']
-    manager, stream, write = 0x28470000, 0x28490000, 0x28ef0000
-    fn, stock = ms.XL.serializer
-    assert read(fn, 4) != stock
+    manager, stream, lock = 0x28470000, 0x28490000, 0x284a0000
+    (first, writer1), (unlock_at, unlock) = ms.XL.save_first, ms.XL.save_unlock
+    assert read(0x28df8786, 4) == pm.bl(0x28df8786, 0x28df8260)              # the second writer's call stays stock
     marks = lambda base: [machine.read(base + i * ms.XL.record + 0x274, 1)[0] for i in range(4)]
-    seen = []
+    seen, selects = [], []
     machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', manager))
-    machine.stub(ms.XL.select, lambda m: (m.u8(manager + ms.XL.cur, m.reg('r1')), m.reg('r0', 1)))
+    machine.stub(ms.XL.select, lambda m: (selects.append(m.reg('r1')), m.u8(manager + ms.XL.cur, m.reg('r1')), m.reg('r0', 1)))
     machine.stub(ms.XL.redraw)
-    machine.stub(write, lambda m: m.reg('r0', m.reg('r2')))
-    machine.stub(0x28df0d34, lambda m: (seen.append(('file', machine.read(data, 1)[0], marks(manager + 0xc))), m.reg('r0', 1)))
-    machine.stub(fn + 4, lambda m: seen.append(('second', machine.read(data, 1)[0], marks(manager + 0xc))),
-                 code=bytes.fromhex('bde8f081'))                 # the serializer's body: pop.w {r4-r8, pc}, as its push came first
+    machine.stub(writer1, lambda m: (seen.append(('first', m.read(data, 3), marks(manager + 0xc))),
+                                     m.reg('r0', 0xffffffff if first_fails else 1)))
+    machine.stub(0x28df8260, lambda m: seen.append(('second', m.read(data, 3), marks(manager + 0xc))))
+    machine.stub(unlock, lambda m: seen.append(('unlock', m.read(data, 3), marks(manager + 0xc))))
     for i in range(4):
         machine.u8(manager + 0xc + i * ms.XL.record + 0x274, 0xbb)
         machine.u8(shadow + i * ms.XL.record + 0x274, 0xaa)
-    machine.u8(manager + ms.XL.cur, 0)
+    machine.u8(manager + ms.XL.cur, 2)
     machine.u8(manager + ms.XL.busy, 1)
     machine.write(data, bytes([1, 1]))
-    machine.write(stream, struct.pack('<II', 0, write | 1))
-    machine.call(branch_target(0x28df820a, read(0x28df820a, 4)), stream, 0x284a0000)
-    machine.call(fn, stream, 0x284a0000)
-    assert seen == [('file', 0, [0xaa] * 4), ('second', 0, [0xaa] * 4)]
-    assert machine.read(data, 3) == bytes([1, 1, 0])               # bank B live again, SAVING cleared
-    assert marks(manager + 0xc) == [0xbb] * 4 and marks(shadow) == [0xaa] * 4
+    result = machine.call(branch_target(first, read(first, 4)), stream, stream + 4)
+    if result != 0xffffffff:
+        machine.call(0x28df8260, stream, stream + 4)
+    machine.call(branch_target(unlock_at, read(unlock_at, 4)), lock)
+    in_a = (bytes([0, 1, 1]), [0xaa] * 4)
+    assert seen == [('first', *in_a)] + ([] if first_fails else [('second', *in_a)]) + [('unlock', bytes([1, 1, 0]), [0xbb] * 4)]
+    assert selects == [2, 2]                                                 # one flip there and one back, not one per writer
+    assert [call[0] for call in machine.calls(unlock)] == [lock]
     assert machine.read(manager + ms.XL.busy, 1) == b'\x01'
+
+
+@pytest.mark.firmware
+def test_xl_save_hooks_sit_on_one_save_lock_and_the_convert_path_keeps_its_bracket():
+    """The bracket's two sites share the save's lock (0x28df86da..0x28df878e); a converting load's first writer keeps a flip."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    read = reader(patch.entry0())
+    lock_literal = lambda at: (at + 4 & ~3) + (read(at, 2)[0] << 2)
+    assert read(0x28df86da, 4) == pm.bl(0x28df86da, 0x28e2ae80)
+    assert lock_literal(0x28df86d6) == lock_literal(0x28df878c) == 0x28df8804
+    for site in (0x28df8786, 0x28df83a8):                                   # the second writer's calls stay stock
+        assert read(site, 4) == pm.bl(site, 0x28df8260)
+    for site, stock in (ms.XL.save_first, ms.XL.save_unlock, ms.XL.convert_first):
+        assert branch_target(site, read(site, 4)) != stock                  # each one led through a chain cave
+    assert read(0x28df0904, 4) == bytes.fromhex('2de9f041')                  # the second serializer's entry stays stock

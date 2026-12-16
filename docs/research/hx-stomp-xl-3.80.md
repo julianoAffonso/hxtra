@@ -32,7 +32,7 @@ The physical XL eMMC sector count was not queried: the XL was in normal applicat
 
 The HX Stomp stock app's limit function at `0x28e01e88` and an identical XL function at `0x28e07fa8` were located by instruction signature [verified offline]. Unicorn calls return `[1, 1, 0]` for totals `[8999, 9000, 9001]` on both functions. The XL function's connection to preset admission has not yet been verified; the shared 9,000-unit (90%) preset limit remains a hypothesis.
 
-- **Fixed cost 1500, as on the HX Stomp** [verified offline]: the XL preset total `0x28e00440(preset)` (its one caller `0x28e00aa0`) is the HX Stomp's `0x28dfa31c` instruction for instruction ([m4/dsp-cost.md](m4/dsp-cost.md)). It starts from `movwpl r3, #0x5dc` (1500) at `0x28e00454` (HX Stomp `0x28dfa330`), or adds 1500 to `+0xb34` when bit 0 of `+0xb14` is set, adds each in-use block's cost and stores the sum at `preset + 0xa88` (`0x28e004f8`).
+- **Fixed cost 1500, as on the HX Stomp** [verified offline]: the XL preset total `0x28e00440(preset)` (its one caller `0x28e00aa0`) is the HX Stomp's `0x28dfa31c` instruction for instruction ([m4/dsp-cost.md](m4/dsp-cost.md)). It starts from `movw r3, #0x5dc` (1500) at `0x28e00454` (HX Stomp `0x28dfa330`), the else arm of the `itet mi` at `0x28e0044e`, or adds 1500 to `+0xb34` when bit 0 of `+0xb14` is set, adds each in-use block's cost and stores the sum at `preset + 0xa88` (`0x28e004f8`).
 
 ## The main view (Play)
 
