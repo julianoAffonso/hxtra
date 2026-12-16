@@ -111,7 +111,8 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots({}) == 3
     assert block3.slots(env_of(['HX_CLICK', 'HX_FX_GATE'])) == 3
     assert block3.slots(env_of(['HX_GR'])) == 2
-    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 2
+    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND')])) == 2
+    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 1     # DI Blend's 306 words more than 2 slots leave
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0
     assert block3.cost('HX_HOLD_SUSTAIN') + block3.cost('HX_GR') <= block3.words(1)    # Block 3 has room beside 1 slot,
@@ -260,9 +261,11 @@ def test_resource_limits_states_entry2s_room():
     assert f'{nam:,} B' in row, f'the Entry 2 row of docs/resource-limits.md should give 3 NAM slots alone {nam:,} B'
 
 
-# each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), every feature that fits
-# beside 2 slots, and the worst case
-ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY] + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f != "HX_HOLD_SUSTAIN")}']
+# each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), every feature but DI Blend
+# beside 2 slots, every one beside 1, and the worst case
+ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
+                 + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DI_BLEND"))}']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f != "HX_HOLD_SUSTAIN")}']
                  + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
 
 

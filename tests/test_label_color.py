@@ -244,6 +244,15 @@ def test_the_table_is_the_gr_compressors_then_metronome():
     assert params[-1] == (lc.METRONOME, 0)
 
 
+@pytest.mark.firmware
+def test_di_blend_adds_the_outputs_knob(monkeypatch):
+    from features import di_blend
+    monkeypatch.delenv(di_blend.FLAG, raising=False)
+    without = stock_params()
+    monkeypatch.setenv(di_blend.FLAG, '1')
+    assert stock_params() == without + [(di_blend.OUT_PRESET, di_blend.KNOB_INDEX)], 'DI Blend (index 3) in its colour'
+
+
 def test_the_metronome_id_is_patch_clicks():
     import patch_click
     assert lc.METRONOME == patch_click.PRESET_ID

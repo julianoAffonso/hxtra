@@ -1,11 +1,12 @@
 """Label color: HXtra settings' and block parameters' labels in the colour Global Settings > Displays > Label Color picks, Teal by
 default, so they read apart from the stock white ones; White leaves them stock (src/m4/label_color.s)."""
+import os
 import struct
 import types
 
 import patch_amp as pa
 import patch_menu as pm
-from features import Setting, tap_color
+from features import Setting, di_blend, tap_color
 from setting_ids import VIRTUAL_IDS
 
 FLAG = 'HX_LABEL_COLOR'
@@ -43,7 +44,8 @@ XL = types.SimpleNamespace(layout=pm.XL_MENU, label_call=0x28dd4412, label_colou
 
 
 def hxtra_params(e0_read, e0_u32, segs, e3):
-    """[(preset ID, first HXtra parameter index)]: GR knobs after each compressor's own; all of NAM's and the Metronome's."""
+    """[(preset ID, first HXtra parameter index)]: GR knobs after each compressor's own; all of NAM's and the Metronome's; the
+    Output's DI Blend knob (index 3, after the select the UI hides) in a build with it."""
     import patch_comp
     A = pa.e0_device(segs)
     tab1 = e0_u32(A.TAB1_BASE_PTRS[0])
@@ -58,6 +60,8 @@ def hxtra_params(e0_read, e0_u32, segs, e3):
         out.append((pid[models[NAM]['words'][2]], 0))
     if METRONOME not in pid.values():
         out.append((METRONOME, 0))
+    if os.environ.get(di_blend.FLAG):
+        out.append((di_blend.OUT_PRESET, di_blend.KNOB_INDEX))
     return out
 
 
