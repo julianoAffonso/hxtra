@@ -1,4 +1,5 @@
 """tools/m4asm.py's precomputed modules (HX_M4_CACHE) and tools/m4cache.py, which makes them at a release for the web page."""
+import html.parser
 import json
 import os
 
@@ -373,6 +374,8 @@ def test_release_pack_check_compares_pyodide_with_build_py(monkeypatch, same):
 
     def run(argv, **kw):
         seen.append(argv[0] if argv[0] in ("npm", "node") else "build.py")
+        if argv[0] == "npm":
+            assert "--ignore-scripts" in argv
         if argv[0] == "node":
             assert argv[-2].endswith("nam_lite.l6ia")
             return type("R", (), {"returncode": 0, "stdout": hashlib.md5(b"hxf").hexdigest() if same else "other", "stderr": ""})()
@@ -382,6 +385,7 @@ def test_release_pack_check_compares_pyodide_with_build_py(monkeypatch, same):
         return type("R", (), {"returncode": 0, "stdout": "ALL OK", "stderr": ""})()
     monkeypatch.setattr(release.subprocess, "run", run)
     monkeypatch.setattr(m4cache, "combos", lambda: [["HX_A", "HX_B", "HX_NAM_SLOTS=2"], ["HX_A", "HX_NAM_SLOTS=2"]])
+    monkeypatch.setattr(m4cache, "page_default", lambda every: every[1])
     if same:
         release.pack_check("stock.hxf", "c.json")
     else:
@@ -460,6 +464,7 @@ def _one_pass_fakes(monkeypatch, module, through_cache):
 
     def built_here(stock, c, cache, memo, unit, payload):
         sampled.append(c)
+        assert memo is None
         assert json.load(open(cache))["modules"][m4cache.combo_key(c)] == module
         return through_cache(c)
     monkeypatch.setattr(m4cache, "built_here", built_here)
@@ -480,13 +485,15 @@ def test_one_pass_builds_the_first_of_each_slot_count_through_the_cache(monkeypa
 
 
 def test_one_pass_payload_pins_the_sample_hxf_too(monkeypatch):
-    # the page's default (2 NAM slots, fewest boxes) and the first of each slot count: their .hxf MD5 beside every image's
+    # the page's default and the first of each slot count: their .hxf MD5 beside every image's
     import concurrent.futures as cf
     every = ONE_PASS + [["HX_A", "HX_B", "HX_NAM_SLOTS=2"], ["HX_A", "HX_NAM_SLOTS=2"]]
+    monkeypatch.setattr(m4cache, "page_default", lambda every, unit: every[5])
     monkeypatch.setattr(m4cache.cf, "ProcessPoolExecutor", cf.ThreadPoolExecutor)
     monkeypatch.setattr(m4cache, "_took", lambda stock, c, memo, unit, payload: ("image " + m4cache.combo_key(c), {}))
     monkeypatch.setattr(m4cache, "built_here", lambda stock, c, cache, memo, unit, payload:
-                        ("hxf " + m4cache.combo_key(c), "image " + m4cache.combo_key(c)) if payload == "both" else pytest.fail())
+                        ("hxf " + m4cache.combo_key(c), "image " + m4cache.combo_key(c))
+                        if payload == "both" and memo is None else pytest.fail())
     md5, mods, whole = m4cache._one_pass("stock.hxf", every, 2, m4cache.UNIT, True)
     assert md5 == {m4cache.combo_key(c): "image " + m4cache.combo_key(c) for c in every}
     assert whole == {m4cache.combo_key(c): "hxf " + m4cache.combo_key(c) for c in (ONE_PASS[0], ONE_PASS[2], every[4], every[5])}
@@ -509,3 +516,89 @@ def test_make_payload_pins_need_one_pass(monkeypatch):
     monkeypatch.delenv(m4asm.CACHE, raising=False)
     with pytest.raises(SystemExit, match="one_pass"):
         m4cache.make("stock.hxf", payload=True)
+
+
+def test_step_without_a_memo_runs_every_time(monkeypatch, tmp_path):
+    import sys
+    stock = tmp_path / "stock.hxf"
+    stock.write_bytes(b"stock")
+    calls = []
+    monkeypatch.setattr(m4cache, "_script", _fake_step_script(calls))
+    m4cache._know(str(stock), "stock")
+    for work in ("w1", "w2"):
+        (tmp_path / work).mkdir()
+        m4cache._step(None, None, [sys.executable, "tools/patch_amp.py", "remove-model", str(stock),
+                                   str(tmp_path / work / "nam_lite_0.l6ia")], cwd=str(tmp_path))
+    assert len(calls) == 2
+
+
+class _Checks(html.parser.HTMLParser):
+    """The NAM box, the checked slot radio and the ticked data-dsp / data-option boxes of web/index.html, read as a browser does."""
+
+    def __init__(self):
+        super().__init__()
+        self.box, self.nam, self.slots, self.on = None, False, None, []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "data-dsp" in a or "data-option" in a:
+            self.box = a.get("data-dsp") or a.get("data-option")
+        elif tag == "input" and a.get("id") == "namOn":
+            self.nam = "checked" in a
+        elif tag == "input" and a.get("name") == "slots" and "checked" in a:
+            self.slots = int(a["value"])
+        elif tag == "input" and a.get("type") == "checkbox" and self.box:
+            if "checked" in a:
+                self.on.append(self.box)
+            self.box = None
+
+
+def test_page_default_is_what_the_page_ticks_as_it_opens():
+    import block3
+    page = _Checks()
+    page.feed(open(m4cache.PAGE).read())
+    assert page.nam
+    dsp = [f for f in page.on if f in m4cache.web_dsp()]
+    options = [f for f in page.on if f in m4cache.web_options()]
+    want = m4cache.web_flags() + m4cache.with_riders(dsp) + options + [m4cache.slots_flag(page.slots)]
+    assert block3.fits(page.slots, m4cache.with_riders(dsp))           # else the page itself moves to the most that fit
+    assert m4cache.combo_key(m4cache.page_default(m4cache.combos())) == m4cache.combo_key(want)
+    assert m4cache.page_default(m4cache.combos(m4cache.XL_UNIT), m4cache.XL_UNIT) in m4cache.combos(m4cache.XL_UNIT)
+
+
+def test_page_default_takes_the_most_slots_that_fit(monkeypatch, tmp_path):
+    page = tmp_path / "index.html"
+    page.write_text('<input type="checkbox" id="namOn" checked>'
+                    '<input type="radio" name="slots" value="3"><input type="radio" name="slots" value="2" checked>'
+                    '<input type="radio" name="slots" value="1">'
+                    '<div class="feat" data-dsp="HX_D" hidden><label><input type="checkbox" checked> D</label></div>'
+                    '<div class="feat" data-dsp="HX_E" hidden><label><input type="checkbox"> E</label></div>'
+                    '<div class="feat" data-option="HX_X" hidden><label><input type="checkbox" checked> X</label></div>')
+    monkeypatch.setattr(m4cache, "web_flags", lambda unit: ["HX_A"])
+    monkeypatch.setattr(m4cache, "web_options", lambda unit: ["HX_X"])
+    monkeypatch.setattr(m4cache, "web_dsp", lambda unit: ["HX_D", "HX_E"])
+    monkeypatch.setattr(m4cache, "web_with", lambda unit: {})
+    every = [["HX_A", "HX_D", "HX_X", "HX_NAM_SLOTS=1"], ["HX_A", "HX_D", "HX_X", "HX_NAM_SLOTS=0"], ["HX_A", "HX_NAM_SLOTS=2"]]
+    assert m4cache.page_default(every, index=str(page)) == every[0]          # 2 doesn't fit D: 3 doesn't either, 1 does
+    assert m4cache.page_default(every[1:], index=str(page)) is None          # NAM is on: the page never picks 0 for it
+    assert m4cache.page_checks(str(page)) == {"nam": True, "radios": [3, 2, 1], "slots": 2, "dsp": ["HX_D"], "options": ["HX_X"]}
+
+
+def test_make_payload_pins_every_image_where_the_worker_reads_them(monkeypatch):
+    # web/firmware-worker.js pinFor reads payload_md5[unit][combo_key] and md5[unit][combo_key]
+    import block3
+    monkeypatch.delenv(m4asm.CACHE, raising=False)
+    monkeypatch.setattr(m4cache, "web_flags", lambda unit: ["HX_A"])
+    monkeypatch.setattr(m4cache, "web_options", lambda unit: [])
+    monkeypatch.setattr(m4cache, "web_dsp", lambda unit: [])
+    monkeypatch.setattr(m4cache, "box_less", lambda unit: [])
+    monkeypatch.setattr(block3, "SLOTS", (2, 0))
+    every = [["HX_A", "HX_NAM_SLOTS=2"], ["HX_A", "HX_NAM_SLOTS=0"]]
+    images = {m4cache.combo_key(c): "image " + m4cache.combo_key(c) for c in every}
+    sample = {m4cache.combo_key(every[0]): "hxf"}
+    monkeypatch.setattr(m4cache, "_one_pass", lambda stock, e, n, unit, payload:
+                        (images, {"k": {"code": "00bf", "symbols": {}}}, sample) if payload and e == every else pytest.fail())
+    cache = m4cache.make("stock.hxf", "v1", 1, unit=m4cache.UNIT, one_pass=True, payload=True)
+    assert cache["payload_md5"] == {"HX_Stomp": images} and cache["md5"] == {"HX_Stomp": sample}
+    assert cache["modules"] == {"k": {"code": "00bf", "symbols": {}}} and cache["features"] == ["HX_A"]
+    assert set(cache) == {"release", "unit", "features", "options", "dsp", "md5", "payload_md5", "modules"}

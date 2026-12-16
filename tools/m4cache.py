@@ -20,9 +20,10 @@ worker take it off when all are ticked.
 Both passes run on --jobs processes at once (default: every core but two, jobs()), each build with its own work
 directory (build.py --work); the result is the same as with one. --one-pass builds each combination once instead, build.py and
 its steps in a worker process (no interpreter per step, NAM A2 Lite's steps once per worker), keeping the modules each build
-assembles; then the written cache must hold every one of them, and builds through it of the page's default combination and of
-each NAM slot count must give the same MD5. --payload pins the image each .hxf holds (its HEAD's MD5), skipping the zlib level
-9 pack, most of a build's time; then "md5" pins only those sample builds' .hxf, which the page still checks byte for byte.
+assembles; then the written cache must hold every one of them, and builds through it of the page's default combination (what
+web/index.html ticks as it opens) and of each NAM slot count must give the same MD5. --payload pins the image each .hxf holds
+(its HEAD's MD5), skipping the zlib level 9 pack, most of a build's time; then "md5" pins only those sample builds' .hxf, which
+the page still checks byte for byte.
 """
 import argparse
 import concurrent.futures as cf
@@ -34,6 +35,7 @@ import io
 import itertools
 import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -49,6 +51,7 @@ import patch_amp as pa
 import patch_menu as pm
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+PAGE = os.path.join(ROOT, 'web', 'index.html')
 UNIT = 'HX_Stomp'                   # the default unit; XL_UNIT's cache is m4cache-xl.json
 XL_UNIT = 'HX_Stomp_XL'
 
@@ -265,7 +268,8 @@ def _script(args, cwd):
 
 def _step(memo, pins, args, cwd=None, **kw):
     """subprocess.run of one build.py step, in this process. A MEMO_STEPS step whose input files are all known (the stock file or
-    another memo step's output) runs once for every build: its outputs and output are kept in memo, by its arguments. With pins
+    another memo step's output) runs once for every build: its outputs and output are kept in memo (None: none kept), by its
+    arguments. With pins
     a dict, pins['payload'] takes the MD5 of hxf.py pack's input, the image the .hxf holds (its HEAD's MD5), and the pack runs only
     when pins['pack']."""
     if args[0] != sys.executable:
@@ -277,7 +281,7 @@ def _step(memo, pins, args, cwd=None, **kw):
         if not pins.get('pack'):
             return subprocess.CompletedProcess(args, 0, '', '')
     key, outs = None, [i for i, p in enumerate(paths) if os.sep in args[2 + i] and not os.path.exists(p)]
-    if args[1] in MEMO_STEPS:
+    if args[1] in MEMO_STEPS and memo:
         ins = {i: _ident(p) for i, p in enumerate(paths) if i not in outs and os.path.isfile(p)}
         if all(ins.values()):
             key = hashlib.sha256(json.dumps([args[1]] + [ins.get(i, '<out>' if i in outs else a)
@@ -418,17 +422,36 @@ def _dsp(unit, dsp, costs, e2_costs, less):
             'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in slots}, 'e2_cost': e2_costs, 'less': less}
 
 
-def page_default(every):
-    """The combination the page builds as it opens, when every offers it: 2 NAM slots (web/index.html's checked radio), no box
-    ticked."""
-    two = [c for c in every if flag_env(c)[block3.VAR] == '2']
-    return min(two, key=len) if two else None
+def page_checks(index=PAGE):
+    """What web/index.html ticks as it opens: {'nam': its NAM box, 'radios': its NAM slot counts in page order, 'slots': the one
+    picked, 'dsp' and 'options': the switches of the DSP boxes and other options ticked}."""
+    html = open(index).read()
+    radios = re.findall(r'<input type="radio" name="slots" value="(\d)"( checked)?>', html)
+    boxes = re.findall(r'data-(dsp|option)="(HX_\w+)"[^>]*><label><input type="checkbox"( checked)?>', html)
+    return {'nam': bool(re.search(r'<input type="checkbox" id="namOn" checked>', html)),
+            'radios': [int(v) for v, _ in radios], 'slots': next((int(v) for v, on in radios if on), None),
+            'dsp': [f for kind, f, on in boxes if kind == 'dsp' and on],
+            'options': [f for kind, f, on in boxes if kind == 'option' and on]}
+
+
+def page_default(every, unit=UNIT, index=PAGE):
+    """The combination of every the page builds as it opens (page_checks): its ticked boxes (on the XL, every DSP feature, which it
+    has no boxes for) with the picked NAM slot count, else the most slots they fit beside, as the page picks; None if every has
+    none of them."""
+    p, have = page_checks(index), {combo_key(c): c for c in every}
+    dsp = web_dsp(unit) if unit == XL_UNIT else [f for f in p['dsp'] if f in web_dsp(unit)]
+    flags = web_flags(unit) + with_riders(dsp, unit) + [f for f in p['options'] if f in web_options(unit)]
+    for s in ([p['slots']] + p['radios']) if p['nam'] else [0]:
+        if combo_key(flags + [slots_flag(s)]) in have:
+            return have[combo_key(flags + [slots_flag(s)])]
+    return None
 
 
 def _one_pass(stock, every, n, unit, payload, sample=None):
     """(MD5s, modules, the .hxf MD5s of the sample) of every combination from one build each, its modules assembled and kept as
     it goes; then the written cache must hold every module each build took, and a sample of builds (default: the page's default
-    combination and the first of each NAM slot count) made through the cache, as the page builds, must give the same MD5. With
+    combination, page_default, and the first of each NAM slot count) made through the cache, as the page builds, and with every
+    step run afresh, must give the same MD5. With
     payload the MD5s are the images', and the sample's builds pack their .hxf too, whose MD5s the page can still check."""
     with tempfile.TemporaryDirectory() as d:
         memo = os.path.join(d, 'memo')
@@ -447,10 +470,10 @@ def _one_pass(stock, every, n, unit, payload, sample=None):
                     raise SystemExit(f'm4cache: the cache lost a module the build with {combo_key(c)} took ({k})')
         md5 = {combo_key(c): s for c, (s, _) in zip(every, done)}
         if sample is None:
-            firsts = [page_default(every)] + list({flag_env(c)[block3.VAR]: c for c in reversed(every)}.values())
+            firsts = [page_default(every, unit)] + list({flag_env(c)[block3.VAR]: c for c in reversed(every)}.values())
             sample = list({combo_key(c): c for c in firsts if c is not None}.values())
         with cf.ProcessPoolExecutor(min(n, len(sample))) as pool:
-            again = _all(pool, built_here, [(stock, c, cache, memo, unit, 'both' if payload else False) for c in sample],
+            again = _all(pool, built_here, [(stock, c, cache, None, unit, 'both' if payload else False) for c in sample],
                          'cache builds')
         whole = {}
         for c, s in zip(sample, again):

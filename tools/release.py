@@ -76,8 +76,9 @@ def pyodide_version(worker=WORKER):
 def pack_check(stock, cache):
     """The page's default combination, built with build.py through cache, then its image packed by tools/hxf.py under the
     page's Pyodide (npm, run in node): both .hxf must be the same bytes, or a page build's .hxf could differ from build.py's."""
-    every = m4cache.combos()
-    combo = m4cache.page_default(every) or every[0]
+    combo = m4cache.page_default(m4cache.combos())
+    if combo is None:
+        raise SystemExit("release: web/index.html's default boxes are no combination m4cache builds")
     with tempfile.TemporaryDirectory() as d:
         out, work = os.path.join(d, 'out.hxf'), os.path.join(d, 'work')
         env = {k: v for k, v in os.environ.items() if not k.startswith('HX_')} | m4cache.flag_env(combo)
@@ -86,7 +87,8 @@ def pack_check(stock, cache):
                            capture_output=True, text=True)
         if r.returncode or 'ALL OK' not in r.stdout:
             raise SystemExit(f'release: the pack check build failed:\n{r.stdout}{r.stderr}')
-        r = subprocess.run(['npm', 'install', '--prefix', d, '--no-audit', '--no-fund', f'pyodide@{pyodide_version()}'],
+        r = subprocess.run(['npm', 'install', '--prefix', d, '--ignore-scripts', '--no-audit', '--no-fund',
+                            f'pyodide@{pyodide_version()}'],
                            capture_output=True, text=True)
         if r.returncode:
             raise SystemExit(f'release: npm could not install Pyodide:\n{r.stdout}{r.stderr}')
