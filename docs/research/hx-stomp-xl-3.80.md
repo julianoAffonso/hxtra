@@ -30,7 +30,29 @@ The physical XL eMMC sector count was not queried: the XL was in normal applicat
 
 ## Preset DSP limit
 
-The HX Stomp stock app's limit function at `0x28e01e88` and an identical XL function at `0x28e07fa8` were located by instruction signature [verified offline]. Unicorn calls return `[1, 1, 0]` for totals `[8999, 9000, 9001]` on both functions. The XL function's connection to preset admission and the XL's fixed overhead have not yet been verified; the shared 9,000-unit (90%) preset limit remains a hypothesis.
+The HX Stomp stock app's limit function at `0x28e01e88` and an identical XL function at `0x28e07fa8` were located by instruction signature [verified offline]. Unicorn calls return `[1, 1, 0]` for totals `[8999, 9000, 9001]` on both functions. The XL function's connection to preset admission has not yet been verified; the shared 9,000-unit (90%) preset limit remains a hypothesis.
+
+- **Fixed cost 1500, as on the HX Stomp** [verified offline]: the XL preset total `0x28e00440(preset)` (its one caller `0x28e00aa0`) is the HX Stomp's `0x28dfa31c` instruction for instruction ([m4/dsp-cost.md](m4/dsp-cost.md)). It starts from `movwpl r3, #0x5dc` (1500) at `0x28e00454` (HX Stomp `0x28dfa330`), or adds 1500 to `+0xb34` when bit 0 of `+0xb14` is set, adds each in-use block's cost and stores the sum at `preset + 0xa88` (`0x28e004f8`).
+
+## The main view (Play)
+
+The XL has no separate Home and top views: one main view, `0x2812b5e8`, holds the footswitch tiles and the preset number, name and snapshot icon [verified offline: its paint `0x28dcc98c`, registered as `0x28dcc98d` at literal `0x28d99a44`].
+
+- **Widgets** (offsets from `0x2812b5e8`): footswitch tile images at `+0x60`, six `0x24` apart; tile texts at `+0x228`, `+0x4a0` and `+0x718`, six each, `0x30` apart; preset number `+0xa70`, preset name `+0xacc`, snapshot icon `+0x14`, picture `+0xb90`.
+- **`+3`, tiles hidden**: the paint skips every tile's erase and draw while the byte at `+3` is non-zero, and always draws the number, name, icon and picture. Stock writes it only in "hide Play" `0x28dcc8e4` (sets 1) and HOME_SHOW `0x28dcc964` (clears it), both under the widget lock `0x28e2ad40` and both followed by the screen clear `0x28dbb67c`. Every reader tests zero or non-zero. With `+3` set, the Play layout `0x28dcc6d4` also skips the tile layout (`0x28dca3c8`, `0x28dcc4b4`).
+- **CUR_VIEW** `0x28128558`: the view dispatcher compares it with 9, 10 and 8 (`0x28d96f60`) and calls hide on `0x2812b5e8` only for 8. CUR_PANEL is `0x28128550` ([features/breathing-line.md](features/breathing-line.md)).
+- **Repaint lists**: `REDRAW(a, b)` `0x28dbb630` sets the flags `0x281f5778` (a) and `0x281f576c` (b). The paint task `0x28dbb0e4` walks list `0x281f5d7c` for a and `0x281f55d0` for b. The main view registers through `0x28dbb6bc` (`0x28d9983e`), so it is on a's list: Play repaints with `REDRAW(1, 0)`, as stock's label update ends (`0x28dcc8dc`). On the HX Stomp, Home was on the second list. Views registered through `0x28dbb7e4` are on b's.
+- **Beat task** `0x28d9ed30`: the clock time at `0x281ce1b0`, the last turn (µs) at `0x281ce1b4`, and the period (ms) at `0x281cdd84` (HX Stomp `0x281cd070`, `0x281cd074`, `0x281ccc44`), the same code as the HX Stomp's `0x28d9bdfc` ([m4/tempo-and-leds.md](m4/tempo-and-leds.md)).
+
+## Command Center
+
+[verified offline] The XL's Command Center has the HX Stomp's layout with 16 slots instead of 13 ([m4/command-center.md](m4/command-center.md)).
+
+- The object is `0x28125340`, from `0x28d98c24()` (HX Stomp `0x281252b8`, `0x28d96094`).
+- Slots: 0..5 Instant 1..6, 6..13 FS1..FS8 (slot = footswitch index + 6), 14..15 EXP 1..2. The Command knob's choice counts per slot (`0x28e42d18`, a word each) are 6, 10 and 2.
+- Slot s's type is the byte at `cc + 0x74 + s` (getter `0x28dec634`). Its parameters are 7 bytes at `cc + 0x84 + 7s` (getter `0x28dec71c`; the HX Stomp's `+0x81` moves by the three extra type bytes).
+- The 22 types' short names are at `0x28e42d58` (8 bytes each, the HX Stomp's list) and their parameter counts at `0x28e42e08`. The snapshot command's "SNAP 1".."SNAP 4" strings are at `0x28e40b78`.
+- **MIDI CC controller kind 0xb**: the XL's MIDI CC receive passes kind `0xb` to the controller set `0x28de40d0` (`movs r1, #0xb` at `0x28d9e842`). The HX Stomp's passes 8 to `0x28dde408` (`0x28d9b90e`). `src/m4/long_press_xl.s` fires its virtual footswitches with 11.
 
 ## HX Stomp-only parts of ported features
 
