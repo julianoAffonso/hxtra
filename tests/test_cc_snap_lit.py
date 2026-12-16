@@ -156,6 +156,28 @@ def test_every_record_of_the_live_bank_counts(unit):
     assert unit.read() == snap(last)
 
 
+def test_a_cycling_switch_in_bank_b_follows_the_bank_heard(unit):
+    for n, to in {1: 2, 2: 3, 3: 1}.items():
+        unit.entry(n - 1, FS1, snap(to))
+    unit.entries.clear()
+    bank_b = {1: 3, 2: 1, 3: 2}     # More Snapshots swaps bank B's records into the manager; its values are bank-relative
+    for n, to in bank_b.items():
+        unit.entry(n - 1, FS1, snap(to))
+    for n, to in bank_b.items():
+        unit.playing(n)
+        unit.live(FS1, snap(to))
+        assert unit.read() == snap(n), f'snapshot {n + 3} plays and FS1 called it'
+
+
+def test_only_the_bank_heard_counts(unit):
+    unit.entry(0, FS1, snap(2))     # bank A called 2 here; bank B's records, now live, never do
+    unit.entries.clear()
+    unit.entry(0, FS1, snap(3))
+    unit.live(FS1, snap(3))
+    unit.playing(2)
+    assert unit.read() == snap(3)
+
+
 def test_the_reads_are_display_ones():
     for profile in (cs.STOMP, cs.XL):
         assert [p for _, p, _ in profile.reads] == [PRESS, RELEASE, PRESS, RELEASE]
@@ -180,6 +202,22 @@ def test_firmware():
     assert len(targets) == 1 and cs.STOMP.cc_value not in targets, 'all four reads go to cs_value'
     for site in OTHER_READS[cs.STOMP.cc_value]:
         assert branch_target(site, read(site, 4)) == cs.STOMP.cc_value, f'{site:#x} stays stock'
+
+
+@pytest.mark.firmware
+def test_more_snapshots_and_footswitch_view_leave_the_reads_to_it():
+    read, on = built({cs.FLAG: '1', 'HX_MORE_SNAPSHOTS': '1', 'HX_FOOTSWITCH_VIEW': '1'}, MODS)
+    assert {'cc_snap_lit', 'more_snapshots', 'footswitch_view'} <= set(on)
+    assert len({branch_target(site, read(site, 4)) for site, _, _ in cs.STOMP.reads}) == 1
+
+
+@pytest.mark.firmware
+def test_footswitch_view_tiles_copy_the_label_lines_it_changes():
+    """The stock label (0x28dc7288) writes footswitch k's text to home + 0x64 + 0x30k, the lines Footswitch View's tiles copy."""
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(os.environ['HX_STOMP_HXF'])[0], 0))
+    assert read(0x28dc732e, 4) == bytes.fromhex('05f16407')        # add.w r7, r5, #0x64; r5 = 0x30k
+    view = open(os.path.join(pm.ROOT, 'src/m4/footswitch_view.s')).read()
+    assert '.equ HOME, 0x2812a05c' in view and 'ldr r6, =HOME + 0x64' in view
 
 
 @pytest.mark.firmware
