@@ -3,17 +3,19 @@
 (tools/m4cache.py) attached, which the Pages workflow (.github/workflows/pages.yml) then publishes with the page.
 
 usage: release.py <HX_Stomp_v3.80.0_0x103966115.hxf> <tag> --xl-stock HX_Stomp_XL_v3.80.0_0x103966115.hxf
-                   [--notes "text"] [--dry-run] [--jobs N] [--one-pass] [--pack-check]
+                   [--notes "text"] [--dry-run] [--jobs N]
 
-Run it on a Mac (the code is assembled with clang) from a clean checkout of a pushed commit, usually main. It refuses a tag
-the boot text doesn't show when that text is a version (tools/features/splash.py TEXT). --dry-run makes both caches
-and stops before the release.
+Run it on a Mac (the code is assembled with clang) from a clean checkout of a pushed commit, usually main, with node and npm
+installed. It refuses a tag the boot text doesn't show when that text is a version (tools/features/splash.py TEXT). Each cache is
+made with tools/m4cache.py --one-pass --payload, and the page's own Pyodide must pack the HX Stomp's default build to the same
+.hxf as build.py (pack_check). --dry-run makes both caches and stops before the release.
 """
 import argparse
 import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -106,11 +108,11 @@ def main():
     ap.add_argument('--notes', help='the release notes (default: generated from the pull requests since the last one)')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--jobs', type=m4cache.job_count, help=f'builds at once (default {m4cache.jobs()}: every core but two)')
-    ap.add_argument('--one-pass', action='store_true', help='make each cache with tools/m4cache.py --one-pass')
-    ap.add_argument('--pack-check', action='store_true', help="check that the page's Pyodide packs the .hxf as build.py does "
-                    '(needs node and npm)')
     a = ap.parse_args()
     check_version(a.tag, splash.TEXT)
+    for tool in ('node', 'npm'):
+        if not shutil.which(tool):
+            raise SystemExit(f"release: {tool} is needed to check the page's Pyodide pack (pack_check)")
     if git('status', '--porcelain', '--untracked-files=no'):
         raise SystemExit('release: commit or put away your changes first: the release is of the commit, not the files')
     sha = git('rev-parse', 'HEAD')
@@ -119,15 +121,14 @@ def main():
     if git('rev-parse', '-q', '--verify', f'refs/tags/{a.tag}'):
         raise SystemExit(f'release: {a.tag} exists already')
     out = os.path.join(ROOT, 'build', 'm4cache.json')
-    cache = m4cache.make(a.stock, a.tag, n=a.jobs, one_pass=a.one_pass)
+    cache = m4cache.make(a.stock, a.tag, n=a.jobs, one_pass=True, payload=True)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w') as f:
         json.dump(cache, f, separators=(',', ':'), sort_keys=True)
     print(f'[+] Wrote {out}: {len(cache["modules"])} modules for {", ".join(cache["features"])}')
-    if a.pack_check:
-        pack_check(a.stock, out)
+    pack_check(a.stock, out)
     xl_out = os.path.join(ROOT, 'build', 'm4cache-xl.json')
-    xl_cache = m4cache.make(a.xl_stock, a.tag, a.jobs, unit=m4cache.XL_UNIT, one_pass=a.one_pass)
+    xl_cache = m4cache.make(a.xl_stock, a.tag, a.jobs, unit=m4cache.XL_UNIT, one_pass=True, payload=True)
     with open(xl_out, 'w') as f:
         json.dump(xl_cache, f, separators=(',', ':'), sort_keys=True)
     print(f'[+] Wrote {xl_out}: {len(xl_cache["modules"])} modules for {", ".join(xl_cache["features"])}')

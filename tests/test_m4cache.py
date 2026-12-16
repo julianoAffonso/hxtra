@@ -329,6 +329,35 @@ def test_release_version(tag, text, ok):
             release.check_version(tag, text)
 
 
+def test_release_makes_one_pass_payload_caches_and_checks_the_pack(monkeypatch, tmp_path):
+    import sys
+    import release
+    made, checked = [], []
+    answers = {("rev-parse", "HEAD"): "abc", ("branch", "-r", "--contains", "abc"): "origin/main"}
+    monkeypatch.setattr(release, "git", lambda *a: answers.get(a, ""))
+    monkeypatch.setattr(release, "check_version", lambda tag, text: None)
+    monkeypatch.setattr(release, "ROOT", str(tmp_path))
+    monkeypatch.setattr(release.shutil, "which", lambda tool: "/bin/" + tool)
+    monkeypatch.setattr(m4cache, "make", lambda stock, tag, n=None, unit=m4cache.UNIT, **kw:
+                        made.append((stock, unit, kw)) or {"modules": {}, "features": []})
+    monkeypatch.setattr(release, "pack_check", lambda stock, cache: checked.append((stock, cache)))
+    monkeypatch.setattr(sys, "argv", ["release.py", "s.hxf", "v9.9.9", "--xl-stock", "xl.hxf", "--dry-run"])
+    release.main()
+    assert made == [("s.hxf", m4cache.UNIT, {"one_pass": True, "payload": True}),
+                    ("xl.hxf", m4cache.XL_UNIT, {"one_pass": True, "payload": True})]
+    assert checked == [("s.hxf", str(tmp_path / "build" / "m4cache.json"))]
+
+
+def test_release_needs_node_and_npm(monkeypatch):
+    import sys
+    import release
+    monkeypatch.setattr(release, "check_version", lambda tag, text: None)
+    monkeypatch.setattr(release.shutil, "which", lambda tool: None if tool == "npm" else "/bin/" + tool)
+    monkeypatch.setattr(sys, "argv", ["release.py", "s.hxf", "v9.9.9", "--xl-stock", "xl.hxf"])
+    with pytest.raises(SystemExit, match="npm is needed"):
+        release.main()
+
+
 def test_release_pyodide_is_the_workers():
     import re
     import release
