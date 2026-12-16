@@ -20,8 +20,9 @@ worker take it off when all are ticked.
 Both passes run on --jobs processes at once (default: every core but two, jobs()), each build with its own work
 directory (build.py --work); the result is the same as with one. --one-pass builds each combination once instead, build.py and
 its steps in a worker process (no interpreter per step, NAM A2 Lite's steps once per worker), keeping the modules each build
-assembles; then the written cache must hold every one of them, and a build of each NAM slot count through it must give the same
-MD5. --payload pins the image each .hxf holds (its HEAD's MD5), skipping the zlib level 9 pack, most of a build's time.
+assembles; then the written cache must hold every one of them, and builds through it of the page's default combination and of
+each NAM slot count must give the same MD5. --payload pins the image each .hxf holds (its HEAD's MD5), skipping the zlib level
+9 pack, most of a build's time; then "md5" pins only those sample builds' .hxf, which the page still checks byte for byte.
 """
 import argparse
 import concurrent.futures as cf
@@ -265,14 +266,16 @@ def _script(args, cwd):
 def _step(memo, pins, args, cwd=None, **kw):
     """subprocess.run of one build.py step, in this process. A MEMO_STEPS step whose input files are all known (the stock file or
     another memo step's output) runs once for every build: its outputs and output are kept in memo, by its arguments. With pins
-    a dict, hxf.py pack is not run: pins['payload'] takes the MD5 of its input, the image the .hxf holds (its HEAD's MD5)."""
+    a dict, pins['payload'] takes the MD5 of hxf.py pack's input, the image the .hxf holds (its HEAD's MD5), and the pack runs only
+    when pins['pack']."""
     if args[0] != sys.executable:
         return _REAL_RUN(args, cwd=cwd, **kw)
     cwd = cwd or os.getcwd()
     paths = [a if os.path.isabs(a) else os.path.join(cwd, a) for a in args[2:]]
     if args[1] == 'tools/hxf.py' and args[2] == 'pack' and isinstance(pins, dict):
         pins['payload'] = hashlib.md5(open(paths[1], 'rb').read()).hexdigest()
-        return subprocess.CompletedProcess(args, 0, '', '')
+        if not pins.get('pack'):
+            return subprocess.CompletedProcess(args, 0, '', '')
     key, outs = None, [i for i, p in enumerate(paths) if os.sep in args[2 + i] and not os.path.exists(p)]
     if args[1] in MEMO_STEPS:
         ins = {i: _ident(p) for i, p in enumerate(paths) if i not in outs and os.path.isfile(p)}
@@ -302,15 +305,15 @@ _ASSEMBLED = {}                     # this process's modules so far, by m4asm.ke
 
 def built_here(stock, flags, cache, memo, unit=UNIT, payload=False):
     """built_md5 with build.py run in this process (a worker's), its steps too (_step); with payload, the MD5 of the image the
-    .hxf would hold instead of the .hxf's. With no cache the modules are assembled (clang), and it returns (MD5, the m4asm.key
-    of every module the build took), the modules in _ASSEMBLED."""
+    .hxf would hold instead of the .hxf's, and with payload 'both', (the .hxf's MD5, the image's). With no cache the modules are
+    assembled (clang), and it returns (MD5, the m4asm.key of every module the build took), the modules in _ASSEMBLED."""
     stock = os.path.abspath(stock)
     if _ident(stock) is None:
         _know(stock, 'stock')
     env = flag_env(flags)
     if cache:
         env[m4asm.CACHE] = os.path.abspath(cache)
-    pins, took, assemble = {} if payload else None, [], m4asm.assemble_module
+    pins, took, assemble = {'pack': payload == 'both'} if payload else None, [], m4asm.assemble_module
 
     def keep(src, include=()):
         k = m4asm.key(src, include)
@@ -337,7 +340,8 @@ def built_here(stock, flags, cache, memo, unit=UNIT, payload=False):
             sys.argv, sys.path[:] = saved
         if 'ALL OK' not in text.getvalue():
             raise SystemExit(f'm4cache: the build with {combo_key(flags) or "no features"} failed:\n{text.getvalue()}')
-        md5 = pins['payload'] if payload else hashlib.md5(open(out, 'rb').read()).hexdigest()
+        whole = hashlib.md5(open(out, 'rb').read()).hexdigest() if not payload or payload == 'both' else None
+        md5 = (whole, pins['payload']) if payload == 'both' else pins['payload'] if payload else whole
         return md5 if cache else (md5, took)
 
 
@@ -414,10 +418,18 @@ def _dsp(unit, dsp, costs, e2_costs, less):
             'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in slots}, 'e2_cost': e2_costs, 'less': less}
 
 
+def page_default(every):
+    """The combination the page builds as it opens, when every offers it: 2 NAM slots (web/index.html's checked radio), no box
+    ticked."""
+    two = [c for c in every if flag_env(c)[block3.VAR] == '2']
+    return min(two, key=len) if two else None
+
+
 def _one_pass(stock, every, n, unit, payload, sample=None):
-    """(MD5s, modules) of every combination from one build each, its modules assembled and kept as it goes; then the written
-    cache must hold every module each build took, and a sample of builds (default: the first of each NAM slot count) made
-    through the cache, as the page builds, must give the same MD5."""
+    """(MD5s, modules, the .hxf MD5s of the sample) of every combination from one build each, its modules assembled and kept as
+    it goes; then the written cache must hold every module each build took, and a sample of builds (default: the page's default
+    combination and the first of each NAM slot count) made through the cache, as the page builds, must give the same MD5. With
+    payload the MD5s are the images', and the sample's builds pack their .hxf too, whose MD5s the page can still check."""
     with tempfile.TemporaryDirectory() as d:
         memo = os.path.join(d, 'memo')
         os.mkdir(memo)
@@ -435,21 +447,26 @@ def _one_pass(stock, every, n, unit, payload, sample=None):
                     raise SystemExit(f'm4cache: the cache lost a module the build with {combo_key(c)} took ({k})')
         md5 = {combo_key(c): s for c, (s, _) in zip(every, done)}
         if sample is None:
-            sample = list({flag_env(c)[block3.VAR]: c for c in reversed(every)}.values())
+            firsts = [page_default(every)] + list({flag_env(c)[block3.VAR]: c for c in reversed(every)}.values())
+            sample = list({combo_key(c): c for c in firsts if c is not None}.values())
         with cf.ProcessPoolExecutor(min(n, len(sample))) as pool:
-            again = _all(pool, built_here, [(stock, c, cache, memo, unit, payload) for c in sample], 'cache builds')
+            again = _all(pool, built_here, [(stock, c, cache, memo, unit, 'both' if payload else False) for c in sample],
+                         'cache builds')
+        whole = {}
         for c, s in zip(sample, again):
+            whole[combo_key(c)], s = s if payload else (s, s)
             if s != md5[combo_key(c)]:
                 raise SystemExit(f'm4cache: the build with {combo_key(c)} gives {s} through the cache, {md5[combo_key(c)]} without')
-    return md5, mods
+    return md5, mods, whole
 
 
 def make(stock, release=None, n=None, only=None, unit=UNIT, one_pass=False, payload=False):
     """unit's m4cache.json of every combination (only: of these combinations alone), n processes at once (default jobs()).
     one_pass: each combination built once, in a worker process, its modules kept as it goes (_one_pass), instead of a modules
     pass and then build.py processes through the cache; payload (with one_pass): "payload_md5" pins the image each .hxf holds,
-    with no .hxf packed, and "md5" is empty. With n above 1 the workers are spawned (macOS), and each imports the caller's main
-    module again: a script that calls make() needs an if __name__ == '__main__' guard, or it fails with BrokenProcessPool."""
+    with no .hxf packed, and "md5" only the sample's (_one_pass), whose .hxf the page still checks byte for byte. With n above 1
+    the workers are spawned (macOS), and each imports the caller's main module again: a script that calls make() needs an
+    if __name__ == '__main__' guard, or it fails with BrokenProcessPool."""
     if os.environ.get(m4asm.CACHE):
         raise SystemExit(f'm4cache: unset {m4asm.CACHE}: this assembles with clang')
     if unit not in (UNIT, XL_UNIT):
@@ -466,8 +483,8 @@ def make(stock, release=None, n=None, only=None, unit=UNIT, one_pass=False, payl
     every, n = only or combos(unit), n or jobs()
     out = {'release': release, 'unit': unit, 'features': flags, 'options': options, 'dsp': _dsp(unit, dsp, costs, e2_costs, less)}
     if one_pass:
-        md5, mods = _one_pass(stock, every, n, unit, payload)
-        return out | ({'md5': {unit: {}}, 'payload_md5': {unit: md5}} if payload else {'md5': {unit: md5}}) | {'modules': mods}
+        md5, mods, whole = _one_pass(stock, every, n, unit, payload)
+        return out | ({'md5': {unit: whole}, 'payload_md5': {unit: md5}} if payload else {'md5': {unit: md5}}) | {'modules': mods}
     # a module's key covers its .inc, which differs with the other features built, so each combination keeps its own;
     # a module two workers both assemble is the same (its key covers its source)
     mods = {}

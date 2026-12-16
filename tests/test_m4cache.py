@@ -382,6 +382,12 @@ def test_step_payload_pins_skip_the_pack(monkeypatch, tmp_path):
     m4cache._step(str(tmp_path), pins, [sys.executable, "tools/hxf.py", "pack", str(image), str(tmp_path / "o.hxf"),
                                         "--donor", "stock.hxf"], cwd=str(tmp_path))
     assert pins == {"payload": hashlib.md5(b"image").hexdigest()} and not (tmp_path / "o.hxf").exists()
+    ran = []
+    monkeypatch.setattr(m4cache, "_script", lambda args, cwd: ran.append(args) or (0, ""))
+    pins = {"pack": True}
+    m4cache._step(str(tmp_path), pins, [sys.executable, "tools/hxf.py", "pack", str(image), str(tmp_path / "o.hxf"),
+                                        "--donor", "stock.hxf"], cwd=str(tmp_path))
+    assert pins["payload"] == hashlib.md5(b"image").hexdigest() and len(ran) == 1
 
 
 def _one_pass_fakes(monkeypatch, module, through_cache):
@@ -405,10 +411,24 @@ ONE_PASS = [["HX_A", "HX_NAM_SLOTS=3"], ["HX_B", "HX_NAM_SLOTS=3"], ["HX_A", "HX
 def test_one_pass_builds_the_first_of_each_slot_count_through_the_cache(monkeypatch):
     module = {"code": "00bf", "symbols": {"go": 0}}
     sampled = _one_pass_fakes(monkeypatch, module, m4cache.combo_key)
-    md5, mods = m4cache._one_pass("stock.hxf", ONE_PASS, 2, m4cache.UNIT, False)
+    md5, mods, whole = m4cache._one_pass("stock.hxf", ONE_PASS, 2, m4cache.UNIT, False)
     assert md5 == {m4cache.combo_key(c): m4cache.combo_key(c) for c in ONE_PASS}
     assert mods == {m4cache.combo_key(c): module for c in ONE_PASS}
-    assert sorted(map(m4cache.combo_key, sampled)) == sorted(m4cache.combo_key(c) for c in (ONE_PASS[0], ONE_PASS[2]))
+    first = sorted(m4cache.combo_key(c) for c in (ONE_PASS[0], ONE_PASS[2]))
+    assert sorted(map(m4cache.combo_key, sampled)) == first and sorted(whole) == first
+
+
+def test_one_pass_payload_pins_the_sample_hxf_too(monkeypatch):
+    # the page's default (2 NAM slots, fewest boxes) and the first of each slot count: their .hxf MD5 beside every image's
+    import concurrent.futures as cf
+    every = ONE_PASS + [["HX_A", "HX_B", "HX_NAM_SLOTS=2"], ["HX_A", "HX_NAM_SLOTS=2"]]
+    monkeypatch.setattr(m4cache.cf, "ProcessPoolExecutor", cf.ThreadPoolExecutor)
+    monkeypatch.setattr(m4cache, "_took", lambda stock, c, memo, unit, payload: ("image " + m4cache.combo_key(c), {}))
+    monkeypatch.setattr(m4cache, "built_here", lambda stock, c, cache, memo, unit, payload:
+                        ("hxf " + m4cache.combo_key(c), "image " + m4cache.combo_key(c)) if payload == "both" else pytest.fail())
+    md5, mods, whole = m4cache._one_pass("stock.hxf", every, 2, m4cache.UNIT, True)
+    assert md5 == {m4cache.combo_key(c): "image " + m4cache.combo_key(c) for c in every}
+    assert whole == {m4cache.combo_key(c): "hxf " + m4cache.combo_key(c) for c in (ONE_PASS[0], ONE_PASS[2], every[4], every[5])}
 
 
 def test_one_pass_stops_when_a_build_through_the_cache_differs(monkeypatch):
