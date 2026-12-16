@@ -276,6 +276,12 @@
     <td data-i18n="volume-off.floc">The VOLUME knob, the phones and Main L/R</td>
     <td data-i18n="volume-off.where">Global Settings &gt; Ins/Outs &gt; Volume Controls</td>
     </tr>
+    <tr>
+    <td><a href="#cycling-snapshots" data-i18n="cycling-snapshots.name">Lit Snapshot Switches</a></td>
+    <td data-i18n="cycling-snapshots.desc">A footswitch whose Command Center Snapshot command steps through snapshots shows the one playing, lit in its colour, not the next one, dimmed.</td>
+    <td data-i18n="cycling-snapshots.floc">FS1–FS5 in Stomp mode: their LEDs and labels</td>
+    <td data-i18n="cycling-snapshots.where">No settings</td>
+    </tr>
 </tbody>
     </table></div>
   </section>
@@ -1275,6 +1281,19 @@
         </table></div>
       </div>
     </section>
+    <section class="card feat" id="cycling-snapshots">
+      <h2><img class="ico" src="../docs/assets/icons/snapshots.svg" width="91" height="28" alt=""><span data-i18n="cycling-snapshots.name">Lit Snapshot Switches</span></h2>
+      <p data-i18n="cycling-snapshots.p1">In Stomp mode a footswitch can call snapshots through the Command Center (Command <strong>Snpsht</strong>). Give it a different Press value in each snapshot, say 2 in snapshot 1, 3 in snapshot 2 and 1 in snapshot 3, and each press steps to the next. Stock lights such a switch for the snapshot its next press calls, dimmed, so you can't see which one is playing. With HXtra its LED and label show the snapshot that is playing, lit in that snapshot's colour, whenever that switch calls it.</p>
+  <ul>
+  <li data-i18n="cycling-snapshots.li1"><strong>Press and Release</strong>: a switch with one snapshot on Press and another on Release (Prs/Rel or Prs/Hld) is lit while either of them plays. Stock lights it only for the Press one.</li>
+  <li data-i18n="cycling-snapshots.li2"><strong>Another snapshot playing</strong>, one the switch never calls: the switch looks as stock, showing the snapshot its next press calls, dimmed.</li>
+  <li data-i18n="cycling-snapshots.li3"><strong>Only the display changes</strong>: a press, a hold, HX Edit and saving work as before.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="nosettings">No settings</p>
+      </div>
+    </section>
   </section>
 
   <footer><a href="./" data-i18n="footer.1">Build and install HXtra on the setup page</a> · <a href="https://github.com/wisemandenny/hxtra" data-i18n="footer.2">HXtra on GitHub</a></footer>
@@ -1622,7 +1641,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones y Main+HP</strong> son las opciones de fábrica y funcionan como antes. Al volver desde Off, el nivel vuelve a donde está el mando.",
     "volume-off.li2": "<strong>Al encender</strong> Off se mantiene: el mando se ignora desde el principio, esté donde esté.",
     "volume-off.li3": "<strong>HX Edit</strong> muestra Volume Controls como Phones mientras está en Off; elegir Main+HP allí termina Off.",
-    "volume-off.what1": "Lo que ajusta el mando VOLUME: solo los auriculares (Phones), los auriculares y Main (Main+HP), o nada, con ambos a ganancia unitaria (Off)."
+    "volume-off.what1": "Lo que ajusta el mando VOLUME: solo los auriculares (Phones), los auriculares y Main (Main+HP), o nada, con ambos a ganancia unitaria (Off).",
+    "cycling-snapshots.name": "Footswitches de snapshot encendidos",
+    "cycling-snapshots.desc": "Un footswitch cuyo comando Snapshot del Command Center recorre snapshots muestra el que suena, encendido en su color, no el siguiente atenuado.",
+    "cycling-snapshots.floc": "FS1–FS5 en modo Stomp: sus LED y etiquetas",
+    "cycling-snapshots.where": "Sin ajustes",
+    "cycling-snapshots.p1": "En modo Stomp un footswitch puede llamar snapshots con el Command Center (Command <strong>Snpsht</strong>). Dale un valor Press distinto en cada snapshot, por ejemplo 2 en el snapshot 1, 3 en el 2 y 1 en el 3, y cada pulsación pasa al siguiente. De fábrica, ese footswitch se ilumina atenuado para el snapshot que llamará la próxima pulsación, así que no ves cuál suena. Con HXtra su LED y su etiqueta muestran el snapshot que suena, encendido en su color, siempre que ese footswitch lo llame.",
+    "cycling-snapshots.li1": "<strong>Press y Release</strong>: un footswitch con un snapshot en Press y otro en Release (Prs/Rel o Prs/Hld) se enciende mientras suena cualquiera de los dos. De fábrica solo se enciende con el de Press.",
+    "cycling-snapshots.li2": "<strong>Si suena otro snapshot</strong>, uno que el footswitch nunca llama, se ve como de fábrica: el snapshot que llamará la próxima pulsación, atenuado.",
+    "cycling-snapshots.li3": "<strong>Solo cambia la pantalla</strong>: pulsar, mantener, HX Edit y guardar funcionan como antes."
   },
   "pt": {
     "title": "Tour pelos recursos",
@@ -1963,7 +1990,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones e Main+HP</strong> são as opções originais e funcionam como antes. Ao sair do Off, o nível volta para onde o knob está.",
     "volume-off.li2": "<strong>Ao ligar</strong> o Off continua valendo: o knob é ignorado desde o início, onde quer que esteja.",
     "volume-off.li3": "O <strong>HX Edit</strong> mostra o Volume Controls como Phones enquanto está em Off; escolher Main+HP nele encerra o Off.",
-    "volume-off.what1": "O que o knob VOLUME ajusta: só os fones (Phones), os fones e o Main (Main+HP), ou nada, com os dois em ganho unitário (Off)."
+    "volume-off.what1": "O que o knob VOLUME ajusta: só os fones (Phones), os fones e o Main (Main+HP), ou nada, com os dois em ganho unitário (Off).",
+    "cycling-snapshots.name": "Footswitches de snapshot acesos",
+    "cycling-snapshots.desc": "Um footswitch cujo comando Snapshot do Command Center percorre snapshots mostra o que está tocando, aceso na cor dele, e não o próximo, esmaecido.",
+    "cycling-snapshots.floc": "FS1–FS5 no modo Stomp: os LEDs e os rótulos deles",
+    "cycling-snapshots.where": "Sem ajustes",
+    "cycling-snapshots.p1": "No modo Stomp um footswitch pode chamar snapshots pelo Command Center (Command <strong>Snpsht</strong>). Dê a ele um valor Press diferente em cada snapshot, por exemplo 2 no snapshot 1, 3 no 2 e 1 no 3, e cada toque avança para o próximo. De fábrica, esse footswitch acende esmaecido para o snapshot que o próximo toque vai chamar, então você não vê qual está tocando. Com o HXtra o LED e o rótulo dele mostram o snapshot que está tocando, aceso na cor desse snapshot, sempre que esse footswitch o chama.",
+    "cycling-snapshots.li1": "<strong>Press e Release</strong>: um footswitch com um snapshot em Press e outro em Release (Prs/Rel ou Prs/Hld) fica aceso enquanto qualquer um dos dois toca. De fábrica ele só acende com o de Press.",
+    "cycling-snapshots.li2": "<strong>Outro snapshot tocando</strong>, um que o footswitch nunca chama: ele fica como de fábrica, mostrando o snapshot que o próximo toque vai chamar, esmaecido.",
+    "cycling-snapshots.li3": "<strong>Só a tela muda</strong>: tocar, segurar, o HX Edit e salvar funcionam como antes."
   },
   "fr": {
     "title": "Visite des fonctions",
@@ -2304,7 +2339,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones et Main+HP</strong> sont les choix d'origine et fonctionnent comme avant. En quittant Off, le niveau revient là où est le bouton.",
     "volume-off.li2": "<strong>À la mise sous tension</strong>, Off tient : le bouton est ignoré dès le départ, quelle que soit sa position.",
     "volume-off.li3": "<strong>HX Edit</strong> affiche Volume Controls sur Phones tant qu'il est sur Off ; y choisir Main+HP met fin à Off.",
-    "volume-off.what1": "Ce que règle le bouton VOLUME : le casque seul (Phones), le casque et Main (Main+HP), ou rien, les deux au gain unitaire (Off)."
+    "volume-off.what1": "Ce que règle le bouton VOLUME : le casque seul (Phones), le casque et Main (Main+HP), ou rien, les deux au gain unitaire (Off).",
+    "cycling-snapshots.name": "Footswitches de snapshot allumés",
+    "cycling-snapshots.desc": "Un footswitch dont la commande Snapshot du Command Center parcourt des snapshots affiche celui qui joue, allumé dans sa couleur, et non le suivant, atténué.",
+    "cycling-snapshots.floc": "FS1–FS5 en mode Stomp : leurs LED et leurs étiquettes",
+    "cycling-snapshots.where": "Aucun réglage",
+    "cycling-snapshots.p1": "En mode Stomp, un footswitch peut appeler des snapshots par le Command Center (Command <strong>Snpsht</strong>). Donnez-lui une valeur Press différente dans chaque snapshot, par exemple 2 dans le snapshot 1, 3 dans le 2 et 1 dans le 3, et chaque appui passe au suivant. D'origine, ce footswitch s'allume atténué pour le snapshot que le prochain appui appellera, si bien qu'on ne voit pas lequel joue. Avec HXtra, sa LED et son étiquette montrent le snapshot qui joue, allumé dans sa couleur, chaque fois que ce footswitch l'appelle.",
+    "cycling-snapshots.li1": "<strong>Press et Release</strong> : un footswitch avec un snapshot sur Press et un autre sur Release (Prs/Rel ou Prs/Hld) est allumé pendant que l'un ou l'autre joue. D'origine, il ne s'allume que pour celui de Press.",
+    "cycling-snapshots.li2": "<strong>Un autre snapshot qui joue</strong>, que le footswitch n'appelle jamais : il reste comme d'origine et montre le snapshot que le prochain appui appellera, atténué.",
+    "cycling-snapshots.li3": "<strong>Seul l'affichage change</strong> : un appui, un maintien, HX Edit et l'enregistrement fonctionnent comme avant."
   },
   "de": {
     "title": "Funktionsübersicht",
@@ -2645,7 +2688,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones und Main+HP</strong> sind die Werksoptionen und funktionieren wie bisher. Zurück von Off kehrt der Pegel dorthin zurück, wo der Regler steht.",
     "volume-off.li2": "<strong>Beim Einschalten</strong> bleibt Off bestehen: Der Regler wird von Anfang an ignoriert, wo auch immer er steht.",
     "volume-off.li3": "<strong>HX Edit</strong> zeigt Volume Controls als Phones, solange es auf Off steht; dort Main+HP zu wählen beendet Off.",
-    "volume-off.what1": "Was der VOLUME-Regler einstellt: nur die Kopfhörer (Phones), Kopfhörer und Main (Main+HP) oder nichts, beide mit Unity-Gain (Off)."
+    "volume-off.what1": "Was der VOLUME-Regler einstellt: nur die Kopfhörer (Phones), Kopfhörer und Main (Main+HP) oder nichts, beide mit Unity-Gain (Off).",
+    "cycling-snapshots.name": "Leuchtende Snapshot-Fußschalter",
+    "cycling-snapshots.desc": "Ein Fußschalter, dessen Command-Center-Befehl Snapshot durch Snapshots schaltet, zeigt den spielenden in dessen Farbe leuchtend, nicht den nächsten gedimmt.",
+    "cycling-snapshots.floc": "FS1–FS5 im Stomp-Modus: ihre LEDs und Beschriftungen",
+    "cycling-snapshots.where": "Keine Einstellungen",
+    "cycling-snapshots.p1": "Im Stomp-Modus kann ein Fußschalter über das Command Center Snapshots aufrufen (Command <strong>Snpsht</strong>). Gib ihm in jedem Snapshot einen anderen Press-Wert, etwa 2 in Snapshot 1, 3 in Snapshot 2 und 1 in Snapshot 3, dann schaltet jeder Druck zum nächsten. Ab Werk leuchtet so ein Schalter gedimmt für den Snapshot, den der nächste Druck aufruft, und man sieht nicht, welcher gerade spielt. Mit HXtra zeigen LED und Beschriftung den spielenden Snapshot, leuchtend in seiner Farbe, sobald dieser Schalter ihn aufruft.",
+    "cycling-snapshots.li1": "<strong>Press und Release</strong>: Ein Schalter mit einem Snapshot auf Press und einem anderen auf Release (Prs/Rel oder Prs/Hld) leuchtet, solange einer der beiden spielt. Ab Werk leuchtet er nur beim Press-Snapshot.",
+    "cycling-snapshots.li2": "<strong>Spielt ein anderer Snapshot</strong>, den der Schalter nie aufruft, sieht er aus wie ab Werk: Er zeigt gedimmt den Snapshot, den der nächste Druck aufruft.",
+    "cycling-snapshots.li3": "<strong>Nur die Anzeige ändert sich</strong>: Drücken, Halten, HX Edit und Speichern funktionieren wie bisher."
   },
   "it": {
     "title": "Tour delle funzioni",
@@ -2986,7 +3037,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones e Main+HP</strong> sono le opzioni di fabbrica e funzionano come prima. Tornando da Off, il livello torna dov'è la manopola.",
     "volume-off.li2": "<strong>All'accensione</strong> Off resta: la manopola è ignorata fin dall'inizio, ovunque si trovi.",
     "volume-off.li3": "<strong>HX Edit</strong> mostra Volume Controls come Phones finché è su Off; scegliere lì Main+HP termina Off.",
-    "volume-off.what1": "Ciò che regola la manopola VOLUME: solo le cuffie (Phones), cuffie e Main (Main+HP), o niente, con entrambe a guadagno unitario (Off)."
+    "volume-off.what1": "Ciò che regola la manopola VOLUME: solo le cuffie (Phones), cuffie e Main (Main+HP), o niente, con entrambe a guadagno unitario (Off).",
+    "cycling-snapshots.name": "Footswitch di snapshot accesi",
+    "cycling-snapshots.desc": "Un footswitch il cui comando Snapshot del Command Center scorre gli snapshot mostra quello in riproduzione, acceso nel suo colore, non il successivo attenuato.",
+    "cycling-snapshots.floc": "FS1–FS5 in modalità Stomp: i loro LED ed etichette",
+    "cycling-snapshots.where": "Nessuna impostazione",
+    "cycling-snapshots.p1": "In modalità Stomp un footswitch può richiamare snapshot tramite il Command Center (Command <strong>Snpsht</strong>). Dagli un valore Press diverso in ogni snapshot, per esempio 2 nello snapshot 1, 3 nel 2 e 1 nel 3, e ogni pressione passa al successivo. Di serie quel footswitch si illumina attenuato per lo snapshot che richiamerà la prossima pressione, quindi non vedi quale sta suonando. Con HXtra il suo LED e la sua etichetta mostrano lo snapshot che suona, acceso nel suo colore, ogni volta che quel footswitch lo richiama.",
+    "cycling-snapshots.li1": "<strong>Press e Release</strong>: un footswitch con uno snapshot su Press e un altro su Release (Prs/Rel o Prs/Hld) resta acceso mentre suona l'uno o l'altro. Di serie si accende solo per quello di Press.",
+    "cycling-snapshots.li2": "<strong>Se suona un altro snapshot</strong>, che il footswitch non richiama mai, appare come di serie: lo snapshot che richiamerà la prossima pressione, attenuato.",
+    "cycling-snapshots.li3": "<strong>Cambia solo il display</strong>: pressione, tenuta, HX Edit e salvataggio funzionano come prima."
   },
   "ja": {
     "title": "機能ツアー",
@@ -3327,7 +3386,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones と Main+HP</strong> は純正の選択肢で、これまでどおり動きます。Off から戻すと、レベルはノブの位置に戻ります。",
     "volume-off.li2": "<strong>電源投入時</strong>も Off は保たれます：ノブがどこにあっても、最初から無視されます。",
     "volume-off.li3": "<strong>HX Edit</strong> では Off の間 Volume Controls は Phones と表示されます。そこで Main+HP を選ぶと Off は解除されます。",
-    "volume-off.what1": "VOLUME ノブが調整するもの：ヘッドホンのみ（Phones）、ヘッドホンと Main（Main+HP）、または何もなし（両方ユニティ・ゲイン、Off）。"
+    "volume-off.what1": "VOLUME ノブが調整するもの：ヘッドホンのみ（Phones）、ヘッドホンと Main（Main+HP）、または何もなし（両方ユニティ・ゲイン、Off）。",
+    "cycling-snapshots.name": "スナップショット・フットスイッチの点灯",
+    "cycling-snapshots.desc": "Command Center の Snapshot コマンドでスナップショットを順に切り替えるフットスイッチが、次のものを暗く表示する代わりに、再生中のものをその色で点灯して表示します。",
+    "cycling-snapshots.floc": "Stomp モードの FS1–FS5：LED とラベル",
+    "cycling-snapshots.where": "設定なし",
+    "cycling-snapshots.p1": "Stomp モードでは、フットスイッチが Command Center（Command <strong>Snpsht</strong>）でスナップショットを呼び出せます。スナップショットごとに異なる Press 値（たとえばスナップショット 1 では 2、2 では 3、3 では 1）を設定すると、押すたびに次へ進みます。標準では、このスイッチは次に押したときに呼び出すスナップショットを暗く表示するため、どれが再生中かわかりません。HXtra では、そのスイッチが呼び出すスナップショットが再生中のとき、LED とラベルがそのスナップショットをその色で点灯して表示します。",
+    "cycling-snapshots.li1": "<strong>Press と Release</strong>：Press に 1 つ、Release に別のスナップショットがあるスイッチ（Prs/Rel または Prs/Hld）は、どちらが再生中でも点灯します。標準では Press のものだけで点灯します。",
+    "cycling-snapshots.li2": "<strong>別のスナップショットが再生中</strong>でスイッチがそれを呼び出さない場合は標準どおりで、次に押したときに呼び出すスナップショットを暗く表示します。",
+    "cycling-snapshots.li3": "<strong>変わるのは表示だけ</strong>です。押す、長押し、HX Edit、保存の動作は従来どおりです。"
   },
   "zh": {
     "title": "功能导览",
@@ -3668,7 +3735,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones 和 Main+HP</strong> 是原厂选项，照常工作。从 Off 切回时，电平回到旋钮所在的位置。",
     "volume-off.li2": "<strong>开机时</strong> Off 依然有效：无论旋钮在哪里，从一开始就被忽略。",
     "volume-off.li3": "<strong>HX Edit</strong> 在 Off 时把 Volume Controls 显示为 Phones；在那里选择 Main+HP 会结束 Off。",
-    "volume-off.what1": "VOLUME 旋钮调节的对象：仅耳机（Phones）、耳机和 Main（Main+HP），或什么都不调，两者均为单位增益（Off）。"
+    "volume-off.what1": "VOLUME 旋钮调节的对象：仅耳机（Phones）、耳机和 Main（Main+HP），或什么都不调，两者均为单位增益（Off）。",
+    "cycling-snapshots.name": "快照脚踏开关点亮",
+    "cycling-snapshots.desc": "通过 Command Center 的 Snapshot 命令依次切换快照的脚踏开关，会以该快照的颜色点亮显示正在播放的快照，而不是暗显下一个。",
+    "cycling-snapshots.floc": "Stomp 模式下的 FS1–FS5：其 LED 和标签",
+    "cycling-snapshots.where": "无设置",
+    "cycling-snapshots.p1": "在 Stomp 模式下，脚踏开关可以通过 Command Center（Command <strong>Snpsht</strong>）调用快照。在每个快照里给它设置不同的 Press 值，例如快照 1 中为 2、快照 2 中为 3、快照 3 中为 1，每踩一次就切到下一个。原厂固件会以暗色显示下一次踩下将调用的快照，因此看不出正在播放哪一个。使用 HXtra 时，只要正在播放的快照是该开关会调用的，它的 LED 和标签就以该快照的颜色点亮显示它。",
+    "cycling-snapshots.li1": "<strong>Press 和 Release</strong>：Press 上一个快照、Release 上另一个快照的开关（Prs/Rel 或 Prs/Hld），在其中任一个播放时都会点亮。原厂固件只在 Press 的快照时点亮。",
+    "cycling-snapshots.li2": "<strong>播放的是其他快照</strong>且该开关从不调用它时，显示与原厂相同：暗显下一次踩下将调用的快照。",
+    "cycling-snapshots.li3": "<strong>只改变显示</strong>：踩下、长按、HX Edit 和保存都与以前相同。"
   },
   "ko": {
     "title": "기능 둘러보기",
@@ -4009,7 +4084,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones와 Main+HP</strong>는 순정 선택지이며 예전처럼 동작합니다. Off에서 되돌리면 레벨이 노브 위치로 돌아갑니다.",
     "volume-off.li2": "<strong>전원을 켤 때</strong>도 Off는 유지됩니다: 노브가 어디에 있든 처음부터 무시됩니다.",
     "volume-off.li3": "<strong>HX Edit</strong>은 Off인 동안 Volume Controls를 Phones로 표시합니다. 거기서 Main+HP를 고르면 Off가 끝납니다.",
-    "volume-off.what1": "VOLUME 노브가 조절하는 것: 헤드폰만(Phones), 헤드폰과 Main(Main+HP), 또는 아무것도 없음, 둘 다 유니티 게인(Off)."
+    "volume-off.what1": "VOLUME 노브가 조절하는 것: 헤드폰만(Phones), 헤드폰과 Main(Main+HP), 또는 아무것도 없음, 둘 다 유니티 게인(Off).",
+    "cycling-snapshots.name": "스냅샷 풋스위치 점등",
+    "cycling-snapshots.desc": "Command Center의 Snapshot 명령으로 스냅샷을 차례로 넘기는 풋스위치가 다음 스냅샷을 어둡게 보여 주는 대신, 재생 중인 스냅샷을 그 색으로 밝게 보여 줍니다.",
+    "cycling-snapshots.floc": "Stomp 모드의 FS1–FS5: LED와 라벨",
+    "cycling-snapshots.where": "설정 없음",
+    "cycling-snapshots.p1": "Stomp 모드에서는 풋스위치가 Command Center(Command <strong>Snpsht</strong>)로 스냅샷을 불러올 수 있습니다. 스냅샷마다 다른 Press 값(예: 스냅샷 1에서는 2, 2에서는 3, 3에서는 1)을 주면 누를 때마다 다음으로 넘어갑니다. 기본 펌웨어는 이런 스위치를 다음에 누를 때 불러올 스냅샷으로 어둡게 표시하므로 어떤 스냅샷이 재생 중인지 알 수 없습니다. HXtra에서는 그 스위치가 불러오는 스냅샷이 재생 중이면 LED와 라벨이 그 스냅샷을 그 색으로 밝게 표시합니다.",
+    "cycling-snapshots.li1": "<strong>Press와 Release</strong>: Press에 스냅샷 하나, Release에 다른 스냅샷이 있는 스위치(Prs/Rel 또는 Prs/Hld)는 둘 중 어느 것이 재생되어도 켜집니다. 기본 펌웨어는 Press 스냅샷일 때만 켜집니다.",
+    "cycling-snapshots.li2": "<strong>다른 스냅샷이 재생 중</strong>이고 스위치가 그것을 불러오지 않으면 기본과 같이 다음에 누를 때 불러올 스냅샷을 어둡게 표시합니다.",
+    "cycling-snapshots.li3": "<strong>표시만 바뀝니다</strong>: 누르기, 길게 누르기, HX Edit, 저장은 예전과 같습니다."
   },
   "ru": {
     "title": "Обзор функций",
@@ -4350,7 +4433,15 @@ var LANGS = {
     "volume-off.li1": "<strong>Phones и Main+HP</strong> — заводские варианты, они работают как прежде. При выходе из Off уровень возвращается к положению ручки.",
     "volume-off.li2": "<strong>При включении</strong> Off сохраняется: ручка игнорируется с самого начала, где бы она ни стояла.",
     "volume-off.li3": "<strong>HX Edit</strong> показывает Volume Controls как Phones, пока выбран Off; выбор Main+HP там отменяет Off.",
-    "volume-off.what1": "Что задаёт ручка VOLUME: только наушники (Phones), наушники и Main (Main+HP) или ничего, оба с единичным усилением (Off)."
+    "volume-off.what1": "Что задаёт ручка VOLUME: только наушники (Phones), наушники и Main (Main+HP) или ничего, оба с единичным усилением (Off).",
+    "cycling-snapshots.name": "Подсветка снапшот-футсвитчей",
+    "cycling-snapshots.desc": "Футсвитч, чья команда Snapshot в Command Center перебирает снапшоты, показывает звучащий снапшот ярко в его цвете, а не следующий приглушённо.",
+    "cycling-snapshots.floc": "FS1–FS5 в режиме Stomp: их светодиоды и подписи",
+    "cycling-snapshots.where": "Без настроек",
+    "cycling-snapshots.p1": "В режиме Stomp футсвитч может вызывать снапшоты через Command Center (Command <strong>Snpsht</strong>). Задайте ему разное значение Press в каждом снапшоте, например 2 в снапшоте 1, 3 во 2-м и 1 в 3-м, и каждое нажатие переходит к следующему. В заводской прошивке такой футсвитч горит приглушённо для снапшота, который вызовет следующее нажатие, и не видно, какой звучит. С HXtra его светодиод и подпись показывают звучащий снапшот, ярко в его цвете, когда этот футсвитч его вызывает.",
+    "cycling-snapshots.li1": "<strong>Press и Release</strong>: футсвитч с одним снапшотом на Press и другим на Release (Prs/Rel или Prs/Hld) горит, пока звучит любой из них. В заводской прошивке он горит только для снапшота Press.",
+    "cycling-snapshots.li2": "<strong>Звучит другой снапшот</strong>, который футсвитч не вызывает: всё как в заводской прошивке, приглушённо показан снапшот, который вызовет следующее нажатие.",
+    "cycling-snapshots.li3": "<strong>Меняется только отображение</strong>: нажатие, удержание, HX Edit и сохранение работают как раньше."
   }
 };
 // LANGS-END
