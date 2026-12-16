@@ -478,13 +478,20 @@ LOWER = [(0x100 + k, 0x200 + k) for k in range(8)]
 POST = [(0x300 + k, 0x400 + k) for k in range(8)]
 
 
-EXPORT_BUF, RECEIVE_BUF = 0x2821fcc8, 0x28225170
 ENGINE_ID = 0x5a5a
+SET_SPLIT, SET_JOIN, SEND, ATTACH, LOAD = 0x28df57f8, 0x28df5830, 0x28df35e8, 0x28df35e0, 0x28df03a8
+ROOT_P, ROOT_Q, ROOT_ID = 0x28f30000, 0x28f30100, 0x777
+MUTE, SLOT_FILL, ROWS_LAYOUT, ROWS_PICTURES = 0x28dfa434, 0x28dd2b48, 0x28dc1634, 0x28dc18f0
+ENGINE = CTX - 0x43fc               # the engine whose +0x43fc is the context
+MERGE_COPY = ENGINE + 0xa74         # the engine's copy of path 0's Merge
+REFUSED = -304
 
 
-def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0, on=1, cells=(), m_col=8):
-    """cells: the slot model's (row, column) pairs holding a block, as the More Blocks check reads them. m_col: the Merge's
-    column M; serial 2 (tail) binds row B's slots from it on to post."""
+def knob(patched, ident, steps, serial=0, row_b=(), caches=(0, 0), context=CTX, on=1, cells=(), split=0, fail=None, m_col=8):
+    """cells: the slot model's (row, column) pairs holding a block, as the More Blocks check reads them. caches: the split and
+    join values the preset asked for. context: the clear's, saved by the last load's bind (0: no load yet). split: the path's
+    split byte (0 none, 1 merged, 2 the Merge down). fail: (call, n), the n-th call of that kind (0 first) returns REFUSED.
+    m_col: the Merge's column M; serial 2 (tail) binds row B's slots from it on to post."""
     e0, m = patched
     emu = fresh(e0, m, on=on)
     emu.uc.mem_write(SLOTS + 0x37, b'\0' * 16)
@@ -498,38 +505,58 @@ def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0, 
         emu.w32(SERIAL_PATH + 0x950 + 0x14 * k, POST[k][1])
         bound = POST[k] if serial == 1 or (serial == 2 and k >= m_col) else LOWER[k]
         emu.w32(SERIAL_PATH + 0x9e8 + 0x14 * k, bound[0])
+        emu.w32(SERIAL_PATH + 0x9f0 + 0x14 * k, ROOT_P)
         emu.w32(SERIAL_PATH + 0x9f4 + 0x14 * k, bound[1])
+    emu.w32(ROOT_P, ROOT_Q)
+    emu.w32(ROOT_Q + 0xac8, ROOT_ID)
     for k in row_b:
-        emu.w32(SERIAL_PATH + 0x9ec + 0x14 * k, 0x28f40000 + k)
-    emu.w8(SERIAL_PATH + 1, split)
+        emu.w32(SERIAL_PATH + 0x9ec + 0x14 * k, 0x28f40000 + 0x40 * k)
+        emu.w32(0x28f40000 + 0x40 * k + 0x30, 0xd0 + k)
+    emu.w8(SERIAL_PATH + 0x69c, caches[0])
+    emu.w8(SERIAL_PATH + 0x7f4, caches[1])
     emu.w32(SERIAL_PATH + 0xabc, 8 - m_col)
     emu.w8(m['serial'], serial)
     emu.w8(m['bound'], serial)
     emu.w8(m['tail_m'], m_col if serial == 2 else 0)
+    emu.w32(m['context'], context)
+    emu.w8(SERIAL_PATH + 1, split)
     calls = []
 
-    def append(e, n):
-        """The writer's callback, as 0x28de905c and the others call it: {state, callback}, state {length, buffer, size}."""
-        state = e.r32(e.reg('r0'))
-        pos, buf = e.r32(state), e.r32(state + 4)
-        e.uc.mem_write(buf + pos, bytes([0x40 + len(calls)]) * n)
-        e.w32(state, pos + n)
-        return pos
-
+    def answer(e, call):
+        calls.append(call)
+        e.setreg('r0', REFUSED if fail == (call[0], sum(c[0] == call[0] for c in calls) - 1) else 0)
     emu.stub(LOCK, lambda e: calls.append(('lock', e.reg('r0'))))
     emu.stub(UNLOCK, lambda e: calls.append(('unlock', e.reg('r0'))))
     emu.stub(PAGE_DRAW, lambda e: calls.append(('draw', e.reg('r0'), e.reg('r1'))))
-    emu.stub(0x28d92a98, lambda e: e.setreg('r0', ENGINE_ID))
-    emu.stub(0x28de905c, lambda e: calls.append(('magic', emu.uc.mem_read(e.reg('r1'), 8).decode(), append(e, 10))))
-    emu.stub(0x28deabdc, lambda e: calls.append(('table', append(e, 0x31))))
-    emu.stub(0x28deacf4, lambda e: (calls.append(('preset', e.r8(m['serial']), append(e, 0x200))), e.setreg('r0', wrote)))
-    emu.stub(0x28df03a8, lambda e: (calls.append(('load', e.reg('r0'), e.reg('r1'),
-                                                  bytes(e.uc.mem_read(e.reg('r0'), e.reg('r1'))) ==
-                                                  bytes(e.uc.mem_read(EXPORT_BUF, e.reg('r1'))))), e.setreg('r0', loaded)))
+    emu.stub(MUTE, lambda e: answer(e, ('mute', e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(SLOT_FILL, lambda e: calls.append(('fill', e.reg('r0'), e.reg('r1'))))
+    emu.stub(ROWS_LAYOUT, lambda e: calls.append(('layout', e.reg('r0'))))
+    emu.stub(ROWS_PICTURES, lambda e: calls.append(('pictures', e.reg('r0'))))
+    emu.stub(m['merge_stock'], lambda e: answer(e, ('merge', e.reg('r0'), e.reg('r1'), e.r8(e.reg('r2')), e.r32(e.reg('r2') + 4),
+                                                    e.reg('r3'))))
+    emu.stub(SEND, lambda e: answer(e, ('send', e.reg('r0'), e.reg('r1'), e.reg('r2'), e.r8(e.reg('r3')),
+                                        e.r32(e.reg('r3') + 4))))
+    emu.stub(ATTACH, lambda e: answer(e, ('attach', e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(SET_SPLIT, lambda e: calls.append(('split', e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(SET_JOIN, lambda e: calls.append(('join', e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(LOAD, lambda e: calls.append(('load',)))
     emu.stop_at(KNOB_RETURN, KNOB_NEXT)
     emu.call(more_blocks.KNOB_SITE, regs={'r4': ident, 'r5': VIEW, 'r7': steps})
     rows = [(emu.r32(SERIAL_PATH + 0x9e8 + 0x14 * k), emu.r32(SERIAL_PATH + 0x9f4 + 0x14 * k)) for k in range(8)]
     return emu, m, calls, rows
+
+
+REDRAWN = [('mute', CTX, SERIAL_PATH, 0), ('fill', 0x2812c590, 0), ('unlock', 0), ('layout', 0x281282f8),
+           ('pictures', 0x281282f8), ('draw', VIEW, 0)]
+
+
+def switched(caches=(0, 0), moves=(), merge=False):
+    """The calls of a switch: under the model lock and stock's mute, the Merge to the end (merge), row B's blocks moved, the
+    preset's split and join values sent again; then the slot model read again from the block model, and the Edit view's top
+    half laid out again from it."""
+    sent = [(w, CTX, SERIAL_PATH, v) for w, v in zip(('split', 'join'), caches) if v <= 1]
+    ended = [('merge', ENGINE, 0, 6, 8, MERGE_COPY)] if merge else []
+    return [('lock', 0), ('mute', CTX, SERIAL_PATH, 1)] + ended + list(moves) + sent + REDRAWN
 
 
 @pytest.mark.parametrize('ident, stop', [(0x13, KNOB_RETURN), (0, KNOB_NEXT), (5, KNOB_NEXT), (0xa, KNOB_NEXT)])
@@ -544,8 +571,7 @@ def test_lower_knob_on_the_output_turns_serial_and_parallel(patched, serial, ste
     assert emu.stopped == KNOB_RETURN
     assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (want, want)
     assert rows == (POST if want else LOWER)
-    assert emu.r8(SERIAL_PATH + 0x69c) == 2 and emu.r8(SERIAL_PATH + 0x7f4) == 2, 'the next split and join values go out'
-    assert calls == [('lock', 0), ('unlock', 0), ('draw', VIEW, 0)], 'under the model lock, then the page drawn again'
+    assert calls == switched(), 'row B empty: nothing to move'
 
 
 @pytest.mark.parametrize('serial, steps', [(0, 0), (0, -1), (1, 1), (1, 0)])
@@ -553,6 +579,12 @@ def test_lower_knob_already_there_does_nothing(patched, serial, steps):
     emu, m, calls, rows = knob(patched, 9, steps, serial)
     assert emu.stopped == KNOB_RETURN and calls == []
     assert emu.r8(m['serial']) == serial and rows == (POST if serial else LOWER)
+
+
+def test_lower_knob_before_any_load_does_nothing(patched):
+    emu, m, calls, rows = knob(patched, 9, 1, 0, (2,), context=0)
+    assert emu.stopped == KNOB_RETURN and calls == []
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (0, 0) and rows == LOWER
 
 
 def test_lower_knob_with_more_blocks_off_leaves_a_preset_with_one_block_a_column_alone(patched):
@@ -564,36 +596,115 @@ def test_lower_knob_with_more_blocks_off_leaves_a_preset_with_one_block_a_column
 def test_lower_knob_with_more_blocks_off_still_turns_a_preset_that_needs_both_rows(patched):
     emu, m, calls, rows = knob(patched, 9, 1, on=0, cells=[(0, 0), (1, 0)])
     assert emu.stopped == KNOB_RETURN and (emu.r8(m['serial']), emu.r8(m['bound'])) == (1, 1) and rows == POST
-    assert calls == [('lock', 0), ('unlock', 0), ('draw', VIEW, 0)]
+    assert calls == switched()
 
 
-RELOAD = [('lock', ENGINE_ID), ('magic', 'l6-helix', 0), ('table', 10), None, ('table', 10), ('unlock', ENGINE_ID)]
-
-
-def reload(want, length=10 + 0x31 + 0x200):
-    calls = list(RELOAD)
-    calls[3] = ('preset', want, 10 + 0x31)
-    return calls + [('load', RECEIVE_BUF, length, True)]
-
-
-@pytest.mark.parametrize('serial, row_b, split', [(0, (0,), 0), (0, (7,), 0), (1, (3,), 0), (0, (), 2), (1, (), 1)])
-def test_lower_knob_loads_the_preset_again_with_row_b_taken(patched, serial, row_b, split):
-    """Row B's blocks must be placed again: the edit buffer is written out with the new flag and loaded, as 0x16 and 0x15."""
+@pytest.mark.parametrize('serial, row_b', [(0, (0,)), (0, (7,)), (1, (3,)), (0, (0, 1, 2, 3, 4, 5, 6, 7)), (1, (2, 5))])
+def test_lower_knob_moves_row_bs_blocks_in_place(patched, serial, row_b):
+    """No reload (0x15's load drops every block for a preset change's gap): each block on row B leaves its old node, its old
+    disable to 1, and after the bind goes on the new node, its new disable to 0, as stock's move 0x28df3798 moves a block."""
     want = 1 - serial
-    emu, m, calls, rows = knob(patched, 9, -1 if serial else 1, serial, row_b, split)
+    emu, m, calls, rows = knob(patched, 9, -1 if serial else 1, serial, row_b)
+    old, new = (POST, LOWER) if serial else (LOWER, POST)
+    graph = GRAPH + 4
+    moves = ([('send', graph, ROOT_ID, old[k][1], 1, 1) for k in row_b] +
+             [c for k in row_b for c in (('attach', graph, new[k][0], 0xd0 + k), ('send', graph, ROOT_ID, new[k][1], 1, 0))])
     assert emu.stopped == KNOB_RETURN
-    assert calls == [('lock', 0), ('unlock', 0)] + reload(want) + [('draw', VIEW, 0)]
-    assert emu.r8(m['serial']) == want, 'the flag the load reads'
-    assert emu.r8(m['bound']) == serial and rows == (POST if serial else LOWER), 'the binding is left to the load\'s clear'
+    assert calls == switched(moves=moves)
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (want, want) and rows == new
 
 
-@pytest.mark.parametrize('wrote, loaded', [(-1, 0), (0, -5)])
-def test_lower_knob_keeps_the_flag_when_the_reload_fails(patched, wrote, loaded):
-    emu, m, calls, rows = knob(patched, 9, 1, 0, (0,), 0, wrote=wrote, loaded=loaded)
-    assert emu.stopped == KNOB_RETURN and emu.r8(m['serial']) == 0
-    assert ('draw', VIEW, 0) not in calls
-    if wrote < 0:
-        assert calls[-1] == ('unlock', ENGINE_ID) and not any(c[0] == 'load' for c in calls)
+@pytest.mark.parametrize('caches', [(1, 1), (0, 1), (2, 2), (1, 2)])
+def test_lower_knob_sends_the_presets_split_and_join_values_again(patched, caches):
+    """The setters send what the preset asked for, which mb_param turns to 0 while serial; 2, a bind since and no value, none."""
+    emu, m, calls, _ = knob(patched, 9, 1, 0, (4,), caches=caches)
+    assert [c for c in calls if c[0] in ('split', 'join')] == [c for c in switched(caches) if c[0] in ('split', 'join')]
+    assert emu.r8(SERIAL_PATH + 0x69c) == 2 and emu.r8(SERIAL_PATH + 0x7f4) == 2, 'cleared by the bind; the setters cache them'
+
+
+@pytest.mark.parametrize('split', [1, 2, 4])
+def test_lower_knob_turning_serial_takes_the_merge_to_the_end_first(patched, split):
+    """A Merge after a middle column leaves row A's later blocks on post.0..7, where row B would land ahead of them; a Merge
+    down leaves path B on its own output. Stock's insert takes it up and to the end while row B is still on lower.0..7, as a
+    serial preset's load does through mb_merge."""
+    emu, m, calls, rows = knob(patched, 9, 1, 0, (2,), split=split)
+    g = GRAPH + 4
+    moves = [('send', g, ROOT_ID, LOWER[2][1], 1, 1), ('attach', g, POST[2][0], 0xd2), ('send', g, ROOT_ID, POST[2][1], 1, 0)]
+    assert emu.stopped == KNOB_RETURN
+    assert calls == switched(moves=moves, merge=True)
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (1, 1) and rows == POST
+
+
+@pytest.mark.parametrize('split', [0, 1])
+def test_lower_knob_turning_parallel_leaves_the_merge_at_the_end(patched, split):
+    emu, m, calls, rows = knob(patched, 9, -1, 1, (2,), split=split)
+    assert emu.stopped == KNOB_RETURN and 'merge' not in [c[0] for c in calls]
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (0, 0) and rows == LOWER
+
+
+@pytest.mark.parametrize('serial, split, fail, bound', [
+    (0, 0, ('mute', 0), False), (0, 1, ('merge', 0), False), (0, 0, ('send', 0), False), (1, 0, ('send', 1), False),
+    (0, 1, ('attach', 0), True), (1, 0, ('send', 2), True), (0, 0, ('attach', 1), True)])
+def test_lower_knob_stops_where_stock_would_and_lets_the_mute_go(patched, serial, split, fail, bound):
+    """A refused send stops the switch as it stops stock's move (0x28df37e8, 0x28df384c): before the bind, row B stays bound
+    as it was and the preset keeps its mode; after it, the new binding stays. The mute's 0 goes out on every way out: its 1
+    counted even when refused, and a count left above 0 would hold the output down."""
+    row_b = (2, 5)
+    emu, m, calls, rows = knob(patched, 9, -1 if serial else 1, serial, row_b, split=split, fail=fail)
+    old, new = (POST, LOWER) if serial else (LOWER, POST)
+    g = GRAPH + 4
+    steps = ([('mute', CTX, SERIAL_PATH, 1)] + ([('merge', ENGINE, 0, 6, 8, MERGE_COPY)] if split and not serial else []) +
+             [('send', g, ROOT_ID, old[k][1], 1, 1) for k in row_b] +
+             [c for k in row_b for c in (('attach', g, new[k][0], 0xd0 + k), ('send', g, ROOT_ID, new[k][1], 1, 0))])
+    at = [i for i, c in enumerate(steps) if c[0] == fail[0]][fail[1]]
+    resent = [] if fail[0] in ('mute', 'merge') else [('split', CTX, SERIAL_PATH, 0), ('join', CTX, SERIAL_PATH, 0)]
+    assert emu.stopped == KNOB_RETURN
+    assert calls == [('lock', 0)] + steps[:at + 1] + resent + REDRAWN
+    want = 1 - serial if bound else serial
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (want, want) and rows == (new if bound else old)
+
+
+def test_stocks_mute_counts_and_waits_11_ms_on_the_first(patched):
+    """What the switch takes from stock's mute 0x28dfa434: the first 1 sends 1 to the path's two mute parameters and waits
+    0x2af8 (11 ms) for the fade; a 1 and a 0 inside it only count; the last 0 sends 0."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w32(PATH + 0xac8, ROOT_ID)
+    emu.w32(PATH + 0xacc, 0x61)
+    emu.w32(PATH + 0xad0, 0x62)
+    calls = []
+    emu.stub(0x28df5b44, lambda e: (e.w8(e.reg('r2'), 0), e.setreg('r0', 0)))
+    emu.stub(SEND, lambda e: (calls.append(('send', e.reg('r0'), e.reg('r1'), e.reg('r2'), e.r8(e.reg('r3')),
+                                            e.r32(e.reg('r3') + 4))), e.setreg('r0', 0)))
+    emu.stub(0x28e24c58, lambda e: calls.append(('wait', e.reg('r0'))))
+    got = []
+    for v in (1, 1, 0, 0):
+        assert emu.call(MUTE, CTX, PATH, v) == 0
+        got.append((calls[:], emu.r32(PATH + 0xa8c)))
+        calls.clear()
+    g = GRAPH + 4
+    assert got == [([('send', g, ROOT_ID, 0x62, 1, 1), ('send', g, ROOT_ID, 0x61, 1, 1), ('wait', 0x2af8)], 1), ([], 2), ([], 1),
+                   ([('send', g, ROOT_ID, 0x62, 1, 0), ('send', g, ROOT_ID, 0x61, 1, 0)], 0)]
+
+
+@pytest.mark.parametrize('split, position, after, moves', [(1, 2, 6, [1] * 6), (1, 8, 0, []), (2, 0xffffffff, 0, [2])])
+def test_stocks_merge_insert_given_the_engines_copy_moves_the_merge_and_makes_none(patched, split, position, after, moves):
+    """What the switch takes from stock's Merge insert 0x28e09570, called as the knob calls it: with the engine's own copy of
+    the Merge as the block it finds nothing to make (0x28e091c0 not called) and moves the Merge a column at a time
+    (0x28df7208 with 1, on the context), up first when it was down (2), and records it at the end."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w32(ENGINE + 0xac8, position)
+    emu.uc.mem_write(MERGE_COPY, bytes([2, 0, 0, 0, 7, 0, 0, 0, 0x34, 0x12, 0, 0]) + b'\0' * 0x44)
+    emu.w8(PATH + 1, split)
+    emu.w32(PATH + 0xabc, after)
+    emu.w32(PATH + 0xab8, 0)
+    calls = []
+    emu.stub(0x28df7208, lambda e: (calls.append((e.reg('r0'), e.reg('r1'), e.reg('r2'))), e.setreg('r0', 0)))
+    emu.stub(0x28e091c0, lambda e: (calls.append('made'), e.setreg('r0', 0)))
+    assert emu.call(m['merge_stock'], ENGINE, 0, m['merge_end'], MERGE_COPY) == 0
+    assert calls == [(CTX, PATH, d) for d in moves]
+    assert emu.r32(ENGINE + 0xac8) == 8
 
 
 @pytest.mark.parametrize('bound, title', [(0, b'Output Main L/R'), (1, b'Serial Main L/R'), (2, b'Output Main L/R')])
@@ -1878,14 +1989,22 @@ def tail_rows(m_col):
     return [POST[k] if k >= m_col else LOWER[k] for k in range(8)]
 
 
+def tail_moves(row_b, old, new):
+    """move_rows' calls for the blocks in row_b whose binding changes from old to new."""
+    g, moved = GRAPH + 4, [k for k in row_b if old[k] != new[k]]
+    return ([('send', g, ROOT_ID, old[k][1], 1, 1) for k in moved] +
+            [c for k in moved for c in (('attach', g, new[k][0], 0xd0 + k), ('send', g, ROOT_ID, new[k][1], 1, 0))])
+
+
 @pytest.mark.parametrize('split, m_col', [(1, 4), (1, 7), (3, 5)])
 def test_lower_knob_on_the_merge_turns_a_parallel_preset_into_a_tail_one(patched, split, m_col):
-    """The Split and the Merge up (state 1, or 3 with the Split down) and M 4..7: row B's empty tail bound to post.M..7."""
-    emu, m, calls, rows = knob(patched, 0x13, 1, 0, (0,), split, m_col=m_col)
+    """The Split and the Merge up (state 1, or 3 with the Split down) and M 4..7: row B's empty tail bound to post.M..7 in
+    place, under stock's mute, as the Output's switch; the span's block stays on lower.0, and the Merge where it is."""
+    emu, m, calls, rows = knob(patched, 0x13, 1, 0, (0,), split=split, m_col=m_col)
     assert emu.stopped == KNOB_RETURN
     assert (emu.r8(m['serial']), emu.r8(m['bound']), emu.r8(m['tail_m'])) == (2, 2, m_col)
     assert rows == tail_rows(m_col)
-    assert calls == [('lock', 0), ('unlock', 0), ('draw', VIEW, 0)]
+    assert calls == switched()
 
 
 @pytest.mark.parametrize('serial, split, m_col, steps', [(0, 1, 8, 1), (0, 1, 3, 1), (0, 0, 5, 1), (0, 2, 5, 1), (0, 4, 5, 1),
@@ -1893,31 +2012,47 @@ def test_lower_knob_on_the_merge_turns_a_parallel_preset_into_a_tail_one(patched
                                                          (0, 1, 5, 0)])
 def test_lower_knob_on_the_merge_does_nothing_otherwise(patched, serial, split, m_col, steps):
     """No Split, the Merge down, M outside 4..7, a serial preset, already there, or no turn."""
-    emu, m, calls, rows = knob(patched, 0x13, steps, serial, (0,), split, m_col=m_col)
+    emu, m, calls, rows = knob(patched, 0x13, steps, serial, (0,), split=split, m_col=m_col)
     assert emu.stopped == KNOB_RETURN and calls == []
     assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (serial, serial)
 
 
-def test_lower_knob_on_the_merge_turns_a_tail_preset_with_its_tail_empty_parallel(patched):
-    emu, m, calls, rows = knob(patched, 0x13, -1, 2, (1,), 1, m_col=5)
+@pytest.mark.parametrize('ident, steps', [(0x13, -1), (9, -1)])
+def test_a_tail_preset_with_its_tail_empty_turns_parallel_where_its_merge_is(patched, ident, steps):
+    """The Merge's knob left, or the Output's: the span's block stays on lower.1 and the Merge after column 5."""
+    emu, m, calls, rows = knob(patched, ident, steps, 2, (1,), split=1, m_col=5)
     assert emu.stopped == KNOB_RETURN
     assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (0, 0) and rows == LOWER
-    assert calls == [('lock', 0), ('unlock', 0), ('draw', VIEW, 0)]
+    assert calls == switched()
 
 
-@pytest.mark.parametrize('row_b', [(5,), (1, 7)])
-def test_lower_knob_on_the_merge_loads_a_tail_preset_again_with_blocks_in_its_tail(patched, row_b):
-    """The load places them again as a parallel preset's, where stock's rebuild takes the Merge past them."""
-    emu, m, calls, rows = knob(patched, 0x13, -1, 2, row_b, 1, m_col=5)
+@pytest.mark.parametrize('ident', [0x13, 9])
+@pytest.mark.parametrize('row_b', [(5,), (1, 7), (5, 6, 7)])
+def test_a_tail_preset_with_blocks_in_its_tail_turns_parallel_in_place(patched, ident, row_b):
+    """The Merge goes to the end first, while row B's tail is still on post.5..7, which the Merge's moves leave alone; then
+    those blocks move to lower.5..7, in the span. No reload."""
+    emu, m, calls, rows = knob(patched, ident, -1, 2, row_b, split=1, m_col=5)
     assert emu.stopped == KNOB_RETURN
-    assert calls == [('lock', 0), ('unlock', 0)] + reload(0) + [('draw', VIEW, 0)]
-    assert emu.r8(m['serial']) == 0 and emu.r8(m['bound']) == 2, 'the binding is left to the load\'s clear'
+    assert calls == switched(moves=tail_moves(row_b, tail_rows(5), LOWER), merge=True)
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (0, 0) and rows == LOWER
 
 
-def test_lower_knob_on_the_output_turns_a_tail_preset_serial(patched):
-    emu, m, calls, rows = knob(patched, 9, 1, 2, (6,), 1, m_col=5)
+@pytest.mark.parametrize('row_b', [(6,), (1, 6), ()])
+def test_lower_knob_on_the_output_turns_a_tail_preset_serial(patched, row_b):
+    """The Merge to the end first, as from parallel; the tail's blocks are on post.k already and stay."""
+    emu, m, calls, rows = knob(patched, 9, 1, 2, row_b, split=1, m_col=5)
     assert emu.stopped == KNOB_RETURN
-    assert calls == [('lock', 0), ('unlock', 0)] + reload(1) + [('draw', VIEW, 0)]
+    assert calls == switched(moves=tail_moves(row_b, tail_rows(5), POST), merge=True)
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (1, 1) and rows == POST
+
+
+@pytest.mark.parametrize('fail, bound', [(('mute', 0), 2), (('merge', 0), 2), (('send', 0), 2), (('attach', 0), 0)])
+def test_a_tail_presets_switch_stops_where_stock_would(patched, fail, bound):
+    """As the Output's switch: before the bind the tail preset stays as it was, after it the new binding stays."""
+    emu, m, calls, rows = knob(patched, 0x13, -1, 2, (5,), split=1, m_col=5, fail=fail)
+    assert emu.stopped == KNOB_RETURN and calls[-len(REDRAWN):] == REDRAWN
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (bound, bound)
+    assert rows == (LOWER if bound == 0 else tail_rows(5))
 
 
 @pytest.mark.parametrize('bound, title', [(0, b'Mixer'), (1, b'Mixer'), (2, b'Mixer + Serial')])
