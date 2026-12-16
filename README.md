@@ -309,7 +309,7 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 - Mixes the unprocessed input under the processed sound, like a second DI track: Off (the default) or −120 to +12 dB, saved with the preset.
 - Follows Output Level, and goes to Main L/R, the phones and USB 1/2 with no delay against the processed sound. With Path A Out on Send/USB or USB Only it stays silent.
-- HX Edit doesn't show the knob, and its exports drop it. HX Stomp only.
+- Not tried with HX Edit yet: an edit there that writes the whole preset back may drop the knob. HX Stomp only.
 
 ### <img src="docs/assets/icons/nam.svg" width="28" height="28" align="top" alt=""> NAM A2 Lite
 

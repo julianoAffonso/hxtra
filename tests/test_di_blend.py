@@ -301,7 +301,7 @@ def test_off_is_zero():
 
 
 @pytest.mark.parametrize('value', [-120.0, -12.0, 0.0, 20.0, 1000 * 2 + 3.5, 1000 * 4 + 20.0, 10000 * 2 - 60.0,
-                                   10000 * 2 + 20.0, 24999.0, 99999.0, 134001.0, 1e9])
+                                   10000 * 2 + 20.0, 24999.0, 40000.0, 41000.0, 99999.0, 134001.0, 1e9])
 def test_other_values_go_on_as_they_came(value):
     s, syms = ctrl_dsp(-6.0)
     (calls, pid, got), g = ctrl(s, syms, 1, value)

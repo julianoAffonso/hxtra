@@ -127,3 +127,13 @@ The port onto `next` at 95b9c82, which has since gained USB In 3/4 Trim (#273), 
 - **Room**: 32 data words (the mode word added) and 181 instructions: Block 3 cost 306 words, last in `block3.FEATURES` so no other DSP feature moves. Entry 2: 1,292 bytes (measured, NAM 0). With every other DSP feature but Hold Sustain it no longer fits beside 2 NAM slots (2,739 of 2,528 words) but does beside 1; the worst Entry 2 selection is unchanged (28 B left). Entry 3 of the all-features build: `0xe6370`, under the `0xf10f0` known to work.
 - **Tests**: `tests/test_di_blend.py` (ssim: capture, add, Off, the code band, Path A Out's four modes, the build's order after USB monitoring and Gate Sidechain, the knob's records) and `tests/test_di_blend_m4.py` (unicorn: the owned send, the preset load, the Edit view's maps, the built Entry 0), and in `tests/test_label_color.py` the Output's knob in the colour table.
 
+
+### On the unit (diblend boot-1, `6ed23c9f`, 2026-12-16) [verified on unit]
+
+RAM run; plucks into USB 5/6 with path A's Input on USB 5/6 (the capture takes the selected input), empty path, values written to the edit buffer over USB and read back:
+
+- **Level**: DI Blend 0 dB adds +6.02 dB on USB 1/2, Main L and the phones; −6 dB +3.53, +12 dB +13.95; eleven values from −6.5 to −118 dB each within 0.03 dB of 20·log10(1 + 10^(dB/20)).
+- **Follows Output Level**: Level −6 with DI Blend 0 dB gives the Level-0, DI-Off level (+0.02 dB).
+- **No delay**: DI Blend 0 dB against Off is +6.02 dB at every harmonic from 110 Hz to 14 kHz (a 1-sample offset would give +1.65 dB at 14 kHz).
+- **Save and load**: −6 dB saved to a spare preset, another preset loaded and back: −6 read back and heard. An Output entry stored as stock's (2 values) loaded after it: Off (−120 read back, Off's level). This also answers the shown-count question above for a saved preset: the saved entry holds the fourth value.
+- **Not checked yet**: the Edit view's knobs, Path A Out's modes (Send/USB, USB Only, Main+Snd's Send copy), a snapshot-controlled value, HX Edit. The unit left USB while the Upper Knob stepped over an empty path's slots in the Edit view, before the Output was reached; the cause is open. Report: `local/pr-review/diblend/report.md` (not committed).

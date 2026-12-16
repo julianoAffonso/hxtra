@@ -228,11 +228,12 @@ def test_label_color_is_built_before_tuner():
     assert lc.ORDER < getattr(tuner, 'ORDER', 100) and tuner.LABEL_COLOR == lc.MODULE
 
 
-def stock_params():
+def stock_params(di_blend_on=False):
     import patch_amp as pa
     e0 = stock_e0()
     read = reader(e0)
-    return lc.hxtra_params(read, lambda a: struct.unpack('<I', read(a, 4))[0], pa._parse_e0_segments(e0), stock_entry(3))
+    return lc.hxtra_params(read, lambda a: struct.unpack('<I', read(a, 4))[0], pa._parse_e0_segments(e0), stock_entry(3),
+                           di_blend_on)
 
 
 @pytest.mark.firmware
@@ -245,12 +246,14 @@ def test_the_table_is_the_gr_compressors_then_metronome():
 
 
 @pytest.mark.firmware
-def test_di_blend_adds_the_outputs_knob(monkeypatch):
+def test_di_blend_adds_the_outputs_knob():
     from features import di_blend
-    monkeypatch.delenv(di_blend.FLAG, raising=False)
-    without = stock_params()
-    monkeypatch.setenv(di_blend.FLAG, '1')
-    assert stock_params() == without + [(di_blend.OUT_PRESET, di_blend.KNOB_INDEX)], 'DI Blend (index 3) in its colour'
+    assert stock_params(True) == stock_params() + [(di_blend.OUT_PRESET, di_blend.KNOB_INDEX)], 'DI Blend (index 3) in its colour'
+
+
+def test_apply_names_di_blend_as_p_values_does():
+    from features import di_blend
+    assert features.name(di_blend) == 'di_blend'     # apply's key into p.values
 
 
 def test_the_metronome_id_is_patch_clicks():
