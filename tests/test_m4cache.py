@@ -42,6 +42,27 @@ def test_cached_module(tmp_path, monkeypatch):
         m4asm.assemble_module(str(a / "x.s"), (a,))
 
 
+def test_cached_reads_the_cache_once_until_it_changes(tmp_path, monkeypatch):
+    a = sources(tmp_path / "a", **{"x.s": "nop\n", "y.s": "bx lr\n"})
+    cache = tmp_path / "m4cache.json"
+    mods = {m4asm.key(a / "x.s", (a,)): {"code": "00bf", "symbols": {"go": 0}},
+            m4asm.key(a / "y.s", (a,)): {"code": "7047", "symbols": {}}}
+    cache.write_text(json.dumps({"modules": mods}))
+    monkeypatch.setenv(m4asm.CACHE, str(cache))
+    loads = []
+    real = m4asm.json.load
+    monkeypatch.setattr(m4asm.json, "load", lambda f: loads.append(1) or real(f))
+    code, symbols = m4asm.assemble_module(str(a / "x.s"), (a,))
+    symbols["go"] = 2                               # a caller's copy: the next lookup still gives the cache's
+    assert m4asm.assemble_module(str(a / "x.s"), (a,)) == (b"\x00\xbf", {"go": 0})
+    assert m4asm.assemble_module(str(a / "y.s"), (a,)) == (b"\x70\x47", {})
+    assert len(loads) == 1
+    mods[m4asm.key(a / "x.s", (a,))]["code"] = "00bf00bf"      # longer: the file's size changes with it
+    cache.write_text(json.dumps({"modules": mods}))
+    assert m4asm.assemble_module(str(a / "x.s"), (a,))[0] == b"\x00\xbf\x00\xbf"
+    assert len(loads) == 2
+
+
 def test_web_flags_are_every_feature():
     assert set(m4cache.web_flags()) == {"HX_TUNER", "HX_BPM", "HX_DSP_METER", "HX_BREATHING_LINE", "HX_LONG_PRESS",
                                         "HX_MORE_SNAPSHOTS", "HX_TAP_COLOR", "HX_PRESET_COLOR", "HX_CC_TAP", "HX_LABEL_COLOR",
