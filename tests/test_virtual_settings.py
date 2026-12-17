@@ -418,6 +418,15 @@ def test_globals_upload_of_ints_sets_the_containers(m4emu, addresses):
 
 
 @STOMP_AND_XL
+def test_globals_upload_that_changes_nothing_leaves_the_unsaved_flag(m4emu, addresses):
+    r0, _, e, log = upload(m4emu, addresses, {})
+    assert r0 == 0 and e.m.read(addresses['DIRTY'], 1) == b'\0'
+    for cid in setting_ids.CONTAINERS:
+        assert e.container(cid) == BEFORE.get(cid, (3, FLOAT_ONE)), cid
+    assert log == [GLOBALS_STOCK, addresses['MUTEX_LOCK'] & ~1, addresses['MUTEX_UNLOCK'] & ~1]
+
+
+@STOMP_AND_XL
 def test_globals_upload_mixed_keeps_ints_and_undoes_floats(m4emu, addresses):
     r0, _, e, _ = upload(m4emu, addresses, {106: (3, FLOAT_ONE), 109: (2, 0xa36), 111: (0, 0), 113: (1, 1)})
     assert e.container(106) == (2, 0x393) and e.container(109) == (2, 0xa36)

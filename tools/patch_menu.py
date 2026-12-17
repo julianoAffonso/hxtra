@@ -1078,8 +1078,7 @@ def add_virtual(p, virt, packing):
     owner, p.owner = p.owner, 'HXtra'
     layout = getattr(p, 'layout', STOMP_MENU)
     hooks = {name: p.own_entry(fn, stock, f'the virtual settings ({name})') for name, (fn, stock) in layout.virtual_hooks.items()}
-    site, handler = layout.globals_call
-    stocks = {name: hooks[name].stock for name in ('get', 'limits', 'label')} | {'globals': handler}
+    stocks = {name: hooks[name].stock for name in ('get', 'limits', 'label')} | {'globals': layout.globals_call[1]}
     m = p.module('src/m4/virtual_settings.s', inc={'virtual.inc': virtual_inc(virt, packing, stocks, layout.virtual_addresses,
                                                                                layout.preset_buffer_key)})
     for name in layout.virtual_hooks:
