@@ -304,6 +304,14 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#hold-sustain"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
+### <img src="docs/assets/icons/di-blend.svg" width="28" height="28" align="top" alt=""> DI Blend
+
+*DI Blend knob on path A's Output block, next to Pan and Level*
+
+- Mixes the unprocessed input under the processed sound, like a second DI track: Off (the default) or −120 to +12 dB, saved with the preset.
+- Follows Output Level, and goes to Main L/R, the phones and USB 1/2 with no delay against the processed sound. With Path A Out on Send/USB or USB Only it stays silent.
+- Not tried with HX Edit yet: an edit there that writes the whole preset back may drop the knob. HX Stomp only.
+
 ### <img src="docs/assets/icons/nam.svg" width="28" height="28" align="top" alt=""> NAM A2 Lite
 
 - [Neural Amp Modeler](https://www.neuralampmodeler.com) captures on the HX Stomp's own DSP, from [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite). The setup page converts your `.nam` files.
@@ -438,6 +446,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 - **Compressor Gain Reduction Meter**, on the compressors that have it
 - **Metronome**, while the block is in a preset
 - **Hold Sustain**, while the block is in a preset
+- **DI Blend**, a little all the time, and a little more while the knob is not Off
 - **FX Loop Noise Gate**, on each FX Loop and Return block
 - **Noise Gate Input Sidechain**, on each Noise Gate block
 - **USB & Send Routing**, to move path A's output, and to trim USB 3/4's playback on the Send jacks while USB In 3/4 Trim is not at 0 dB
@@ -453,7 +462,7 @@ If you hear crackling, leave those out on the setup page.
 <td valign="top">
 
 ### <img src="docs/assets/icons/faq-choose.svg" width="28" height="28" align="top" alt=""> Can I choose which features I get?
-Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box) and Hold Sustain. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
+Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box), Hold Sustain and DI Blend. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
 
 &nbsp;
 
