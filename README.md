@@ -300,7 +300,7 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 - **Mode**: the clean signal mixed back in carries the full range (Full) or only what is below Frequency (Xover).
 - **Mix** (0 … 100 %): from the clean input alone to the drive alone. Named Blend on Megaphone and Bitcrusher.
 - **Auto-Gain** (Off by default): On turns the drive down by as much as it adds, so Mix keeps an even loudness; Off leaves the block's own level.
-- At the defaults (Frequency Off, Mix 100 %) each block sounds as on stock firmware, and counts 1% more toward the DSP limit.
+- At the defaults (Frequency Off, Mix 100 %, Auto-Gain Off) each block sounds as on stock firmware, and counts 1% more toward the DSP limit.
 
 ### <img src="docs/assets/icons/hold-sustain.svg" width="28" height="28" align="top" alt=""> Hold Sustain
 
@@ -439,7 +439,7 @@ One person chose every feature and decided how each should look, feel and behave
 - A preset that uses a block your build leaves out, such as the Metronome or a Noise Gate with Input Sidechain On, opens with no blocks on that build and on stock firmware. Don't save it there: it is still stored as it was, and opens again on a build with that feature.
 - A preset with more than 8 blocks opens with no blocks on stock firmware and on older HXtra releases, and a serial one plays as parallel there. HX Edit's exports and backups of these presets haven't been checked.
 - HX Edit opens, exports and imports HXtra presets, but its exports (`.hlx`) and backups (`.hxb`) hold snapshots 1–3 only.
-- A preset saved with the Distortion Mix knobs hasn't been tried yet on a build without them or on stock firmware.
+- A preset saved with a Distortion Mix distortion in it probably opens with no blocks on a build without Distortion Mix and on stock firmware (not tested yet). Don't save it there: it is still stored as it was, and opens again on a build with Distortion Mix.
 - HX Edit drops the Metronome block: its exports hold the block with no values, and importing one leaves that slot empty. Add the Metronome again after an import.
 - Presets made with an older release of [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite) won't load their NAM blocks in HXtra, so add NAM to those presets again. Presets from its current release open as they are.
 

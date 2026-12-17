@@ -1056,9 +1056,9 @@ def test_bitcrusher_wet_follows_bitdepth_below_8_bits(full):
 DIST_BUILT_MD5 = {
     'HX_DIST_XOVER': '5e26a43afd0d916deffbc289317ebcbf',
     'HX_DIST_XOVER HX_NAM_SLOTS=0': '54bf6fca042c33559c429f44d4ba2abb',               # Xenomorph Fuzz keeps its row and gets the knobs
-    # every DSP option but Hold Sustain, which only fit beside 1 NAM slot with Distortion Mix: the most Entry 3 and RAM-run overlay
-    'HX_NAM_SLOTS=1 HX_DIST_XOVER HX_GR HX_CLICK HX_FX_GATE HX_GATE_SC HX_USB_MONITOR HX_MIDI_BLOCK HX_PHONES_BLOCK HX_REAL_NAMES '
-    'HX_LABEL_COLOR': 'db442d36d0520fed1e44ab3db9e9a91d',
+    # the page's worst selection, every DSP box and Real block names with no NAM: the most Entry 3 and RAM-run overlay
+    'HX_NAM_SLOTS=0 HX_DIST_XOVER HX_DI_BLEND HX_HOLD_SUSTAIN HX_GR HX_CLICK HX_FX_GATE HX_GATE_SC HX_USB_MONITOR HX_MIDI_BLOCK '
+    'HX_PHONES_BLOCK HX_REAL_NAMES HX_LABEL_COLOR': '50981ac041133926fd83e6682faac327',
 }
 
 

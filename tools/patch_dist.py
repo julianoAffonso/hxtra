@@ -135,7 +135,7 @@ def mix_curves(law=MIX_LAW):
 MIX_WET, MIX_DRY = mix_curves()
 # the exponent per model where measured: the law that keeps the 50 % sum at the wet end's level, from the dry/wet
 # correlation rho in the bass (L = 10 log10(2 (1 + rho)) dB each); Teemah! rho 0.97..0.80 over Gain, best L 5.6..6.0
-# dB (Messungen/Mix-Regler Teemah, mixlaw.py, 2026-11-25)
+# dB (measured 2026-11-25)
 MIX_LAWS = {'HD2_DistTeemahMono': 2.0}
 # All other mix models (M3, 2026-11-27/28): D as above (Riff, LUFS, Wet at Mix 100 % against Dry at Mix 0 %); the
 # exponent per gain point (a 9-point curve on the gain knob, mix_exprs: dB(sin^p) = p * dB(sin)) from the loudness of
