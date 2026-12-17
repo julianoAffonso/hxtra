@@ -8,7 +8,7 @@ Level gains [99] and [105] (0x80, pid 1) unchanged: the code word trim + 1000 * 
 monitoring's and the Phones block's K 1..30 (tools/patch_usbmon.py, tools/patch_phones.py) and DI Blend's band. The auto mixers
 of tools/patch_dist.py read the setting in a map node op 0x2 on the message key patch_dist.AG_KEY
 (docs/research/sharc/model-blobs.md, Messages between DSP code and parameter maps).
-  Entry 2: src/sharc/auto_gain.asm in Block 3 where tools/block3.py places it; 0x80's control function, outermost (it calls
+  Entry 2: src/sharc/dist_xover.asm in Block 3 where tools/block3.py places it; 0x80's control function, outermost (it calls
            whatever wrapper was there), takes its code word off, posts 1.0 (On) or 0 (Off) on the key each time and hands the
            trim on, and every other word unchanged; map op 0x2's init posts the value again for a new reader while On
            (delivered after the map is built).
@@ -24,7 +24,7 @@ import nam_multi
 import patch_amp as pa
 import patch_dist
 
-ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'auto_gain.asm')
+ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'dist_xover.asm')
 FLAG = 'HX_DIST_XOVER'
 GAIN, GAIN_CTRL = 0x80, 0x60f3e2        # the Level gain and its stock control function
 OP_RECV, RECV_INIT = 0x2, 0x617242      # map op 0x2 (a message reader) and its stock init
@@ -38,24 +38,24 @@ DATA = {5: lambda c: ((c + 1) & ~1) * 3 // 2, 4: lambda c: c, 3: lambda c: (c + 
 
 
 def dsp_asm(dm, pm, next_ctrl=GAIN_CTRL):
-    """auto_gain.asm with its data at dm, its code at pm, handing 0x80's calls on to next_ctrl."""
+    """dist_xover.asm with its data at dm, its code at pm, handing 0x80's calls on to next_ctrl."""
     src = open(ASM).read().replace('AG_DM_BASE', f'{dm:#x}').replace('AG_PM_BASE', f'{pm:#x}')
     old = f'.equ NEXT_CTRL_80, {GAIN_CTRL:#x}'
     assert old in src
     key = f'.equ KEY0, {patch_dist.AG_KEY[0]}', f'.equ KEY_ID, {patch_dist.AG_KEY[1]}', f'.equ KEY2, {patch_dist.AG_KEY[2]}'
-    assert all(k in src for k in key), 'auto_gain.asm\'s key is patch_dist.AG_KEY'
+    assert all(k in src for k in key), 'dist_xover.asm\'s key is patch_dist.AG_KEY'
     return src.replace(old, f'.equ NEXT_CTRL_80, {next_ctrl:#x}')
 
 
 def dsp_size():
-    """(data words, instructions) of auto_gain.asm."""
-    secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'auto_gain.asm')
+    """(data words, instructions) of dist_xover.asm."""
+    secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'dist_xover.asm')
     pm = [s for s in secs if s.kind == 'pm']
     return sum(len(s.words) for s in secs if s.kind == 'dm'), max(s.addr + len(s.words) for s in pm) - min(s.addr for s in pm)
 
 
 def dsp_place():
-    """(DM base, PM base) of auto_gain.asm (tools/block3.py)."""
+    """(DM base, PM base) of dist_xover.asm (tools/block3.py)."""
     return block3.place(FLAG)
 
 
@@ -98,7 +98,7 @@ def patch_dsp(l6ia_bytes, log=print):
     if r_row[5] != RECV_INIT:
         raise SystemExit(f'map op 0x2: init {r_row[5]:#x}, not {RECV_INIT:#x}')
     dm, pm = dsp_place()
-    secs, syms = pa.sasm.assemble(dsp_asm(dm, pm, g_row[4]), 'auto_gain.asm')
+    secs, syms = pa.sasm.assemble(dsp_asm(dm, pm, g_row[4]), 'dist_xover.asm')
     if g_row[4] == syms['CTRL_80']:
         raise SystemExit('0x80\'s control function is ours already')
     ldr = []

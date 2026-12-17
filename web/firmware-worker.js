@@ -130,11 +130,11 @@ var SOURCES = [
   "tools/sharc/ssim.py",
   "tools/sharc/visa_dis.py",
   "tools/ramboot/ramboot-hook.bin",
-  "src/m4/auto_gain.s",
   "src/m4/blocks_off.s",
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
   "src/m4/di_blend.s",
+  "src/m4/dist_xover.s",
   "src/m4/dsp_meter.s",
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
@@ -174,7 +174,7 @@ var SOURCES = [
   "src/sharc/gate_sidechain.asm",
   "src/sharc/usb_monitor.asm",
   "src/sharc/main_send.asm",
-  "src/sharc/auto_gain.asm",
+  "src/sharc/dist_xover.asm",
   "src/sharc/di_blend.asm",
 ];
 // The release's M4 code for the features (tools/m4cache.py); a page from a checkout has none, and offers no features.

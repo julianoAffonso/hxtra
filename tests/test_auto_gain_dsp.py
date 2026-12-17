@@ -1,4 +1,4 @@
-"""Global Setting Auto-Gain's DSP side: src/sharc/auto_gain.asm in ssim (the Level gain's control function taking the setting out
+"""Global Setting Auto-Gain's DSP side: src/sharc/dist_xover.asm in ssim (the Level gain's control function taking the setting out
 of USB Input Trim's code word K 40 / 41 and posting it on patch_dist.AG_KEY, every other word handed on unchanged, before or after
 another wrapper of the same function; map op 0x2's init handing On to a new reader), called the way the compiled code calls
 (CJUMP, frames, stack words), and tools/patch_autogain.py's rows on top of tools/patch_usbmon.py's and tools/patch_phones.py's."""
@@ -302,7 +302,7 @@ def test_rows_alone_and_after_usb_monitor(built):
     assert stock_gain[4:6] == [pg.GAIN_CTRL, pu.GAIN_PROC] and stock_recv[5] == pg.RECV_INIT
     assert usb_gain[4] != pg.GAIN_CTRL, 'USB Monitor wraps it first'
     for img, nxt in ((alone, pg.GAIN_CTRL), (both, usb_gain[4])):
-        _, syms = pa.sasm.assemble(pg.dsp_asm(dm, pm, nxt), 'auto_gain.asm')
+        _, syms = pa.sasm.assemble(pg.dsp_asm(dm, pm, nxt), 'dist_xover.asm')
         _, gain = pg.registry_row(_e2(img), pg.GAIN)
         _, recv = pg.registry_row(_e2(img), pg.OP_RECV)
         assert gain == stock_gain[:4] + [syms['CTRL_80']] + stock_gain[5:], 'ours outermost, the process code stock'
@@ -333,7 +333,7 @@ def test_row_on_top_of_the_phones_blocks_and_usb_monitorings(monkeypatch):
     _, theirs = pg.registry_row(_e2(under), pg.GAIN)
     assert theirs[4] != pg.GAIN_CTRL and theirs[5] != pu.GAIN_PROC, 'the Phones block wraps both'
     dm, pm = pg.dsp_place()
-    _, syms = pa.sasm.assemble(pg.dsp_asm(dm, pm, theirs[4]), 'auto_gain.asm')
+    _, syms = pa.sasm.assemble(pg.dsp_asm(dm, pm, theirs[4]), 'dist_xover.asm')
     _, gain = pg.registry_row(_e2(pg.patch_dsp(under, **QUIET)), pg.GAIN)
     assert gain == theirs[:4] + [syms['CTRL_80']] + theirs[5:], 'ours outermost, calling theirs; their process code kept'
 
@@ -356,7 +356,7 @@ def test_di_blend_wraps_ours_and_ours_the_phones_blocks(monkeypatch):
     _, mid = pg.registry_row(_e2(ours), pg.GAIN)
     _, top = pg.registry_row(_e2(pd.patch_dsp(ours, log=QUIET['log'])), pg.GAIN)
     dm, pm = pg.dsp_place()
-    _, syms = pa.sasm.assemble(pg.dsp_asm(dm, pm, theirs[4]), 'auto_gain.asm')
+    _, syms = pa.sasm.assemble(pg.dsp_asm(dm, pm, theirs[4]), 'dist_xover.asm')
     assert mid[4] == syms['CTRL_80'] and top[4] not in (mid[4], theirs[4]), 'DI Blend outermost, over ours'
     assert top[:4] + top[5:] == theirs[:4] + theirs[5:]
 
@@ -368,5 +368,5 @@ def test_its_codes_are_clear_of_every_other_code_word():
     below = max(equ('phones_block.asm', 'K_MAX'), equ('usb_monitor.asm', 'MODE_MAX') + 1, equ('usb_monitor.asm', 'T34_K'),
                 equ('phones_block.asm', 'T34_K'))
     assert below < pg.K_OFF and pg.K_OFF + 1 < 100
-    assert equ('auto_gain.asm', 'K_OFF') == pg.K_OFF
-    assert re.search(rf'^\.equ K_OFF, {pg.K_OFF}\b', (ROOT / 'src' / 'm4' / 'auto_gain.s').read_text(), re.M)
+    assert equ('dist_xover.asm', 'K_OFF') == pg.K_OFF
+    assert re.search(rf'^\.equ K_OFF, {pg.K_OFF}\b', (ROOT / 'src' / 'm4' / 'dist_xover.s').read_text(), re.M)

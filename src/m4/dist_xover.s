@@ -1,7 +1,7 @@
-@ auto_gain.s - Global Setting Auto-Gain (tools/features/dist_xover.py): the distortions' Mix knob without its auto gain (Off, the
+@ dist_xover.s - Global Setting Auto-Gain (tools/features/dist_xover.py): the distortions' Mix knob without its auto gain (Off, the
 @ default: the stock block's level) or with it (On). The setting rides to the DSP inside USB Input Trim as the code word
 @ trim + 1000 * (40 + on), clear of USB monitoring's and the Phones block's K 1..30 and DI Blend's band, which the DSP takes
-@ off again (src/sharc/auto_gain.asm, tools/patch_autogain.py) and posts to the mixers; the plain trim follows, so the app's last
+@ off again (src/sharc/dist_xover.asm, tools/patch_autogain.py) and posts to the mixers; the plain trim follows, so the app's last
 @ value is never a code word the I/O init could copy into USB In 1/2 Trim. It goes after each send of path A's destination (an
 @ app's rebuild, a preset's load, a routing change), after USB monitoring's sends, and at once when the setting turns.
 .syntax unified
@@ -12,7 +12,7 @@
 .equ GET_VALUE, 0x28e1f845          @ (ID, &{type, value}): a Global Setting, < 0 when it has none
 .equ TRIM_NAME, 4209                @ usbInGain0_1, USB Input Trim: a float the DSP's Level gains [99] and [105] take as it comes
 .equ TRIM_ID, 0x99                  @ its Global Setting, USB In 1/2 Trim
-.equ STEP, 1000                     @ trim + STEP * K, as auto_gain.asm and usb_monitor.asm split it
+.equ STEP, 1000                     @ trim + STEP * K, as dist_xover.asm and usb_monitor.asm split it
 .equ K_OFF, 40                      @ K of Off; On is K_OFF + 1
 .equ APP_SIZE, 0x6484               @ an app's size in the array at [ctx]
 

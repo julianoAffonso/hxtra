@@ -761,7 +761,7 @@ def test_web_worker_runs_it_where_build_py_does():
     assert at('"tools/patch_dist.py", "build/') < at('"tools/patch_autogain.py", "build/') < at('"tools/patch_comp.py", "build/')
     assert 'flags.indexOf("HX_DIST_XOVER")' in js
     for f in ('tools/patch_dist.py', 'tools/features/dist_xover.py', 'tools/patch_teemah.py', 'tools/sharc/pmap.py',
-              'tools/patch_autogain.py', 'src/m4/auto_gain.s', 'src/sharc/auto_gain.asm'):
+              'tools/patch_autogain.py', 'src/m4/dist_xover.s', 'src/sharc/dist_xover.asm'):
         assert f'"{f}"' in js
 
 
@@ -860,12 +860,13 @@ def test_patch_dist_gives_back_the_entry3_tables_add_model_left_dead():
     assert len(e3) < len(before)
 
 
-def test_measured_mix_delta_is_auto_gain(full):
+def test_measured_mix_delta_is_auto_gain(full, monkeypatch):
     """Each model with a table measured with a bass riff in LUFS (MIX_DELTAS) has auto gain: the wet signal lowered
     by the table on its gain knob at every Mix along its own law (MIX_LAWS; MIX_BALANCE: at 50 % and 100 %), the dry one D
     above it at 50 %; the
-    other models keep the constant MIX_DELTA and MIX_LAW."""
+    other models keep the constant MIX_DELTA and MIX_LAW. With Auto-Gain On."""
     import pmap
+    monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 1.0)
     _, _, plans, reports = full
     assert pdist.MIX_DELTAS and set(pdist.MIX_LAWS) == set(pdist.MIX_DELTAS)
     assert all(q['law'] == pdist.MIX_LAW for n, q in plans.items() if q['group'] == 'mix' and n not in pdist.MIX_LAWS)
@@ -962,10 +963,12 @@ def _mixer(p, ro, rn):
 
 @pytest.mark.firmware
 @pytest.mark.parametrize('name', sorted(pdist.MIX_FREQ))
-def test_freq_on_raises_the_wet_signal_by_e_and_takes_the_exponent_of_freq_and_mode(full, name):
-    """With Freq on the wet signal is E(g, f) louder than at Off, in both Modes; at Freq Off as before (-D); the
-    exponent at Mix 50 % follows p_full (Full) and the Xover curve (Mode 1) instead of the gain curve."""
+def test_freq_on_raises_the_wet_signal_by_e_and_takes_the_exponent_of_freq_and_mode(full, name, monkeypatch):
+    """With Auto-Gain On and Freq on the wet signal is E(g, f) louder than at Off, in both Modes; at Freq Off as before (-D);
+    the exponent at Mix 50 % follows p_full (Full) and the Xover curve (Mode 1) instead of the gain curve. With Auto-Gain Off
+    neither: Mix 100 % is the stock level at every Freq and Gain."""
     import pmap
+    monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 1.0)
     _, _, plans, reports = full
     if name not in plans:                                   # Xenomorph Fuzz: only in a build without NAM
         pytest.skip('not in this build')
@@ -991,6 +994,12 @@ def test_freq_on_raises_the_wet_signal_by_e_and_takes_the_exponent_of_freq_and_m
             assert ev(dry, f, 0.5, 0) == pytest.approx(pf * c45, abs=1e-3), (k, f)
             assert ev(dry, f, 0.5, 1) == pytest.approx(px * c45, abs=1e-3), (k, f)
             assert ev(wet, f, 0.5, 0) - ev(wet, f, 1.0, 0) == pytest.approx(pf * c45, abs=1e-3), (k, f)
+    monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 0.0)
+    for k in (0, 4, 8):
+        knobs_k = {**knobs, p['gain']: k / 8 * p.get('gain_max', 1.0)}
+        for f in (pdist.FREQ_OFF, 300.0):
+            for md in (0, 1):
+                assert pmap.evaluate(wet, {**knobs_k, sl['freq']: f, sl['mix']: 1.0, sl['mode']: md}) == pytest.approx(0.0, abs=1e-3)
 
 
 def test_balance_constants():
@@ -1035,9 +1044,11 @@ def test_mix_balance_is_the_curve_of_its_mode_and_keeps_the_loudness(full, name)
 
 
 @pytest.mark.firmware
-def test_bitcrusher_wet_follows_bitdepth_below_8_bits(full):
-    """Bitcrusher: below 8 bits the wet signal takes the BitDepth table on top of D (Freq Off), from 8 bits on none."""
+def test_bitcrusher_wet_follows_bitdepth_below_8_bits(full, monkeypatch):
+    """Bitcrusher, Auto-Gain On: below 8 bits the wet signal takes the BitDepth table on top of D (Freq Off), from 8 bits on
+    none."""
     import pmap
+    monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 1.0)
     _, _, plans, reports = full
     name = 'HD2_DistBitcrusherMono'
     p, (ro, rn) = plans[name], reports[name]

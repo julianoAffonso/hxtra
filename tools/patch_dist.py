@@ -1406,7 +1406,7 @@ def _sum(terms):
     return out
 
 
-# Global Setting Auto-Gain (src/m4/auto_gain.s, src/sharc/auto_gain.asm): the DSP posts 1.0 on this message key while it
+# Global Setting Auto-Gain (src/m4/dist_xover.s, src/sharc/dist_xover.asm): the DSP posts 1.0 on this message key while it
 # is On, 0 while Off; every auto mixer's wet gain takes it in an op 0x2 node and adds -D and E only while it is 1. A reader
 # holds 0 until a post, so a block nothing has posted to is Off: the stock block's level at Mix 100 %.
 # Stock keys are (1, odd 13..111, 0 or 1) (docs/research/sharc/model-blobs.md, Messages)
@@ -1500,7 +1500,7 @@ def mix_init(plan):
     """The mixer's init values [(pid, word)] for an auto-gain model: what mix_exprs gives at the knob defaults (Mix
     MIX_DEFAULT, the gain knob at its default, Level at its default: 0 dB) with Auto-Gain Off, as nothing has posted
     yet. The unit evaluates the expressions only when a knob moves or a post arrives; a block inserted on the unit
-    starts from these values (2026-11-28), and with Auto-Gain On src/sharc/auto_gain.asm posts On to its new reader.
+    starts from these values (2026-11-28), and with Auto-Gain On src/sharc/dist_xover.asm posts On to its new reader.
     A preset load evaluates them at once."""
     assert MIX_DEFAULT > 1.0 - MIX_END, 'mix_init assumes Mix at its wet end'
     return [(1, f2u(0.0)), (2, f2u(MIX_FLOOR))]

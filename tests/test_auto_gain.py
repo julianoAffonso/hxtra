@@ -1,4 +1,4 @@
-"""Global Setting Auto-Gain, tools/features/dist_xover.py and src/m4/auto_gain.s: the handlers in unicorn (the setting sent inside
+"""Global Setting Auto-Gain, tools/features/dist_xover.py and src/m4/dist_xover.s: the handlers in unicorn (the setting sent inside
 USB Input Trim as the code word trim + 1000 * (40 + on), then the plain trim, after path A's send at an app's rebuild and after a
 routing change, again on a turn of the setting and on a page repaint that changed it), and the firmware it builds (its section,
 the virtual setting, the hooks)."""
@@ -25,11 +25,11 @@ _code = {}
 
 
 class Gain:
-    """auto_gain.s in tests/m4emu.py's M4: GET_VALUE answers self.value (None: unset) and self.trim; the sends logged."""
+    """dist_xover.s in tests/m4emu.py's M4: GET_VALUE answers self.value (None: unset) and self.trim; the sends logged."""
 
     def __init__(self, m4emu):
         if 'ag' not in _code:
-            _code['ag'] = m4emu.assemble('src/m4/auto_gain.s', MODS, IDS)
+            _code['ag'] = m4emu.assemble('src/m4/dist_xover.s', MODS, IDS)
         code, self.sym = _code['ag']
         self.m = m4emu.M4(code, MOD)
         self.value, self.trim, self.has_param, self.sent = None, -12.5, True, []

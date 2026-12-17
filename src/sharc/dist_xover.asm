@@ -1,7 +1,7 @@
-// auto_gain.asm - Global Setting Auto-Gain (the distortions' Mix knob, tools/patch_dist.py AG_KEY) in the DSP, around two stock
+// dist_xover.asm - Global Setting Auto-Gain (the distortions' Mix knob, tools/patch_dist.py AG_KEY) in the DSP, around two stock
 // functions:
 //   the Level gain 0x80's control function takes the setting from USB Input Trim (usbInGain0_1, pid 1 of the app's [99] and
-//   [105]): the M4 sends the code word trim + 1000 * K, K 40 Off or 41 On (src/m4/auto_gain.s); any other word (a plain trim,
+//   [105]): the M4 sends the code word trim + 1000 * K, K 40 Off or 41 On (src/m4/dist_xover.s); any other word (a plain trim,
 //   USB monitoring's and the Phones block's K 1..30, DI Blend's band) goes on to the next control function unchanged, and
 //   ours goes on as the trim alone. Each time it posts AG_VAL (1.0 On, 0 Off) on the message key (1, KEY_ID, 1): every map
 //   node op 0x2 with that key (each auto mixer's wet gain) puts it on its output.
