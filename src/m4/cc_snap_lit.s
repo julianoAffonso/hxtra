@@ -3,11 +3,10 @@
 .thumb
 .include "cc_snap.inc"
 .equ RECORDS, 0xc
-.equ ENTRIES, 0x1e8                 @ 9-byte entries: the slot, then parameters 0..6 as the Command Center holds them
+.equ ENTRIES, 0x1e8                 @ 9-byte entries: the slot, then parameters 0..6; no type, which is the live slot's
 .equ ENTRY, 9
 .equ PRESS, 2
 .equ RELEASE, 3
-.equ SNPSHT, 15                     @ a stale entry of another type may hold the same byte
 .equ FIRST_SNAP, 3                  @ values are bank-relative: in bank B, 3 is snapshot 4
 
 .thumb_func
@@ -65,9 +64,6 @@ cs_entry:
     bhs cs_next_record
     ldrb.w r1, [r8]
     cmp r1, r2
-    bne cs_next_entry
-    ldrb.w r1, [r8, #1]
-    cmp r1, #SNPSHT
     bne cs_next_entry
     ldrb.w r1, [r8, #1 + PRESS]
     cmp r1, r3

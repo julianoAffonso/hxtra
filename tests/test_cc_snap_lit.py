@@ -49,12 +49,12 @@ class Unit:
     def live(self, slot, press, release=NONE, behavior=0):
         self.m.write(CC + slot * 7 + self.p.cc_params + 1, bytes((behavior, press, release)))
 
-    def entry(self, record, slot, press, release=NONE, kind=15):
+    def entry(self, record, slot, press, release=NONE):
         self.entries.setdefault(record, []).append((slot, press, release))
         n = max(len(e) for e in self.entries.values())
         self.m.u8(MANAGER + self.p.switches, n)
         at = MANAGER + 0xc + record * self.p.record + 0x1e8 + 9 * (len(self.entries[record]) - 1)
-        self.m.write(at, bytes((slot, kind, 0, press, release, 0, 0, 0, 0)))
+        self.m.write(at, bytes((slot, 0, 0, press, release, 0, 0, 0, 0)))
 
     def playing(self, n):
         self.m.u8(MANAGER + self.p.cur, n - 1)
@@ -123,13 +123,6 @@ def test_a_value_past_the_snapshots_stays_stock(unit):
     unit.live(FS1, past, snap(1))
     unit.playing(1)
     assert unit.read() == past
-
-
-def test_an_entry_of_another_type_does_not_count(unit):
-    unit.entry(1, FS1, snap(2), kind=16)        # a Looper entry left in a record holds bytes, not snapshots
-    unit.live(FS1, snap(3))
-    unit.playing(2)
-    assert unit.read() == snap(3)
 
 
 def test_another_switchs_entries_do_not_count(unit):

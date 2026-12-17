@@ -920,11 +920,13 @@ def t_more_snapshots_tap(u):
 LIT_NAMES = ('Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot')    # snapshots 1..6, named so Vision reads FS1's label
 LIT_CALLS = (1, 2, 0)               # the bank's snapshot each one's FS1 Press calls: 1 -> 2 -> 3 -> 1
 FS1_LABEL = (0, 130, 106, 60)       # Home's FS1 label column
-SLOTS = (0, 0, 320, 120)            # the Command Center's slot name
+SLOT_TITLE = (0, 118, 320, 34)      # the Command Center's selected slot, "Instant 1" .. "Footswitch 5", "EXP 1"
+COMMAND = re.compile(r'^(com-?)?mand$')    # the Command knob's label, drawn on two lines, "Com-" and "mand"
 
 
-def turn_to(u, knob, want, steps=12):
-    """Turns knob 1..3 until its value matches want (a compiled pattern on the normalised value), right first, then left."""
+def turn_to(u, knob, want, steps=40):
+    """Turns knob 1..3 a click at a time until its value matches want (a compiled pattern on the normalised value), right first,
+    then left: a Command Center value takes about 3 clicks."""
     for way in (1, -1):
         for _ in range(steps):
             if want.search(norm(u.value(knob))):
@@ -934,7 +936,7 @@ def turn_to(u, knob, want, steps=12):
 
 
 def command_center_fs1(u):
-    """The Menu's Command Center on its FS1 slot: the Upper Knob to the first slot (Instant 1), then six slots on."""
+    """The Menu's Command Center on its Footswitch 1 slot, the Upper Knob a slot a click (a single many-click turn stalled the run)."""
     u.home()
     u.both_pages()
     u.see('menu', (0, 120, 160, 30), what='the Menu')
@@ -946,16 +948,20 @@ def command_center_fs1(u):
     else:
         raise Fail('no Command Center in the Menu')
     u.press(knob_under(u.see('command', tiles).cx), settle=0.6)
-    u.turn('knob4', -20, settle=0.4)
-    u.turn('knob4', 6, settle=0.4)
-    u.see(re.compile(r'(^|\W)fs ?1(\W|$)'), SLOTS, what="the Command Center's FS1 slot")
+    want = re.compile(r'footswitch1$')
+    for way in (1, -1):
+        for _ in range(16):
+            if u.find(want, SLOT_TITLE):
+                return
+            u.turn('knob4', way, settle=0.3)
+    raise Fail(f'no Footswitch 1 slot in the Command Center; it shows {u.read()}')
 
 
 def set_fs1_snapshot(u, n):
     """In the snapshot playing, FS1's Command Center command becomes Snpsht with Press calling the bank's snapshot n (1..3)."""
     command_center_fs1(u)
-    turn_to(u, label_knob(u, 'Command'), re.compile(r'snpsht|snapshot'))
-    turn_to(u, label_knob(u, 'Press'), re.compile(rf'snap\w* ?{n}$'))
+    turn_to(u, label_knob(u, COMMAND), re.compile(r'snpsht'))
+    turn_to(u, label_knob(u, 'Press'), re.compile(rf'snap{n}$'))
     u.home()
 
 
