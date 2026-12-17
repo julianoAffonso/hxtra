@@ -171,8 +171,13 @@ def main():
         # after every step that adds a model, before patch_comp: its knobs live in the tails those steps rebuild
         run(py, "tools/patch_dist.py", image, titled)
         os.replace(titled, image)
-        # after patch_usbmon and patch_phones: it wraps the Level gain's control function they leave
+        # after patch_usbmon and patch_phones, before patch_diblend: DI Blend's wrapper of the Level gain's control function is outermost
         run(py, "tools/patch_autogain.py", image, titled)
+        os.replace(titled, image)
+    if os.environ.get("HX_DI_BLEND"):
+        # after patch_phones, patch_sidechain and patch_usbmon: it wraps what they leave in the registry, 0x80's control
+        # function outermost
+        run(py, "tools/patch_diblend.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_GR"):
         # last: every step that adds a model rebuilds the Entry 3 and 4 tails the knobs live in
