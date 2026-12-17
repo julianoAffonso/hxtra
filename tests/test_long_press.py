@@ -887,6 +887,16 @@ def test_the_direct_values_are_fs6_function_values():
     assert [names[i] for i in (4, 5, 6, 7, 8, 12)] == list(long_press.DIRECT) == list(long_press.VALUES[10:])
 
 
+def test_no_direct_value_is_stomp_or_toggl_exp():
+    """direct_switch enters run_function with r1 the table address, not a virtual footswitch: only Stomp and TogglEXP read r1."""
+    line = next(s for s in long_press.long_press_inc().splitlines() if s.strip().startswith('.byte'))
+    table = [int(v) for v in line.split(None, 1)[1].split(',')]
+    assert STOMP not in table and TOGGLE_EXP not in table
+    for f in long_press.FUNCTIONS:
+        assert f.values[STOMP].startswith(b'Stomp') and f.values[TOGGLE_EXP] == b'TogglEXP'
+        assert not {f.values[STOMP], f.values[TOGGLE_EXP]} & set(long_press.DIRECT)
+
+
 @pytest.mark.parametrize('value, function', [(DIRECT, PRESET_UP), (DIRECT + 1, PRESET_UP + 1), (DIRECT + 2, SNAPSHOT_DN - 1),
                                              (DIRECT + 3, SNAPSHOT_DN), (DIRECT + 4, FS_MODE_UP)])
 @pytest.mark.parametrize('n, code', [(1, 12), (4, 15)])

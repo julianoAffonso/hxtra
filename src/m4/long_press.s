@@ -109,7 +109,7 @@ direct_switch:
     subs r0, #DIRECT_FIRST
     adr.w r1, direct_functions
     ldrb r0, [r1, r0]
-    bl run_function
+    bl run_function                 @ r1 is no footswitch here: no direct value is Stomp or TogglEXP (tests/test_long_press.py)
     b out
 tuner:
     bl open_tuner
