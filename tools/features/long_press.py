@@ -1,6 +1,6 @@
-"""Long press: in Stomp mode, holding a stomp footswitch 1..5 for 1 s opens the tuner, presses FS4/FS5, presses a virtual
-footswitch FS6..FS10 or runs PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode> or GlobalEQ itself; a tap still toggles its blocks, on
-release (src/m4/long_press.s). FS6..FS10 Function give each virtual footswitch a stock footswitch function; as Stomp it toggles the
+"""Long press: holding a stomp footswitch 1..5 for 1 s opens the tuner, presses FS4/FS5, presses a virtual footswitch FS6..FS10 or
+runs PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode> or GlobalEQ itself; a tap still toggles its blocks, on release
+(src/m4/long_press.s). FS6..FS10 Function give each virtual footswitch a stock footswitch function; as Stomp it toggles the
 blocks assigned to MIDI CC 20..24, and GlobalEQ opens Global EQ."""
 from dataclasses import replace
 

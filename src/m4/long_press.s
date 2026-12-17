@@ -1,7 +1,7 @@
-@ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set, no looper and no
-@ Command Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and
-@ runs the action when held for 1 s: the tuner, a press of FS4/FS5, a press of a virtual footswitch FS6..FS10, which runs its
-@ FS6..FS10 Function, or one of those functions itself (Hold values 10..15): as Stomp it toggles the blocks assigned to MIDI CC 20..24
+@ long_press.s - long-press footswitch actions: a latching stomp footswitch 1..5 with a Hold action set, no looper and no Command
+@ Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and runs
+@ the action when held for 1 s: the tuner, a press of FS4/FS5, a press of a virtual footswitch FS6..FS10, which runs its FS6..FS10
+@ Function, or one of those functions itself (Hold values 10..15): as Stomp it toggles the blocks assigned to MIDI CC 20..24
 @ (Bypass Assign > MIDI In, where they read FS6..FS10 under the label FootswIn), GlobalEQ opens Global EQ, and any other function
 @ runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
@@ -390,6 +390,8 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     bl hxtra_setting_get
     movs r5, r0
     beq none
+    cmp r4, #3                      @ FS4/FS5: stock sends codes 15/16 to the dispatch in every footswitch mode (0x28dd1a1e)
+    bhs mode_ok
     movs r0, #21                    @ Footswitch Mode: 2 and 3 are the preset and snapshot modes
     mov r1, sp
     ldr r3, =0x28e1f845
