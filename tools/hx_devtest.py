@@ -746,7 +746,7 @@ def until_home(u, timeout=3.0):
 @steadied
 def t_global_eq(u):
     from features import long_press
-    holds = [v.decode() for v in long_press.VALUES]
+    holds = [v.decode() for v in long_press.HOLDS[0].choices]
     u.home()
     tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
     tap = int(tap.cx // (hm.W / 3)) if tap else None
