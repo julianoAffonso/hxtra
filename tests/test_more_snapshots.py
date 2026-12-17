@@ -1369,7 +1369,7 @@ def test_the_cc_69_out_hook_follows_the_stock_code():
     read = reader(stock_e0())
     assert branch_target(ms.CC69_OUT_CALL, read(ms.CC69_OUT_CALL, 4)) == ms.CC69_POST
     assert read(ms.CC69_OUT_CALL - 2, 2) == bytes.fromhex('5846'), 'mov r0, fp: the index'
-    assert read(ms.CC69_POST + 0x1c, 12) == bytes.fromhex('40f60253 01a8 adf80430 8df80840'), (
+    assert read(ms.CC69_POST + 0x1c, 14) == bytes.fromhex('40f60253 01a8 adf80430 8df80840'), (
         'movw r3, #0xd02; add r0, sp, #4; strh.w r3, [sp, #4]; strb.w r4, [sp, #8]')
     assert read(0x28d95638, 4) == bytes.fromhex('6b78 0d2b'), 'ldrb r3, [r5, #1]; cmp r3, #0xd'
     assert read(0x28d958f6, 2) == bytes.fromhex('2a79') and read(0x28d95906, 2) == bytes.fromhex('4523'), (
