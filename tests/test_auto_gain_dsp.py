@@ -338,6 +338,29 @@ def test_row_on_top_of_the_phones_blocks_and_usb_monitorings(monkeypatch):
     assert gain == theirs[:4] + [syms['CTRL_80']] + theirs[5:], 'ours outermost, calling theirs; their process code kept'
 
 
+@pytest.mark.firmware
+def test_di_blend_wraps_ours_and_ours_the_phones_blocks(monkeypatch):
+    """build.py's order: Auto-Gain's wrapper goes on 0x80's control function before DI Blend's, which stays outermost."""
+    import os
+    import patch_diblend as pd
+    stock = os.environ.get('HX_STOMP_HXF')
+    if not stock:
+        pytest.skip('HX_STOMP_HXF is not set')
+    for f in ('HX_PHONES_BLOCK', 'HX_USB_MONITOR', 'HX_DIST_XOVER', 'HX_DI_BLEND'):
+        monkeypatch.setenv(f, '1')
+    monkeypatch.setenv('HX_NAM_SLOTS', '0')
+    data = pa.load_l6ia_from_any(stock)[0]
+    under = pu.patch_dsp(pp.add_phones(data, **QUIET)[0], **QUIET)
+    _, theirs = pg.registry_row(_e2(under), pg.GAIN)
+    ours = pg.patch_dsp(under, **QUIET)
+    _, mid = pg.registry_row(_e2(ours), pg.GAIN)
+    _, top = pg.registry_row(_e2(pd.patch_dsp(ours, log=QUIET['log'])), pg.GAIN)
+    dm, pm = pg.dsp_place()
+    _, syms = pa.sasm.assemble(pg.dsp_asm(dm, pm, theirs[4]), 'auto_gain.asm')
+    assert mid[4] == syms['CTRL_80'] and top[4] not in (mid[4], theirs[4]), 'DI Blend outermost, over ours'
+    assert top[:4] + top[5:] == theirs[:4] + theirs[5:]
+
+
 def test_its_codes_are_clear_of_every_other_code_word():
     # USB monitoring's modes and the Phones block's K up to K_MAX, USB In 3/4 Trim's K 30, then ours; DI Blend's band from 100
     sharc = ROOT / 'src' / 'sharc'
