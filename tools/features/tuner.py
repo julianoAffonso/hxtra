@@ -14,7 +14,7 @@ SETTINGS = (     # labels and values as src/m4/tuner.s draws them
     Setting('lock', b'Lock', (b'Off', b'On')),
     Setting('notes', b'Notes', (b'Flats', b'Sharps')),
 )
-XL_SETTINGS = SETTINGS[:2]
+XL_SETTINGS = SETTINGS
 
 # The tap in the footswitch case for function TAP/Tunr is a tail call; Press mode turns it into a tuner request.
 TAP_SITE, TAP_CORE = 0x28dd1656, 0x28d9bfa8
@@ -94,6 +94,8 @@ XL = replace(STOMP, tap_site=0x28dd9676, tap_core=0x28d9eed4, guard=0x28d98ce4, 
 NOTE_READ, NOTE_READ_STOCK, NOTE_CONT = 0x28dcd82a, bytes.fromhex('52f8 2510'), 0x28dcd82e    # ldr.w r1,[r2,r5,lsl #2]
 FLATS, ACCIDENTAL, LAST_NOTE = 0x28e3b478, 0x28d8d9b4, 0x2800226c
 SET_IMAGE = 0x28e24c18                              # (image widget, Entry 7 index): its size from the image
+XL_NOTE_READ, XL_FLATS, XL_ACCIDENTAL = 0x28dd32de, 0x28e41b14, 0x28d9016c
+XL_LAST_NOTE, XL_SET_IMAGE = 0x28002278, 0x28e2ade0
 TUNER_FLAT = 0x19f                                  # Tuner_Flat, 10 x 28: ACCIDENTAL's image as the tuner's constructor sets it
 SHARP = (       # 10 x 28, grey 0..f, drawn for it: two upright strokes and two rising bars, as thick as Tuner_Flat's line
     '0000000000', '0000008100', '000000f300', '008100f300', '00f300f300', '00f300f300', '00f300f300', '00f300f300',
@@ -138,9 +140,15 @@ def xl_label_inc(label_any=None):
 
 def apply(p):
     layout = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
+    e7 = p.entry(7)
+    flat = image_store.image_at(e7.data, p.entry(8).data, TUNER_FLAT)
+    if (flat.width, flat.height) != (len(SHARP[0]), len(SHARP)):
+        raise SystemExit(f'patch-menu: tuner: image {TUNER_FLAT:#x} is {flat.width}x{flat.height}, not Tuner_Flat\'s 10x28')
+    sharp = p.add_image(TUNER_FLAT, flat.width, flat.height, sharp_pixels())
     if layout is XL:
         lc = p.modules.get(LABEL_COLOR)
-        m = p.module('src/m4/tuner_xl.s', inc={'tuner_label.inc': xl_label_inc(lc and lc['label_any'])})
+        m = p.module('src/m4/tuner_xl.s', inc={'tuner_label.inc': xl_label_inc(lc and lc['label_any']),
+                                                'tuner_sharp.inc': sharp_inc(sharp)})
         p.own_call(layout.tap_site, layout.tap_core, 'the tap-tempo call', m['tuner_tap'])
         p.own_entry(layout.turn, TURN_FN_STOCK, 'the tuner settings knob handler', m['tuner_turn_hook'])
         p.expect(layout.reset_ret, b'\x38\xbd', 'the tuner event handler epilogue')
@@ -160,13 +168,10 @@ def apply(p):
             p.put(site, bytes([PAGE, 0x2b]), 'the tuner settings\' page clamp')
         p.expect(layout.page_dots, PAGE_DOTS_STOCK, 'the tuner settings\' page count')
         p.put(layout.page_dots, bytes([PAGES, 0x20]), 'the tuner settings\' page count')
+        p.expect(XL_NOTE_READ, NOTE_READ_STOCK, 'the tuner\'s read of a note\'s letter')
+        p.put(XL_NOTE_READ, pm.thumb_bw(XL_NOTE_READ, m['tuner_note']), 'the tuner\'s read of a note\'s letter')
         return
 
-    e7 = p.entry(7)
-    flat = image_store.image_at(e7.data, p.entry(8).data, TUNER_FLAT)
-    if (flat.width, flat.height) != (len(SHARP[0]), len(SHARP)):
-        raise SystemExit(f'patch-menu: tuner: image {TUNER_FLAT:#x} is {flat.width}x{flat.height}, not Tuner_Flat\'s 10x28')
-    sharp = p.add_image(TUNER_FLAT, flat.width, flat.height, sharp_pixels())
     lc = p.modules.get(LABEL_COLOR)
     m = p.module('src/m4/tuner.s', inc={'tuner_label.inc': label_inc(lc and lc['label_any']), 'tuner_sharp.inc': sharp_inc(sharp)})
     p.own_call(TAP_SITE, TAP_CORE, 'the tap-tempo call', m['tuner_tap'])

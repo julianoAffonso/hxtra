@@ -7,4 +7,6 @@ Tuner Activation, Lock Tuner Settings and the note names on a page of the tuner'
 
 **HX Stomp XL 3.80.0** [verified on unit]: the third tuner page shows Activate and Lock; Activate = Press opens the tuner with one TAP/TUNER press, and Lock = On prevents the Output knob from changing.
 
+**XL note names** [verified offline: stock disassembly, firmware build and unicorn; not yet tested on an XL]: the tuner's update at `0x28dd32ac` reads the last note at `0x28002278`, its letter from the table at `0x28e41b20` at `0x28dd32de`, and the flat visibility from the table at `0x28e41b14`; its accidental widget is `0x28d9016c` and setImage is `0x28e2ade0`. The Notes knob uses the same setting and image as the HX Stomp, and changing it invalidates the last note so the next update redraws it.
+
 The settings: [m4/settings.md](../m4/settings.md).
