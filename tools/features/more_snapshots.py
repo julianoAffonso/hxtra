@@ -79,10 +79,17 @@ XL = types.SimpleNamespace(record=0x278, native=4, extra=4, cur=0xa03, prev=0xa0
                            manager_get=0x28d98c35, select=0x28de8dcd, record_init=0x28de718d, redraw=0x28dbb631,
                            cc_done=0x28d9e055, cc_direct=0x28d9e4e7, cc_remainder=0x28d9e397,
                            cc_range=0x28d9e390, cc_range_stock=bytes.fromhex('032940f2a880'),
-                           select_sites=((0x28e2243a, 0x28de8dcc), (0x28dd5940, 0x28de8dcc),
-                                         (0x28deb86c, 0x28de8dcc), (0x28deb890, 0x28de8dcc)),
-                           # after a paste onto the current snapshot and after the snapshot reset: a recall, never a flip
-                           recall_sites=((0x28dd2008, 0x28de8dcc), (0x28dc43be, 0x28de8dcc)),
+                           # the selects that go through snaps_select, which flips the bank for the current snapshot
+                           select_sites=(
+                               (0x28e2243a, 0x28de8dcc),    # HX Edit's snapshot select (editor command 0x58): can flip
+                               (0x28dd5940, 0x28de8dcc),    # a step under panel 12 (0x28dd580c): the next or previous only, never flips
+                           ),
+                           # the Command Center's SNAP (0x28deb86c) and Next/Prev (0x28deb890) stay stock, as on the HX Stomp
+                           cc_snap_sites=((0x28deb86c, 0x28de8dcc), (0x28deb890, 0x28de8dcc)),
+                           recall_sites=(
+                               (0x28dd2008, 0x28de8dcc),    # after a paste onto the current snapshot: stock, a recall, never a flip
+                               (0x28dc43be, 0x28de8dcc),    # after the snapshot reset: stock, a recall, never a flip
+                           ),
                            # 64 controller entries of 7 bytes at a record's +0x28 and 14 footswitch entries of 9 at +0x1e8 (the
                            # add path's mark at +0x266 follows them), with the manager's counts of each
                            controllers=0xa01, switches=0xa02, slots=14,
