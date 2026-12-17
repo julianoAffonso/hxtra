@@ -1407,8 +1407,9 @@ def _sum(terms):
 
 
 # Global Setting Auto-Gain (src/m4/dist_xover.s, src/sharc/dist_xover.asm): the DSP posts 1.0 on this message key while it
-# is On, 0 while Off; every auto mixer's wet gain takes it in an op 0x2 node and adds -D and E only while it is 1. A reader
-# holds 0 until a post, so a block nothing has posted to is Off: the stock block's level at Mix 100 %.
+# is On, 0 while Off; every auto mixer's wet gain takes it in an op 0x2 node and adds -D, E and Bitcrusher's BitDepth term
+# only while it is 1. A reader holds 0 until a post, so a block nothing has posted to is Off: the stock block's level at
+# Mix 100 %, whatever its Gain, Freq and BitDepth.
 # Stock keys are (1, odd 13..111, 0 or 1) (docs/research/sharc/model-blobs.md, Messages)
 AG_KEY = (1, 201, 1)
 
@@ -1420,7 +1421,8 @@ def mix_exprs(plan):
     reference level; else the dry signal raised by D along MIX_RISE. plan['freq'] (MIX_FREQ): with Freq on, the wet
     signal raised by E_cap(g, Freq) (the drive path lost the lows below Freq) and the exponent p taken from Freq and
     Mode (p_full, MIX_P_XOVER) in place of the Off curve; Bitcrusher adds its BitDepth term (plan['bits']) below
-    MIX_BITS_TOP. Freq Off leaves both gains as they were."""
+    MIX_BITS_TOP. All three (D, E, the BitDepth term) only with Auto-Gain On (AG_KEY). Freq Off leaves both gains as they
+    were."""
     m = ('in',)
     law = plan.get('law', MIX_LAW)
     wcur, dcur = mix_curves(1.0 if plan.get('auto') or isinstance(law, list) else law)
@@ -1477,12 +1479,12 @@ def mix_exprs(plan):
         ag = ('curve', z([0.0 - d for d in plan['delta']]), g)      # Auto-Gain: -D, and with Freq on its E
         if e is not None:
             ag = ('add', ag, ('sel', on, ('const', 0.0), e))
-        wet = ('add', wdb, ('sel', ('recv', AG_KEY), ('const', 0.0), ag))   # Global Setting Auto-Gain Off (0): none
         if plan.get('bits') is not None:                   # Bitcrusher below 8 bits (MIX_BITS_TOP), else 0
             kb = ('knob', plan['bits'])
             b = ('mul', kb, ('curve', [1.0 / MIX_BITS_TOP] * 9, m))
             eb = _sum([('mul', ('curve', z(a), g), ('curve', z(r), b)) for a, r in zip(E_HATS, fc['bits']['e']) if any(r)])
-            wet = ('add', wet, ('sel', ('gt', kb, MIX_BITS_TOP), eb, ('const', 0.0)))
+            ag = ('add', ag, ('sel', ('gt', kb, MIX_BITS_TOP), eb, ('const', 0.0)))
+        wet = ('add', wdb, ('sel', ('recv', AG_KEY), ('const', 0.0), ag))   # Global Setting Auto-Gain Off (0): none
         dry = ddb
     else:
         delta = (('curve', plan['delta'], ('knob', plan['gain'])) if plan.get('gain') is not None

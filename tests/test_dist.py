@@ -1046,7 +1046,7 @@ def test_mix_balance_is_the_curve_of_its_mode_and_keeps_the_loudness(full, name)
 @pytest.mark.firmware
 def test_bitcrusher_wet_follows_bitdepth_below_8_bits(full, monkeypatch):
     """Bitcrusher, Auto-Gain On: below 8 bits the wet signal takes the BitDepth table on top of D (Freq Off), from 8 bits on
-    none."""
+    none. Auto-Gain Off: neither, the stock level at Mix 100 % at every BitDepth and Gain."""
     import pmap
     monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 1.0)
     _, _, plans, reports = full
@@ -1060,16 +1060,21 @@ def test_bitcrusher_wet_follows_bitdepth_below_8_bits(full, monkeypatch):
             kn = {**knobs, p['gain']: g * 48.0, p['bits']: bd, sl['freq']: pdist.FREQ_OFF, sl['mix']: 1.0}
             want = sum(pt.curve_at(h, g) * pt.curve_at(r, bd / 8) for h, r in zip(pdist.E_HATS, bits['e'])) if bd <= 8 else 0.0
             assert pmap.evaluate(wet, kn) + pdist.pt.curve_at(p['delta'], g) == pytest.approx(want, abs=0.01), (k, bd)
+    monkeypatch.setitem(pmap.POSTED, pdist.AG_KEY, 0.0)
+    for k in (0, 3, 4, 8):
+        for bd in (1.0, 2.0, 4.0, 5.0, 6.0, 8.0, 12.0, 24.0):
+            kn = {**knobs, p['gain']: k / 8 * 48.0, p['bits']: bd, sl['freq']: pdist.FREQ_OFF, sl['mix']: 1.0}
+            assert pmap.evaluate(wet, kn) == pytest.approx(0.0, abs=1e-3), ('Off', k, bd)
 
 
 # ---- whole builds through build.py, pinned as the other features' builds are
 
 DIST_BUILT_MD5 = {
-    'HX_DIST_XOVER': '5e26a43afd0d916deffbc289317ebcbf',
-    'HX_DIST_XOVER HX_NAM_SLOTS=0': '54bf6fca042c33559c429f44d4ba2abb',               # Xenomorph Fuzz keeps its row and gets the knobs
+    'HX_DIST_XOVER': '0ad13fd27b896e57a2ea036f7e8c42cc',
+    'HX_DIST_XOVER HX_NAM_SLOTS=0': 'a193bd38380373fca9c99e0a5252a53d',               # Xenomorph Fuzz keeps its row and gets the knobs
     # the page's worst selection, every DSP box and Real block names with no NAM: the most Entry 3 and RAM-run overlay
     'HX_NAM_SLOTS=0 HX_DIST_XOVER HX_DI_BLEND HX_HOLD_SUSTAIN HX_GR HX_CLICK HX_FX_GATE HX_GATE_SC HX_USB_MONITOR HX_MIDI_BLOCK '
-    'HX_PHONES_BLOCK HX_REAL_NAMES HX_LABEL_COLOR': '50981ac041133926fd83e6682faac327',
+    'HX_PHONES_BLOCK HX_REAL_NAMES HX_LABEL_COLOR': '44aa311e6ae993cc037719d647300f0d',
 }
 
 
