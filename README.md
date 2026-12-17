@@ -172,7 +172,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 ### <img src="docs/assets/icons/snapshots.svg" width="104" height="32" align="top" alt=""> Lit Snapshot Switches
 
-*Stomp mode: FS1–FS5 with a Command Center Snpsht command. No settings*
+*Stomp mode: footswitches with a Command Center Snpsht command, on the HX Stomp and HX Stomp XL. No settings*
 
 - A footswitch whose Snpsht Press value differs from snapshot to snapshot steps through them (for example 1 → 2 → 3 → 1). Stock lights it for the snapshot its next press calls, dimmed. HXtra lights its LED and label for the snapshot that is playing, in that snapshot's colour, whenever that switch calls it.
 - A switch with one snapshot on Press and another on Release (Prs/Rel, Prs/Hld) is lit while either plays; stock lights it only for the Press one.
