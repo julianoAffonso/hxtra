@@ -1,8 +1,8 @@
-"""Long press: in Stomp mode, holding a stomp footswitch 1..5 for Hold Time (1 s by default) opens the tuner, presses FS4/FS5
-or presses a virtual footswitch FS6..FS10; a tap still toggles its blocks, on release (src/m4/long_press.s). FS6..FS10
-Function give each virtual footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24,
-and GlobalEQ opens Global EQ. Hold Time sets when every footswitch hold fires, stock ones too; a hold action that lands blinks
-its switch's ring twice."""
+"""Long press: holding a stomp footswitch 1..5 (FS1..FS3 outside Preset and Snapshot mode, FS4/FS5 in every mode) for Hold
+Time (1 s by default) opens the tuner, presses FS4/FS5, presses a virtual footswitch FS6..FS10 or runs PresetUp, PresetDn,
+SnpshtUp, SnpshtDn, FS Mode> or GlobalEQ itself; a tap still toggles its blocks, on release (src/m4/long_press.s). FS6..FS10 Function give each virtual
+footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24, and GlobalEQ opens Global EQ.
+Hold Time sets when every footswitch hold fires, stock ones too; a hold action that lands blinks its switch's ring twice."""
 from dataclasses import replace
 
 from features import Setting, more_snapshots
@@ -14,7 +14,10 @@ XL_ORDER = 100                      # after More Snapshots, whose XL module data
 XL_PORTED = True
 MODULE = 'src/m4/long_press.s'
 XL_MODULE = 'src/m4/long_press_xl.s'
-VALUES = (b'Off', b'Tuner', b'FS4', b'FS5', b'FS6', b'FS7', b'FS8', b'FS9', b'FS10')
+# Hold values 10..15 run these FS6..FS10 Function values without a virtual footswitch. 9 stays unused: a unit may hold it from a
+# build with Stomp banks, where it is FlexBnk>.
+DIRECT = (b'PresetUp', b'PresetDn', b'SnpshtUp', b'SnpshtDn', b'FS Mode>', b'GlobalEQ')
+VALUES = (b'Off', b'Tuner', b'FS4', b'FS5', b'FS6', b'FS7', b'FS8', b'FS9', b'FS10', None) + DIRECT
 FS1_CODE = 12                       # footswitches 1..5 are key codes 12..16
 VIRTUAL_CC = 20                     # FS6..FS10 are MIDI CC 20..24 (undefined in the MIDI spec), as Bypass Assign > MIDI In sets them
 # FS1..FS5 Hold default to FS6..FS10 (values 4..8): virtual settings read their default until first set.
@@ -102,7 +105,9 @@ def hold_time_inc(first_code, codes, leds, driver):
 
 def long_press_inc(layout=pm.STOMP_MENU):
     first = 9 if layout.base == pm.XL_MENU.base else 6
-    return f'.equ VIRTUAL_FIRST, {first}\n' + hold_time_inc(FS1_CODE, 5, 3, LED_DRIVER)
+    functions = ', '.join(str(FUNCTIONS[0].values.index(v)) for v in DIRECT)
+    return (f'.equ VIRTUAL_FIRST, {first}\n.equ DIRECT_FIRST, {VALUES.index(DIRECT[0])}\n'
+            f'.macro DIRECT_FUNCTIONS\n    .byte {functions}\n.endm\n' + hold_time_inc(FS1_CODE, 5, 3, LED_DRIVER))
 
 
 def apply_hold_time(p, m, cmp_site=HOLD_CMP, limit=HOLD_LIMIT, blink=True):
