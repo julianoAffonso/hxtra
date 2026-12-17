@@ -469,3 +469,59 @@ def test_xl_save_hooks_sit_on_one_save_lock_and_the_convert_path_keeps_its_brack
     for site, stock in (ms.XL.save_first, ms.XL.save_unlock, ms.XL.convert_first):
         assert branch_target(site, read(site, 4)) != stock                  # each one led through a chain cave
     assert read(0x28df0904, 4) == bytes.fromhex('2de9f041')                  # the second serializer's entry stays stock
+
+
+def command_center_snap(m4emu, path, cur, bank_b, command):
+    """The built image's Command Center snapshot action 0x28deb83c(cc, slot 0, released) for a slot whose command is command
+    (3 + n: SNAP n + 1; 1 Next, 2 Prev): (select's (manager, index) calls, snaps_data's first two bytes after, the redraws)."""
+    patch, _ = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    data = patch.modules[ms.XL_MODULE]['snaps_data']
+    manager, cc = 0x28470000, 0x28490000
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', manager))
+    machine.stub(0x28de958c, lambda m: m.reg('r0', m.read(manager + ms.XL.cur, 1)[0]))       # the current snapshot's read
+    machine.stub(ms.XL.select, lambda m: m.reg('r0', 1))
+    machine.stub(ms.XL.redraw)
+    machine.u8(manager + ms.XL.cur, cur)
+    machine.u8(manager + ms.XL.busy, 1)
+    machine.write(data, bytes([int(bank_b), 1]))
+    machine.u8(cc + 0x84 + 3, command)
+    machine.call(0x28deb83c, cc, 0, 0)
+    return ([(r0, r1) for r0, r1, _, _ in machine.calls(ms.XL.select)], machine.read(data, 2),
+            len(machine.calls(ms.XL.redraw)))
+
+
+@pytest.mark.firmware
+def test_xl_command_center_snapshot_selects_stay_stock():
+    """SNAP n (0x28deb86c) and Next/Prev (0x28deb890) are the stock tail calls of select, as on the HX Stomp: no bank flip."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, load = xl_snapshot_patch(path)
+    stock, built = reader(load(0)), reader(patch.entry0())
+    for site, select in ms.XL.cc_snap_sites:
+        assert built(site, 4) == stock(site, 4) and branch_target(site, stock(site, 4)) == select
+    assert not set(ms.XL.cc_snap_sites) & set(ms.XL.select_sites)
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('bank_b', [False, True])
+def test_xl_command_center_snap_on_the_current_snapshot_stays_in_the_bank(m4emu, bank_b):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    selects, data, redraws = command_center_snap(m4emu, path, cur=1, bank_b=bank_b, command=3 + 1)
+    assert selects == [(0x28470000, 1)]                            # stock reselects snapshot 2 (or 6)
+    assert data == bytes([int(bank_b), 1]) and redraws == 0         # no flip, no cross's repaint
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('command, index', [(3 + 3, 3), (1, 2), (2, 0)])
+def test_xl_command_center_snap_in_bank_b_selects_there_as_before(m4emu, command, index):
+    """With bank B live, SNAP 4 selects 8 and Next/Prev step within 5–8, as they did through snaps_select."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    selects, data, redraws = command_center_snap(m4emu, path, cur=1, bank_b=True, command=command)
+    assert selects == [(0x28470000, index)]
+    assert data == bytes([1, 1]) and redraws == 0
