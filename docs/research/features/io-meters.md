@@ -27,9 +27,9 @@ Two peak meters, the input and the Main output, on the Home screen, in the Edit 
 ## The M4 side (`src/m4/io_meter.s`)
 
 - **Frame handler** `io_frame`, before the DSP stream's receive callback (`chain_ptr` on `0x28da6134`, as the GR meter's): XORs words 219..222 as they arrive (XOR commutes with the halfword swap, so no swap is needed for the check), then swaps word 219 and checks the tag `0x4E` and that the count is new (frames repeat a window's words until the next). A good window's two peaks go into an 8-entry ring, the write index stored after the data. One writer and one reader, so no lock.
-- **Tick** `io_tick`, after the LED task's 1 ms sleep (`chain_bl(0x28db7f44, 0x28e24c58)`, beside BPM's, the breathing line's and the EXP display's): counts ms. Every 25 ms it reads the setting, takes every window in the ring since the last look (the loudest of each meter), updates the bars and holds, and works out what a paint would draw in the view showing. If that differs from what was drawn, it asks for a repaint `0x28db8509(0, 1)`. It does not ask while Footswitch View's screen shows (`HELD`, set by Footswitch View's `hold_animators`; the next Home paint clears it), or while neither Home nor the Edit view shows.
+- **Tick** `io_tick`, after the LED task's 1 ms sleep (`chain_bl(0x28db7f44, 0x28e24c58)`, beside BPM's, the breathing line's and the EXP display's): counts ms. Every 25 ms it takes every window in the ring since the last look (the loudest of each meter), updates the bars and holds, and works out what a paint would draw in the view showing. If that differs from what was drawn, it asks for a repaint `0x28db8509(0, 1)`. It does not ask while Footswitch View's screen shows (`HELD`, set by Footswitch View's `hold_animators`; the next Home paint clears it), or while neither Home nor the Edit view shows. It reads no setting: the paints do (below), as the LED task's stack is 256 B (Stack).
 - **Views**: list A's first active node `0x281f35b8` showing the Home view `0x2812a05c` is Home. List A showing the Edit view's bottom half `0x28128270` with list B `0x281f3d2c` showing its top half `0x281282f8` is Edit. The node walk is `gr.s`'s.
-- **Paints**: after the Home paint (`chain_ptr` on `0x28d96e28`), after the Edit view top half's paint (`0x28d96da0`), and after the generic list A paint (`0x28d96e38`) when its view is the Edit bottom half. Each draws the 32 segments straight into the framebuffer: column-major, bottom-up, pixel (x, y) at fb + 2 × (240x + y).
+- **Paints**: after the Home paint (`chain_ptr` on `0x28d96e28`), after the Edit view top half's paint (`0x28d96da0`), and after the generic list A paint (`0x28d96e38`) when its view is the Edit bottom half. Each reads the setting into `MODE` for the tick (only Global Settings changes it, and the way back to Home or the Edit view repaints it), then draws the 32 segments straight into the framebuffer: column-major, bottom-up, pixel (x, y) at fb + 2 × (240x + y).
 - **Drawing without a wipe**: per segment, the colour it was last drawn in (0: not drawn) and the pixels under it. A segment drawn for the first time saves every pixel it covers. One drawn again saves only the pixels a stock paint changed since. A segment taken away puts back only pixels still in its colour, so anything a stock paint drew over it stays. A change of view drops the saved pixels without putting them back: the stock paints the whole screen then.
 - **Places** (`io_meter.py`): segments 6 px wide at a 7 px pitch, input from x 43 (43..153), output from x 166 (166..276).
   - Home: rows 110..112, between the footswitch labels' first line (up to row 109) and the divider (rows 117..118).
@@ -55,11 +55,26 @@ The two dead ranges of any size are the GR meter's and Gate Sidechain's. So the 
   - 2 slots (10): six boxes each, all with the GR meter and the MIDI block.
   - 1 slot (13): Hold Sustain with two of the smaller boxes (12 pairs), and every box but Hold Sustain. The page default (2 slots, GR, FX Loop gate, Gate Sidechain, Metronome, USB monitoring) takes 2,049 of 2,528 words.
 
+## Stack [verified offline: static count from the disassembly of the built Entry 0 (MD5 `5d752f2b…`, every page feature and the I/O meters), 2026-12-18; `tests/test_io_meter_m4.py` measures the tick's own frames]
+
+The LED task's stack is 256 B: `0x28dada84` creates the task (entry `0x28db7f04`) with r3 = `0x100` and fills exactly r3 bytes with `0xFF`. The count follows every path down, conditional ones too, through `bx rN` tail calls, `blx` of literals and the `ldr pc` veneers into the RTOS code at `0x1000xxxx`. Bytes on the task's stack at the deepest point:
+
+| Path | Bytes |
+| --- | --- |
+| The task's frame at the chain call `0x28db7f44` (push {r7, r11, lr}, sub sp, #12) | 24 |
+| The chain's trampoline (8 registers), before the stock sleep (16) and the handlers in turn: BPM 48, breathing line 40, EXP display 56 (its REDRAW), the I/O meters' tick | 32 |
+| Stock LED send `0x28d98f74` (BPM's own_entry, the RTOS memcpy at the bottom), from the task's frame | 96 |
+| The tick as first built, its setting read (`hxtra_setting_get`, the virtual engine's get, the stock get, the RTOS lock `0x10000500`) | 96 |
+| The tick now: its frames (24, meter's 12) and REDRAW `0x28db8508` (40 with its RTOS calls) | 64 |
+| A preemption: the exception frame (32) and the RTOS's PendSV `0x10000960` saving r4..r11 and a flag (36) | 68 |
+
+So the task's worst was 24 + 32 + 96 + 68 = **220 B** with the setting read in the tick, 36 B short of the end (#417's twice-blink froze the HX Stomp at about that depth). With the read in the paints it is 24 + 32 + 64 + 68 = 188 B, the stock LED send's own worst (24 + 96 + 68). The RTOS memcpy's 8-byte loop uses `d7`: were it ever to run on the LED task, the task would carry an FPU context and a preemption would take 204 B (a 104 B frame, s16..s31), past the end even for stock (120 + 204), so the LED send's copies must stay under its threshold [hypothesis]. Anything heavier than the bars (the number's log, sums and 10 s maximum) goes in the paints, on the UI task.
+
 ## Frame words
 
 219..222, beside the GR meter's 200, 216..218 and 250..253 ([../m4/dsp-link.md](../m4/dsp-link.md)).
 
 ## Open
 
-- The whole path on the unit: that the windows arrive (the frame words, the send buffers' marker form), the levels against a known signal, the look of the decay and hold, CPU on the M4 at 40 paints a second. [hypothesis]
-- Whether the Edit rows stay clear of every block layout in the Edit view (single path, split, the model browser). [hypothesis]
+- On the unit over USB (iometer boot-2, MD5 `5d752f2b…`, the screen mirror and USB input) [verified on unit, 2026-12-18]: the windows arrive; plucks at −30.5, −10.5 and 0 dBFS into USB 5/6 through the Input block light 9, 13 and 16 input segments, the 13th yellow and the 16th red; silence goes dark; the bar falls about 30 dB/s and the peak segment holds about 1.5 s; the GR meter at Middle L and XL takes Home, at M and at Top both show; the Edit rows stay clear on a single path, a split path and the compressor's Edit view with its GR lights; the model browser and Footswitch View's screen stay clean; Off leaves nothing. The look on the LCD while playing, the volume knob not moving the output, and the sound are by eye and ear. [hypothesis until then]
+- CPU on the M4 at 40 paints a second. [hypothesis]

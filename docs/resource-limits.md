@@ -22,8 +22,9 @@ The HX Stomp has two processors. The **M4** (LPC4350, the CPU) runs the screen, 
 | Entry 4 partition (model library, `kp.E4_MAX` = 16,248,832 bytes) | **2.7 MB** past the largest build with Distortion Mix (13,522,168 bytes) | models, knobs, rebuilt model blobs: steps write a grown blob past the end and leave the old copy, which `tools/e4_compact.py` drops in Distortion Mix builds | verified offline |
 | DSP time per preset | M4 admits up to 90%; 15% always taken | blocks in a preset | verified offline |
 | M4 code space (segment 6) | **1.73 MB** before the RAM-run hook at `0x29000000`; ~3.1 MB installed (4 MiB image cap) | caves, relocated tables | verified offline |
+| LED task stack (256 B) | **68 B** at the deepest: 24 B the task's frame, 96 B the stock LED send, 68 B a preemption; each handler on the tick's chain at `0x28db7f44` takes at most 64 B under its trampoline's 32 B (the I/O meters' 64, the EXP display's 56, BPM's 48, the breathing line's 40), so the chain's worst, 24 + 32 + 64, is the LED send's 120 ([research/features/io-meters.md](research/features/io-meters.md), Stack) | every handler on the LED task's 1 ms tick and its callees | verified offline |
 | Global Settings IDs | **5** int IDs (63, 74, 78, 120, 132) | settings | verified on unit |
-| DSP → M4 frame words | words 200, 216..218, 250, 251 used by the GR meter; 201..215, 219..249 and 252 free | values measured on the DSP | verified on unit |
+| DSP → M4 frame words | words 200, 216..218, 250, 251 used by the GR meter, 219..222 by the I/O meters; 201..215, 223..249 and 252 free | values measured on the DSP | verified on unit |
 
 ## Checklist for a new feature
 

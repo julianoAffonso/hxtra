@@ -23,7 +23,7 @@
 .equ PEAK, 32                       @ input, output: the held segment count
 .equ PEAKT, 40                      @ input, output: MS when it was set
 .equ WANT, 48                       @ input bar | hold << 8, output's << 16
-.equ MODE, 52                       @ the setting
+.equ MODE, 52                       @ the setting, as the last paint read it
 .equ DRAWN, 56                      @ what the last paint drew: WANT | bit 31, 0 for nothing
 .equ VIEW, 64                       @ the view that drew it; HELD is 60
 
@@ -62,7 +62,7 @@ io_frame:                           @ r1 the frame, before the DSP stream's rece
 9:  pop {r0-r6, pc}
 
 .thumb_func
-io_tick:                            @ after the LED task's 1 ms sleep
+io_tick:                            @ after the LED task's 1 ms sleep: its stack is 256 B, so no setting read here (MODE comes from paint)
     push {r4-r8, lr}
     adr.w r4, io_data
     ldr r0, [r4, #MS]
@@ -73,11 +73,6 @@ io_tick:                            @ after the LED task's 1 ms sleep
     cmp r1, #REQUEST_MS
     blo 9f
     str r0, [r4, #LASTREQ]
-    movs r0, #SETTING_IO_METER_SHOW
-    movs r1, #SETTING_IO_METER_SHOW_MAX
-    movs r2, #SETTING_IO_METER_SHOW_DEFAULT
-    bl hxtra_setting_get
-    str r0, [r4, #MODE]
     movs r5, #0                     @ the windows' peaks since the last tick: input, output
     movs r6, #0
     ldr r0, [r4, #R]
@@ -254,7 +249,12 @@ paint:                              @ r0 the framebuffer, r1 the view
     push {r4-r11, lr}
     mov r11, r0
     mov r6, r1
+    movs r0, #SETTING_IO_METER_SHOW     @ only Global Settings changes it, and coming back from there repaints
+    movs r1, #SETTING_IO_METER_SHOW_MAX
+    movs r2, #SETTING_IO_METER_SHOW_DEFAULT
+    bl hxtra_setting_get
     adr.w r10, io_data
+    str r0, [r10, #MODE]
     ldr r0, [r10, #VIEW]
     cmp r0, r6
     beq 1f

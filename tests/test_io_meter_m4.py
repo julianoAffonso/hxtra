@@ -1,7 +1,8 @@
 """src/m4/io_meter.s in unicorn. The frame handler takes a new window (words 219..222: tag and count, input peak, output peak,
 their XOR, each with its halfwords swapped) into a ring; the LED task's 1 ms tick turns the ring into bars every 25 ms, rising at
 once, falling 30 dB/s, the peak segment held 1.5 s, dark after 250 ms without a window, and asks for a repaint when what the view
-showing would draw differs from what was drawn; the paints draw the segments into the framebuffer and put back what they covered."""
+showing would draw differs from what was drawn; the paints read the setting, draw the segments into the framebuffer and put back
+what they covered. The tick runs on the LED task's 256 B stack, so it reads no setting and stays shallow."""
 import struct
 
 import pytest
@@ -22,6 +23,10 @@ HOME, EDIT_A, EDIT_B, OTHER = 0x2812a05c, 0x28128270, 0x281282f8, 0x28128000
 OFF, V_HOME, V_EDIT, BOTH = 0, 1, 2, 3
 MS, LASTREQ, SEQ, HEARD, W, R, LVL, PEAK, PEAKT, WANT, MODE, DRAWN, HELD, VIEW = (
     0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 52, 56, io.HELD, 64)
+STACK_TOP = 0x28f00000              # tests/m4emu.py's
+# The tick's own frames at most (24 B, then meter's 12), the stock REDRAW's 40 B under it: 64 B, so the LED task's worst stays the
+# stock LED send's 120 B (docs/research/features/io-meters.md, Stack)
+TICK_STACK = 36
 _code = {}
 
 
@@ -47,6 +52,7 @@ class IO:
         self.mode, self.seq = mode, 0
         self.m.stub(pm.STOMP_MENU.get, self.get_value)
         self.m.stub(REDRAW)
+        self.data(MODE, mode)                   # as the last paint read it
         self.background = bytes((0x80 | (k * 7) & 0x7f) if k & 1 else (k * 13) & 0xff for k in range(320 * 240 * 2))
         self.m.write(FB, self.background)       # every pixel's high bit set: none is one of the meters' colours
         self.views(HOME)
@@ -80,6 +86,14 @@ class IO:
 
     def tick(self):
         self.m.call(MODULE + self.sym['io_tick'])
+
+    def tick_stack(self):
+        """Bytes of stack one tick used, by the words it changed under the stack top."""
+        mark = b'\xa5' * 1024
+        self.m.write(STACK_TOP - 1024, mark)
+        self.tick()
+        used = self.m.read(STACK_TOP - 1024, 1024)
+        return 1024 - next(k for k in range(0, 1024, 4) if used[k:k + 4] != mark[:4])
 
     def request(self):
         """Ticks up to the next look at the windows, 25 ms after the last."""
@@ -163,9 +177,31 @@ def test_the_tick_looks_every_25_ms(u):
     u.frame(0.5, 0.25)
     for _ in range(io.REQUEST_MS - 1):
         u.tick()
-    assert u.data(R) == 0 and u.m.calls(pm.STOMP_MENU.get) == []
+    assert u.data(R) == 0
     u.tick()
-    assert u.data(R) == 1 and len(u.m.calls(pm.STOMP_MENU.get)) == 1 and u.data(MODE) == BOTH
+    assert u.data(R) == 1
+
+
+def test_the_tick_reads_no_setting_and_stays_shallow(u):
+    u.mode = OFF
+    deepest = 0
+    for k in range(80):
+        u.frame(1.0 if k % 8 == 0 else 0.01, 0.5)
+        u.data(MS, u.data(LASTREQ) + io.REQUEST_MS - 1)
+        deepest = max(deepest, u.tick_stack())
+        if k % 3 == 0:
+            u.data(DRAWN, 0)                    # asks for a repaint again, so the deepest branch runs
+    assert u.m.calls(pm.STOMP_MENU.get) == [], 'the setting is read by the paint, on the UI task'
+    assert u.data(MODE) == BOTH, 'the tick keeps what the last paint read'
+    assert u.redraws(), 'the repaint branch ran'
+    assert deepest <= TICK_STACK
+
+
+def test_the_paint_reads_the_setting(u):
+    u.mode = V_EDIT
+    u.paint(V_HOME)
+    assert [r[0] for r in u.m.calls(pm.STOMP_MENU.get)] == [IDS['io_meter.show']] and u.data(MODE) == V_EDIT
+    assert u.screen() == u.background, 'Home is not where they show'
 
 
 @pytest.mark.parametrize('pin, pout', [(10 ** (-19.5 / 20), 1.0), (0.0, 10 ** (-74 / 20)), (1e-6, 0.3)])
@@ -245,16 +281,17 @@ def test_a_repaint_only_where_the_setting_shows_them(m4emu, mode, a, want):
     assert u.redraws() == ([(0, 1)] if want else [])
 
 
-def test_turning_them_off_repaints_to_take_them_away(u):
+def test_turning_them_off_takes_them_away_at_the_next_paint(u):
+    """Only Global Settings changes the setting, and the way back to Home repaints it."""
     u.frame(0.5, 0.5)
     u.request()
     u.paint(V_HOME)
     u.mode = OFF
-    u.frame(0.5, 0.5)
-    u.request()
-    assert u.redraws() == [(0, 1), (0, 1)]
     u.paint(V_HOME)
     assert u.screen() == u.background
+    u.frame(0.25, 0.25)
+    u.request()
+    assert u.redraws() == [(0, 1)], 'nothing to draw: no repaint'
 
 
 # The paint
@@ -291,7 +328,7 @@ def test_a_falling_bar_and_off_put_back_what_was_there(u):
         u.request()
         u.paint(V_HOME)
     assert u.screen() == drawn(u.background, V_HOME, [(10, 10), (10, 10)])
-    u.data(MODE, OFF)
+    u.mode = OFF
     u.paint(V_HOME)
     assert u.screen() == u.background
 
@@ -307,7 +344,7 @@ def test_what_a_stock_paint_drew_since_stays_and_is_put_back(u):
     u.m.write(at, struct.pack('<H', 0x8421))
     u.paint(V_HOME)
     assert u.px(x, y) == io.rgb565(io.GREEN)
-    u.data(MODE, OFF)
+    u.mode = OFF
     u.paint(V_HOME)
     want = bytearray(u.background)
     want[at - FB: at - FB + 2] = struct.pack('<H', 0x8421)
@@ -321,7 +358,7 @@ def test_an_off_paint_keeps_a_stock_pixel_drawn_over_a_segment(u):
     x, y = io.X[1] + 5 * io.PITCH, io.HOME_ROWS[0]
     at = FB + 2 * (240 * x + y)
     u.m.write(at, struct.pack('<H', 0x8001))
-    u.data(MODE, OFF)
+    u.mode = OFF
     u.paint(V_HOME)
     want = bytearray(u.background)
     want[at - FB: at - FB + 2] = struct.pack('<H', 0x8001)
