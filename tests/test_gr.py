@@ -738,6 +738,7 @@ def test_comp_names_are_the_models_in_the_model_table():
 # ---- the M4 meter, in unicorn
 
 MODULE, FRAME_VA = 0x28e60000, 0x28e80000                # where the module and a frame sit in the emulator's SDRAM
+NUMBOX = 0x28e88000                                     # where numbox.s sits
 COMP_NAMES = (671, 2699, 656, 2700, 1317, 2985, 1981, 3085, 1508, 3010, 669, 2701)     # gr.comp_names() of the stock Entry 3
 SET_COLOR, SET_POS, SET_SIZE, GET_VALUE, REDRAW = 0x28e24b98, 0x28e24af0, 0x28e24b28, 0x28e1f844, 0x28db8508
 LOCK, UNLOCK = 0x28e24970, 0x28e24ae8
@@ -755,14 +756,23 @@ def swapped(x):
     return rot16(f2u(x))
 
 
+def with_numbox(m4emu):
+    """numbox.s assembled for NUMBOX -> (its code, the numbox.inc that names it to gr.s), as tools/numbox.py builds them."""
+    import numbox
+    code, sym = m4emu.assemble(numbox.MODULE, [], {}, inc=numbox.module_inc())
+    return code, numbox.inc({k: NUMBOX + v for k, v in sym.items()})
+
+
 class Meter:
-    """gr.s in tests/m4emu.py: the stock widget setters write the widget as the firmware's do."""
+    """gr.s in tests/m4emu.py, numbox.s beside it: the stock widget setters write the widget as the firmware's do."""
 
     def __init__(self, m4emu):
         import features.gr as gr
+        box_code, box_inc = with_numbox(m4emu)
         code, self.sym = m4emu.assemble('src/m4/gr.s', [gr], setting_ids.by_name(),
-                        inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.STOMP)})
+                        inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.STOMP), **box_inc})
         m = self.m = m4emu.M4(code, MODULE)
+        m.load(NUMBOX, box_code)
         self.values = {}                                # setting ID -> the value GET_VALUE gives, 0 for any other
         m.stub(SET_COLOR, lambda m: m.u32(m.reg('r0'), m.reg('r1')))
         m.stub(SET_POS, lambda m: m.write(m.reg('r0') + 4, struct.pack('<2I', m.reg('r1'), m.reg('r2'))))
@@ -1830,13 +1840,16 @@ def shows_text(e, pos, dir_, text):
             assert e.px(px, py) == (INK if tx <= px < tx + tw and ty <= py < ty + th else BOX_BLACK), (px, py)
 
 
-def test_number_takes_the_text_widget_calls_from_dsp_meter():
-    """One table of the stock text widget's calls, dsp_meter's; Number is HX Stomp only."""
-    import features.gr as gr
-    inc = gr.profile_inc(gr.STOMP)
+def test_number_draws_through_numbox_s():
+    """Number and Show dB call numbox.s's entries, which take the stock text widget's calls from dsp_meter's table; the XL build
+    has neither."""
+    import numbox
+    calls = numbox.module_inc()['numbox_calls.inc']
     for k in ('init', 'pos', 'anchor', 'font', 'color', 'set', 'visible', 'draw'):
-        assert f'.equ GR_TEXT_{k.upper()}, {getattr(dsp_meter.STOMP, "text_" + k):#x}\n' in inc
-    assert 'GR_TEXT' not in gr.profile_inc(gr.XL)
+        assert f'.equ NB_CALL_TEXT_{k.upper()}, {getattr(dsp_meter.STOMP, "text_" + k):#x}\n' in calls
+    src = (ROOT / 'src/m4/gr.s').read_text()
+    assert 'GR_TEXT' not in src and 'NB_CALL' not in src, 'gr.s draws text only through numbox.s'
+    assert re.search(r'\.if !GR_XL\n\.include "numbox\.inc"', src)
 
 
 @pytest.mark.parametrize('pos', range(5))

@@ -2,12 +2,14 @@
 Mtr knobs (tools/patch_comp.py).
 
 Global Settings > GR Meter (HX Stomp only): Segment Size draws it, on Home and in the Edit view, as the ten lights (Large) or as 24
-segments of 1 dB (Small), or as the readout alone in tenths, -NN.Ndb (Number); Show dB adds the reduction as a -NNdb readout. The DSP side (src/sharc/gr.asm) goes in with the
-knobs, in Block 3 room that NAM's third slot would take (tools/block3.py)."""
+segments of 1 dB (Small), or as the reduction alone in tenths, -18.1dB (Number); Show dB adds it in whole dB, -24dB. Both numbers
+draw at the middle line's end through numbox.s (tools/numbox.py). The DSP side (src/sharc/gr.asm) goes in with the knobs, in Block 3
+room that NAM's third slot would take (tools/block3.py)."""
 import types
 
+import numbox
 import patch_menu as pm
-from features import Setting, dsp_meter
+from features import Setting
 
 FLAG = 'HX_GR'
 WEB = 'dsp'
@@ -83,16 +85,13 @@ def profile_inc(profile):
               'GR_DSP_LOCK': profile.dsp_lock, 'GR_DSP_UNLOCK': profile.dsp_unlock}
     if profile is XL:
         values.update({'GR_VIEW_MUTEX': VIEW_MUTEX, 'GR_MUTEX_LOCK': MUTEX_LOCK, 'GR_MUTEX_UNLOCK': MUTEX_UNLOCK})
-    else:
-        values.update({f'GR_{k.upper()}': getattr(dsp_meter.STOMP, k)
-                       for k in ('text_init', 'text_pos', 'text_anchor', 'text_font', 'text_color', 'text_set', 'text_visible',
-                                 'text_draw')})
     return ''.join(f'.equ {name}, {address:#x}\n' for name, address in values.items())
 
 
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
-    m = p.module(MODULE, inc={**inc(comp_names(p.load(3))), 'gr_profile.inc': profile_inc(profile)})
+    box = numbox.inc(None if profile is XL else numbox.build(p))     # Number's and Show dB's box: HX Stomp only
+    m = p.module(MODULE, inc={**inc(comp_names(p.load(3))), 'gr_profile.inc': profile_inc(profile), **box})
     p.chain_ptr(profile.rx_cb_lit, profile.rx_cb, before=m['frame'])
     if profile is XL:
         p.chain_ptr(profile.play_paint_lit, profile.play_paint, after=m['gr_play'])

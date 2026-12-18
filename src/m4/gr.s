@@ -21,6 +21,9 @@
 .thumb
 .include "gr.inc"
 .include "gr_profile.inc"
+.if !GR_XL
+.include "numbox.inc"                @ numbox.s: the box Number and Show dB draw into
+.endif
 .include "hxtra.inc"
 .equ BAND_ROW, 112                  @ rows 112..122: the middle lines (117..119) and the breathing line's thicker strips under them
 .equ BAND_ROWS, 11
@@ -29,14 +32,12 @@
 .equ EPREV_SPACE, 2 * 24                                    @ a multiple of 4
 .equ TAKEN, EPREV_SPACE + 46 * (0x1c + 0x28)                @ the band's bits, after nodes: from eprev, beyond an adr's reach
 .equ ESAVE_SPACE, 10 * 1200
-.equ NUMW, TAKEN + BAND_BYTES + ESAVE_SPACE                 @ Number's text widget, node, text and made flag, after esave
-.equ NBOX, NUMW + 0x30 + 0x28 + 16  @ Number's box
+.equ NBOX, TAKEN + BAND_BYTES + ESAVE_SPACE                 @ the box of Number and Show dB, after esave
 .equ NBOX_W, 86                     @ "-88.8dB" is 83 px with its 3 px trailing spacing
 .equ NBOX_H, 22                     @ the font's 21 px cell, either reading of the anchor's top row
+.equ NTEXT, NBOX + NB_HEAD + 4 * NBOX_W * NBOX_H  @ its text, after it
 .equ RBOX_W, 65                      @ Show dB's box: -63dB, the widest whole dB, is 65 px with its trailing spacing
 .equ RBOX_X, 320 - RBOX_W
-.equ NFONT, 1                       @ hx21_regularFont, the knob values'
-.equ NBLACK, 0x20                    @ the box's black, a green no eye sees: a stock repaint to black under it reads as a change
 .thumb_func
 frame:                              @ r1 the frame
     push {r0-r7, lr}
@@ -768,7 +769,7 @@ claim:                              @ r0 the view painting, 1 Edit or 2 Home; r1
     str r0, [r10, #48]
     str r0, [r10, #68]
     adr.w r1, eprev
-    movw r2, #NBOX
+    movw r2, #NBOX + NB_DRAWN
     str r0, [r1, r2]                @ the box's pixels were the other screen's
     adr.w r1, eprev
     movs r2, #EPREV_SPACE / 4
@@ -926,7 +927,7 @@ nwidth:                             @ r4 a Number or Show dB layout -> r2 its bo
     moveq r2, #RBOX_W
     bx lr
 
-nboxat:                             @ -> r0 Number's box
+nboxat:                             @ -> r0 the box of Number and Show dB
     adr.w r0, eprev
     movw r1, #NBOX
     add r0, r1
@@ -941,21 +942,21 @@ numoff:                             @ r4 the layout to draw, r11 the framebuffer
     tst r4, #0x50
     beq nogive
     bl nplace
-    ldr r2, [r5, #4]
+    ldr r2, [r5, #NB_X]
     cmp r0, r2
     bne nogive
-    ldr r2, [r5, #8]
+    ldr r2, [r5, #NB_ROW]
     cmp r1, r2
     bne nogive
     bl nwidth
-    ldr r3, [r5, #12]
+    ldr r3, [r5, #NB_W]
     cmp r2, r3
     beq nooff
 nogive:
     mov r0, r5
     mov r1, r11
-    movs r2, #0
-    bl boxpass
+    ldr r3, =NUMBOX_GIVE
+    blx r3
 nooff:
     pop {r4, r5, pc}
 
@@ -964,71 +965,25 @@ numon:                              @ r4 a Number or Show dB layout, r11 the fra
     bl nboxat
     mov r7, r0
     bl nplace
-    str r0, [r7, #4]
-    str r1, [r7, #8]
-    mov r5, r2
-    mov r6, r3
-    mov r8, r12
+    str r0, [r7, #NB_X]
+    str r1, [r7, #NB_ROW]
+    str r2, [r7, #NB_TX]
+    str r3, [r7, #NB_TOP]
+    str r12, [r7, #NB_ANCHOR]
     bl nwidth
-    str r2, [r7, #12]               @ changed only while given back: numoff gives it at a change of width
-    mov r0, r7
-    mov r1, r11
-    movs r2, #1
-    bl boxpass
-    ldr r3, =0x28e24971             @ the widget lock, as the stock paint takes it
-    blx r3
+    str r2, [r7, #NB_W]             @ changed only while given back: numoff gives it at a change of width
     adr.w r0, eprev
-    movw r1, #NUMW
-    add r7, r0, r1                  @ the widget
-    ldr r0, [r7, #0x30 + 0x28 + 12]
-    cbnz r0, nmade
-    movs r0, #1
-    str r0, [r7, #0x30 + 0x28 + 12]
-    mov r0, r7
-    add.w r1, r7, #0x30
-    ldr r3, =GR_TEXT_INIT           @ init(widget, node)
-    blx r3
-    mov r0, r7
-    movs r1, #NFONT
-    ldr r3, =GR_TEXT_FONT
-    blx r3
-    mov r0, r7
-    ldr r1, =0xf0f8f8
-    ldr r3, =GR_TEXT_COLOR          @ off-white (0xf7bd on the screen), so a stock repaint to white under the text reads as a change
-    blx r3
-nmade:
-    mov r0, r7
-    mov r1, r5
-    mov r2, r6
-    ldr r3, =GR_TEXT_POS
-    blx r3
-    mov r0, r7
-    mov r1, r8
-    ldr r3, =GR_TEXT_ANCHOR
-    blx r3
-    add.w r1, r7, #0x30 + 0x28
+    movw r1, #NTEXT
+    add r6, r0, r1
     mov r0, r4
+    mov r1, r6
     bl numtext
-    mov r2, r0
+    mov r3, r0
+    mov r2, r6
     mov r0, r7
-    add.w r1, r7, #0x30 + 0x28
-    ldr r3, =GR_TEXT_SET
-    blx r3
-    mov r0, r7
-    movs r1, #1
-    ldr r3, =GR_TEXT_VISIBLE        @ marks it dirty, so the draw draws
-    blx r3
-    mov r0, r11
     mov r1, r11
-    mov r2, r7
-    ldr r3, =GR_TEXT_DRAW           @ draw(fb, fb, widget), never its erase: that blacks what was under it for good
-    blx r3
-    ldr r3, =0x28e24ae9             @ the widget unlock
-    blx r3
-    bl nboxat
-    mov r1, r11
-    movs r2, #2
-    bl boxpass
+    ldr r12, =NUMBOX_DRAW
+    blx r12
     pop {r4-r8, pc}
 
 numtext:                            @ r0 a layout, r1 a buffer -> r0 the length of "-18.1dB" (Number) or "-24dB" (Show dB) written there
@@ -1073,74 +1028,6 @@ ndb:
 nunit:
     .ascii "dB"
 .balign 2
-
-boxpass:                            @ r0 a box, r1 the framebuffer, r2 the pass: 0 give back what it covered and forget it, 1 take what
-    push {r4-r9, lr}                @ the screen shows under it, since a stock paint, and blank it, 2 keep what was drawn into it
-    mov r9, r0
-    ldr r8, [r9, #0]
-    cmp r2, #0
-    it eq
-    cmpeq r8, #0
-    beq xout                        @ nothing to give back
-    ldr r3, [r9, #4]
-    ldr r4, [r9, #8]
-    movs r5, #240
-    mla r3, r3, r5, r4
-    add.w r3, r1, r3, lsl #1        @ the bottom left pixel: column-major, bottom-up
-    ldr r4, [r9, #12]               @ columns
-    ldr r5, [r9, #16]
-    add.w r6, r9, #20               @ what was under it
-    mul r7, r4, r5
-    add.w r7, r6, r7, lsl #1        @ what it drew
-xcol:
-    mov r1, r3
-    mov r12, r5
-xrow:
-    ldrh r0, [r1]
-    ldrh lr, [r7]
-    cmp r2, #1
-    beq xtake
-    bhi xkeep
-    cmp r0, lr                      @ give back only what is still ours
-    itt eq
-    ldrheq r0, [r6]
-    strheq r0, [r1]
-    b xnext
-xtake:
-    cmp r8, #0
-    beq xsave                       @ newly drawn: all of it
-    cmp r0, lr
-    beq xblank
-xsave:
-    strh r0, [r6]
-xblank:
-    movs r0, #0
-    strh r0, [r1]
-    b xnext
-xkeep:
-    cbnz r0, xkept
-    movs r0, #NBLACK
-    strh r0, [r1]
-xkept:
-    strh r0, [r7]
-xnext:
-    adds r1, #2
-    adds r6, #2
-    adds r7, #2
-    subs.w r12, r12, #1
-    bne xrow
-    add.w r3, r3, #480
-    subs r4, #1
-    bne xcol
-    cmp r2, #2
-    ite eq
-    moveq r0, #1
-    movne r0, #0
-    cmp r2, #1
-    it ne
-    strne r0, [r9, #0]              @ 0 given back, 2 drawn; a take leaves it as it was until the keep
-xout:
-    pop {r4-r9, pc}
 
 settings:                           @ GR Meter's settings into data + 52 for the frame: bit 0 Small, bit 1 Show dB On, bit 2 Number
     push {r4, lr}
@@ -1602,12 +1489,14 @@ esave:                              @ the pixels under each light drawn into the
     .space 10 * 1200
 .else
     .space ESAVE_SPACE
-numw:                               @ the text widget of Number and Show dB, its node, its text and a made flag
-    .space 0x30 + 0x28 + 16
-nbox:                               @ their box: drawn, x, bottom row, w, h, then what was under it and what it drew
-    .word 0, 0, 0, NBOX_W, NBOX_H
-    .space 2 * 2 * NBOX_W * NBOX_H
+nbox:                               @ the box of Number and Show dB (numbox.s)
+    NUMBOX NBOX_W, NBOX_H
+ntext:                              @ its text
+    .space 16
 .if nbox - eprev - NBOX
 .error "NBOX is not nbox's offset from eprev"
+.endif
+.if ntext - eprev - NTEXT
+.error "NTEXT is not ntext's offset from eprev"
 .endif
 .endif
