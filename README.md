@@ -134,7 +134,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 - **Assign a block**: in the block's Bypass Assign, press Page › once to see MIDI In, then turn MIDI In up from Off: FS6 is one click up, FS10 five
 - **Parameters**: assign one to the same FS in Controller Assign, and it follows the footswitch too.
-- **MIDI**: **underneath, FS6 … FS10 are MIDI CC 20 … 24.** HX Edit shows them that way, and a MIDI controller sending those CCs switches them as well.
+- **MIDI**: **underneath, FS6 … FS10 are MIDI CC 20 … 24.** HX Edit shows them that way. A MIDI controller presses one once with each message on its CC, whatever the value, so its FS6 … FS10 Function runs as on a hold.
 - **Command Center**: it has slots for FS1 … FS5 only. To send MIDI from FS6 … FS10, assign a MIDI Block to it.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#virtual-footswitches"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>

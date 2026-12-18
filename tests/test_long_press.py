@@ -45,6 +45,9 @@ COMMAND_CENTER, COMMAND_TYPE, COMMAND_PARAM, CC = 0x28d96094, 0x28de6634, 0x28de
 TAP_COMMAND, SNAPSHOT, LOOPER = 9, 15, 16
 COMMAND_HOLD = 0x28dd1e18           # the stock hold's Command Center check, footswitch function 2's row
 SNAPSHOT_ACTION, LOOPER_ACTION = 0x28de59a8, 0x28de5a24
+UI_BUSY, CRIT_ENTER, CRIT_EXIT, POST = 0x28d95fbc, 0x28e24a90, 0x28e249a8, 0x28d96800
+LISTENERS, LOCK_TAKE, LOCK_GIVE, CLOSE_TUNER = 0x281f5d8c, 0x28e249a0, 0x28e24a30, 0x28d965d8
+CRIT_STATE = 0x5a
 
 
 class Handler:
@@ -90,6 +93,35 @@ class Handler:
         self.m.stub(COMMAND_CENTER, lambda m: m.reg('r0', CC))
         self.m.stub(COMMAND_TYPE, lambda m: m.reg('r0', m.read(m.reg('r0') + m.reg('r1') + 0x74, 1)[0]))
         self.m.stub(COMMAND_PARAM, lambda m: m.reg('r0', m.read(m.reg('r0') + 7 * m.reg('r1') + m.reg('r2') + 0x81, 1)[0]))
+        self.busy, self.posted = 0, []
+        self.m.stub(UI_BUSY, lambda m: m.reg('r0', self.busy))
+        self.m.stub(CRIT_ENTER, self._crit_enter)
+        self.m.stub(CRIT_EXIT, lambda m: self.order.append(('uncrit', m.reg('r0'))))
+        self.m.stub(POST, lambda m: self.posted.append(m.reg('r0')))
+        self.m.stub(LOCK_TAKE, lambda m: self.order.append(('take', m.reg('r0'))))
+        self.m.stub(LOCK_GIVE, lambda m: self.order.append(('give', m.reg('r0'))))
+        self.m.stub(CLOSE_TUNER)
+
+    def _crit_enter(self, m):
+        self.order.append(('crit',))
+        m.reg('r0', CRIT_STATE)
+
+    def midi(self, cc, value):
+        """The MIDI receive's drive of CC cc's assignments at value 0..127, through lp_midi_cc -> what it drove."""
+        self.order.clear()
+        self.m.call(CODE + self.sym['lp_midi_cc'], CONTROLLERS, 8, cc, struct.unpack('<I', struct.pack('<f', value / 127.0))[0])
+        return [o for o in self.order if o[0] == 'control']
+
+    def drain(self):
+        """The UI task running the item's function, as a post has it run -> the gets and drives it made."""
+        item = CODE + self.sym['midi_item']
+        if self.posted:
+            assert set(self.posted) == {item} and self.m.u32(item + 8) == (CODE + self.sym['midi_run']) | 1
+        self.order.clear()
+        self.m.log.clear()
+        self.m.call(CODE + self.sym['midi_run'], item)
+        assert [o for o in self.order if o[0] == 'uncrit'] == [('uncrit', CRIT_STATE)] * self.order.count(('crit',))
+        return [o for o in self.order if o[0] in ('get', 'control')]
 
     def command(self, k, kind, *params):
         """Footswitch k's Command Center slot (k + 6): its type, and its parameters from p 1 (Behavior for Snpsht and Looper)."""
@@ -891,6 +923,101 @@ def test_a_stored_function_out_of_range_reads_stomp(h):
     assert h.cases == []
 
 
+def f32(value):
+    return struct.unpack('<I', struct.pack('<f', value / 127.0))[0]
+
+
+@pytest.mark.parametrize('value', [127, 0, 64, 1])
+def test_midi_cc_20_on_stomp_toggles_its_blocks_on_each_message_whatever_its_value(h, value):
+    h.virtual_function(6, STOMP)
+    h.node(5, kind=2, cc=20, block=7)
+    h.bypassed[7] = 1
+    assert h.midi(20, value) == [], 'no drive by the value'
+    assert h.posted == [CODE + h.sym['midi_item']]
+    assert h.drain() == [('get', 7), ('control', CONTROLLERS, 8, 20, ON)]
+    h.bypassed[7] = 0
+    h.midi(20, value)
+    assert h.drain() == [('get', 7), ('control', CONTROLLERS, 8, 20, OFF)]
+    assert h.cases == []
+
+
+@pytest.mark.parametrize('n, cc', [(6, 20), (8, 22), (10, 24)])
+def test_each_midi_cc_presses_its_virtual_footswitch_and_still_drives_its_assignments(h, n, cc):
+    """A function other than Stomp runs as a press and release of footswitch k (FS6 + k on CC 20 + k), as a hold runs it."""
+    for m in (6, 7, 8, 9, 10):
+        h.virtual_function(m, PRESET_UP if m == n else BANK_UP)
+    assert h.midi(cc, 127) == [('control', CONTROLLERS, 8, cc, ON)]
+    assert h.drain() == []
+    assert h.cases == [('switch', n - 6, PRESET_UP + 1, 1), ('switch', n - 6, PRESET_UP + 1, 0)]
+
+
+@pytest.mark.parametrize('cc', [4, 19, 25, 31])
+def test_other_ccs_only_drive_their_assignments(h, cc):
+    assert h.midi(cc, 100) == [('control', CONTROLLERS, 8, cc, f32(100))]
+    assert h.posted == []
+
+
+def test_midi_toggl_exp_switches_exp_then_toggles_its_blocks_without_the_value(h):
+    h.virtual_function(7, TOGGLE_EXP)
+    h.node(1, kind=2, cc=21, block=3)
+    h.bypassed[3] = 0
+    assert h.midi(21, 127) == []
+    assert h.drain() == [('get', 3), ('control', CONTROLLERS, 8, 21, OFF)]
+    assert h.cases == [('exp', 1, 0)]
+
+
+@pytest.mark.parametrize('function, drives', [(STOMP, []), (PRESET_UP, [('control', CONTROLLERS, 8, 20, ON)])])
+def test_while_a_preset_loads_midi_presses_are_dropped_as_cc_49_to_53s_are(h, function, drives):
+    h.virtual_function(6, function)
+    h.busy = 1
+    assert h.midi(20, 127) == drives
+    assert h.posted == []
+    assert h.drain() == [] and h.cases == []
+
+
+def test_midi_presses_add_up_until_the_ui_task_runs_them(h):
+    h.virtual_function(9, SNAPSHOT_DN)
+    h.midi(23, 127)
+    h.midi(23, 0)
+    assert h.drain() == []
+    assert h.cases == [('switch', 3, SNAPSHOT_DN + 1, 1), ('switch', 3, SNAPSHOT_DN + 1, 0)] * 2
+    h.cases.clear()
+    assert h.drain() == [] and h.cases == []
+
+
+def test_a_midi_press_holds_the_listeners_lock_and_leaves_its_footswitch_as_it_was(h):
+    h.virtual_function(9, FS_MODE_UP)
+    h.m.u8(OBJ + 0x78 + 3, 1)
+    h.midi(23, 127)
+    h.drain()
+    assert [o for o in h.order if o[0] in ('take', 'give')] == [('take', LISTENERS), ('give', LISTENERS)]
+    assert h.cases == [('switch', 3, FS_MODE_UP + 1, 1), ('switch', 3, FS_MODE_UP + 1, 0)]
+    assert h.m.read(OBJ + 0x78 + 3, 1) == b'\1', 'FS4, held down, stays pressed'
+
+
+def test_midi_tuner_opens_the_tuner_and_closes_it_as_cc_68_does(h):
+    h.virtual_function(10, TUNER_FN)
+    h.midi(24, 127)
+    h.drain()
+    assert len(h.m.calls(REQUEST_TUNER)) == 1 and not h.m.calls(CLOSE_TUNER)
+    h.view = TUNER_VIEW
+    h.midi(24, 127)
+    h.drain()
+    assert not h.m.calls(REQUEST_TUNER) and len(h.m.calls(CLOSE_TUNER)) == 1
+    assert h.cases == []
+
+
+def test_midi_global_eq_opens_global_eq_and_goes_home_from_it(h):
+    h.virtual_function(6, GLOBAL_EQ)
+    h.midi(20, 127)
+    h.drain()
+    assert h.requests() == [('view', GLOBAL_EQ_VIEW), ('panel', 8)]
+    h.view = GLOBAL_EQ_VIEW
+    h.midi(20, 127)
+    h.drain()
+    assert h.requests() == [('view', HOME_VIEW), ('panel', 1)]
+
+
 def test_the_direct_values_are_fs6_function_values():
     """long_press.inc's table: Hold value 10 + i runs FS6..FS10 Function value DIRECT_FUNCTIONS[i], the same name."""
     inc = long_press.long_press_inc()
@@ -1117,6 +1244,8 @@ def test_build_owns_the_handler_and_hands_lp_event_the_stock_handler():
     assert read(HOME_CTOR_CALL, 4) == pm.bl(HOME_CTOR_CALL, HOME_CTOR), 'no boot hook: unset virtual settings read their defaults'
     assert read(long_press.SWITCH, len(long_press.SWITCH_STOCK)) == long_press.SWITCH_STOCK, 'the dispatch stays stock: lp enters it'
     assert read(long_press.MIDI_IN_FIRST, 2) == bytes([20, 0x22]), 'MIDI In: the first step up from Off is FS6\'s CC 20'
+    lp_midi_cc = branch_target(long_press.MIDI_DRIVE_CALL, read(long_press.MIDI_DRIVE_CALL, 4))
+    assert read(lp_midi_cc, 4) == bytes.fromhex('a2f1140c'), 'the MIDI receive\'s drive goes to lp_midi_cc (sub.w r12, r2, #20)'
     for site in long_press.CC_TEXT_CALLS:
         assert read(site, 4) != pm.bl(site, long_press.ITOA), f'the CC text at {site:#x} is chained'
     for site, mov in zip((0x28dbb6c2, 0x28dbbce6), (MOV_R2_R5, MOV_R2_R4)):
@@ -1136,6 +1265,7 @@ def test_without_the_flag_the_handler_stays_stock():
     assert 'long_press' not in on
     assert read(long_press.HANDLER, 4) == long_press.HANDLER_STOCK
     assert read(long_press.MIDI_IN_FIRST, 2) == long_press.MIDI_IN_FIRST_STOCK
+    assert read(long_press.MIDI_DRIVE_CALL, 4) == pm.bl(long_press.MIDI_DRIVE_CALL, long_press.CONTROL)
     for site in long_press.CC_TEXT_CALLS:
         assert read(site, 4) == pm.bl(site, long_press.ITOA)
     for site, _ in long_press.LABEL_CALLS:
