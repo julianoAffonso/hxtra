@@ -67,7 +67,7 @@ def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
-                                                        'HX_IO_METER': 189}
+                                                        'HX_IO_METER': 363}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -121,7 +121,7 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots(env_of([f for f in no_io if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER')])) == 1   # DI Blend's 306 more
     assert block3.slots(env_of([f for f in no_io if f != 'HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_IO_METER'])) == 3
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 1  # its 189 more
+    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 1  # its 363 more
     assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 0
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0

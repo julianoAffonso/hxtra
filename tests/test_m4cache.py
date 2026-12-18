@@ -105,15 +105,16 @@ def test_the_pages_sums_are_block3_fits():
 
 
 def test_the_io_meters_count_in_every_combination():
-    """Built always (no box), the I/O meters take their Block 3 words and Entry 2 bytes beside every selection: USB monitoring
-    alone no longer fits beside 3 NAM slots, DI Blend still does."""
+    """Built always (no box), the I/O meters take their Block 3 words and Entry 2 bytes beside every selection: beside 3 NAM slots
+    only Distortion Mix's box or none is left (USB monitoring and DI Blend each fit there alone)."""
     import block3
     assert m4cache.web_always() == ["HX_IO_METER"] and m4cache.web_always(m4cache.XL_UNIT) == []
     every = m4cache.combos()
     assert all("HX_IO_METER" in c for c in every)
     picked = {(m4cache.flag_env(c)[block3.VAR], tuple(f for f in c if f in m4cache.web_dsp())) for c in every}
-    assert ("3", ("HX_USB_MONITOR",)) not in picked and ("3", ("HX_DI_BLEND",)) in picked
+    assert {d for s, d in picked if s == "3"} == {(), ("HX_DIST_XOVER",)}
     assert block3.fits(3, ["HX_USB_MONITOR"]) and not block3.fits(3, ["HX_IO_METER", "HX_USB_MONITOR"])
+    assert block3.fits(3, ["HX_DI_BLEND"]) and not block3.fits(3, ["HX_IO_METER", "HX_DI_BLEND"])
 
 
 def test_usb_monitoring_and_the_midi_box_take_less_together():

@@ -1,4 +1,5 @@
-@ io_meter.s - I/O Meters: the DSP's input and Main output peaks (frame words 219..222) as two 16-segment meters on Home and in Edit.
+@ io_meter.s - I/O Meters: the DSP's input and Main output peaks (frame words 219..224) as two 16-segment meters on Home and in Edit,
+@ and I/O Number: their K-weighted momentary loudness (BS.1770, 400 ms) in LUFS, Live or the loudest of the last 10 s.
 .syntax unified
 .thumb
 .include "io.inc"
@@ -25,7 +26,17 @@
 .equ WANT, 48                       @ input bar | hold << 8, output's << 16
 .equ MODE, 52                       @ the setting, as the last paint read it
 .equ DRAWN, 56                      @ what the last paint drew: WANT | bit 31, 0 for nothing
-.equ VIEW, 64                       @ the view that drew it; HELD is 60
+.equ VIEW, 64                       @ the view that drew it, bit 8 for the narrow Edit bars; HELD is 60
+.equ NMODE, 68                      @ I/O Number as the last paint read it: Off 0, Live 1, Max 10s 2
+.equ KW, 72                         @ W when the loudness was last worked out
+.equ PRESET, 76                     @ the current preset (setlist << 16 | slot): a change starts the 10 s max again
+.equ LASTQ, 80                      @ W / 4 (100 ms) the max ring last took the loudness at
+.equ SLOT, 84                       @ the max ring's next slot
+.equ NQ, 88                         @ W / 4 at the last number paint: the tick asks for a repaint every 100 ms
+.equ LIVE, 92                       @ input, output: the momentary loudness in tenths of a LU, NONE for nothing
+.equ GEO, 100                       @ bytes: pitch, segment width, input's x, output's x of the bars the last paint drew
+.equ NONE, -32768
+.equ SLOTS, 100                     @ 100 ms slots: 10 s
 
 .thumb_func
 io_frame:                           @ r1 the frame, before the DSP stream's receive callback
@@ -37,6 +48,10 @@ io_frame:                           @ r1 the frame, before the DSP stream's rece
     eors r4, r0
     eors r4, r2
     eors r4, r3
+    ldr.w r5, [r1, #IO_WORD + 16]
+    eors r4, r5
+    ldr.w r5, [r1, #IO_WORD + 20]
+    eors r4, r5
     bne 9f                          @ sent half written, or not the DSP's words
     ror r0, r0, #16                 @ the M4 sees each word's halfwords swapped
     lsrs r4, r0, #24
@@ -53,6 +68,16 @@ io_frame:                           @ r1 the frame, before the DSP stream's rece
     and r6, r4, #7
     adr.w r1, ring
     add.w r1, r1, r6, lsl #3
+    ror r2, r2, #16
+    ror r3, r3, #16
+    str r2, [r1]
+    str r3, [r1, #4]
+    and r6, r4, #15
+    adr.w r1, ksum
+    add.w r1, r1, r6, lsl #3
+    ldr r6, [sp, #4]                @ the frame
+    ldr.w r2, [r6, #IO_WORD + 20]   @ input's sum, then output's
+    ldr.w r3, [r6, #IO_WORD + 16]
     ror r2, r2, #16
     ror r3, r3, #16
     str r2, [r1]
@@ -112,8 +137,15 @@ io_tick:                            @ after the LED task's 1 ms sleep: its stack
     bl target
     ldr r1, [r4, #DRAWN]
     cmp r0, r1
-    beq 9f
-    movs r0, #0
+    bne 8f
+    cbz r0, 9f                      @ nothing shows in this view
+    ldr r0, [r4, #NMODE]
+    cbz r0, 9f
+    ldr r0, [r4, #W]
+    ldr r1, [r4, #NQ]
+    cmp.w r1, r0, lsr #2
+    beq 9f                          @ the number shows: a repaint each 100 ms
+8:  movs r0, #0
     movs r1, #1
     ldr r3, =REDRAW
     blx r3
@@ -255,10 +287,23 @@ paint:                              @ r0 the framebuffer, r1 the view
     bl hxtra_setting_get
     adr.w r10, io_data
     str r0, [r10, #MODE]
+    movs r0, #SETTING_IO_METER_NUMBER
+    movs r1, #SETTING_IO_METER_NUMBER_MAX
+    movs r2, #SETTING_IO_METER_NUMBER_DEFAULT
+    bl hxtra_setting_get
+    str r0, [r10, #NMODE]
+    ldr r1, =GEO_BARS
+    mov r2, r6
+    cmp r6, #V_EDIT
+    bne 2f
+    cbz r0, 2f
+    ldr r1, =GEO_NARROW             @ Edit's numbers sit on the bars' rows, so the bars narrow
+    orr r2, r6, #0x100
+2:  str r1, [r10, #GEO]
     ldr r0, [r10, #VIEW]
-    cmp r0, r6
+    cmp r2, r0
     beq 1f
-    str r6, [r10, #VIEW]            @ a change of view repainted the whole screen: the other view's pixels and saves are gone
+    str r2, [r10, #VIEW]            @ a change of view or of bars repainted the whole screen: the old pixels and saves are gone
     movs r0, #0
     str r0, [r10, #DRAWN]
     adr.w r1, eprev
@@ -277,7 +322,11 @@ paint:                              @ r0 the framebuffer, r1 the view
     mov r7, r0
 4:  bl draw
     str r7, [r10, #DRAWN]
-    pop {r4-r11, pc}
+    cbz r7, 5f
+    ldr r0, [r10, #NMODE]
+    cbz r0, 5f
+    bl number
+5:  pop {r4-r11, pc}
 
 draw:                               @ r7 the state (0: nothing), r6 the view, r11 the framebuffer
     push {lr}
@@ -315,16 +364,17 @@ have:
     orrs.w r1, r2, r3
     beq next
     and r1, r4, #15
-    movs r0, #PITCH
+    ldrb.w r0, [r10, #GEO]
     muls r1, r0, r1
     cmp r4, #SEGS
     ite lo
-    addlo r1, #X_IN
-    addhs r1, #X_OUT
+    ldrblo.w r0, [r10, #GEO + 2]
+    ldrbhs.w r0, [r10, #GEO + 3]
+    add r1, r0
     adr.w r12, esave
     movs r0, #SAVE
     mla r12, r4, r0, r12
-    movs r5, #SEG_W
+    ldrb.w r5, [r10, #GEO + 1]
 col:                                @ the framebuffer is column-major and bottom-up: pixel (x, y) at fb + 2 * (240 x + y)
     movs r0, #240
     mla r0, r1, r0, r8
@@ -360,6 +410,189 @@ next:
     bne seg
     pop {pc}
 
+number:                             @ r10 io_data, from the paint: the loudness each new window, the 10 s max, the texts
+    push {r4-r8, lr}
+    sub sp, #16
+    ldr r4, [r10, #W]
+    lsrs r0, r4, #2
+    str r0, [r10, #NQ]
+    ldr r0, [r10, #MS]
+    ldr r1, [r10, #HEARD]
+    subs r0, r0, r1
+    cmp r0, #STALE_MS
+    bhs 7f                          @ no window lately: nothing to show, and the max starts again
+    mov r0, sp
+    ldr r3, =CUR_REF
+    blx r3
+    ldr r0, [sp]
+    ldr r1, [sp, #4]
+    orr.w r0, r1, r0, lsl #16
+    ldr r1, [r10, #PRESET]
+    cmp r0, r1
+    beq 1f
+    str r0, [r10, #PRESET]
+    bl clear
+1:  ldr r0, [r10, #KW]
+    cmp r0, r4
+    beq 6f
+    str r4, [r10, #KW]
+    movs r0, #0
+    bl loud
+    str r0, [r10, #LIVE]
+    movs r0, #1
+    bl loud
+    str r0, [r10, #LIVE + 4]
+    ldr r6, [r10, #LASTQ]
+    lsrs r7, r4, #2
+    str r7, [r10, #LASTQ]
+    subs r6, r7, r6                 @ 100 ms steps since the ring last took it: each takes the loudness now
+    cmp r6, #SLOTS
+    it hi
+    movhi r6, #SLOTS
+    cbz r6, 6f
+    ldr r5, [r10, #SLOT]
+    adr.w r8, maxring
+    ldr r2, [r10, #LIVE]
+    ldr r3, [r10, #LIVE + 4]
+2:  add.w r1, r8, r5, lsl #2
+    strh r2, [r1]
+    strh r3, [r1, #2]
+    adds r5, #1
+    cmp r5, #SLOTS
+    it eq
+    moveq r5, #0
+    subs r6, #1
+    bne 2b
+    str r5, [r10, #SLOT]
+6:  movs r5, #0
+3:  add r0, r10, #LIVE
+    ldr.w r0, [r0, r5, lsl #2]
+    ldr r1, [r10, #NMODE]
+    cmp r1, #1
+    beq 4f
+    adr.w r1, maxring               @ Max 10s: the loudest slot
+    add.w r1, r1, r5, lsl #1
+    movs r2, #SLOTS
+5:  ldrsh r3, [r1], #4
+    cmp r3, r0
+    it gt
+    movgt r0, r3
+    subs r2, #1
+    bne 5b
+4:  adr.w r1, ntext
+    add.w r1, r1, r5, lsl #3
+    bl text
+    adds r5, #1
+    cmp r5, #2
+    bne 3b
+    add sp, #16
+    pop {r4-r8, pc}
+7:  str r4, [r10, #KW]
+    movw r0, #0x8000
+    sxth r0, r0
+    str r0, [r10, #LIVE]
+    str r0, [r10, #LIVE + 4]
+    bl clear
+    b 6b
+
+clear:                              @ r10 io_data, r4 W: every max slot to nothing; the current 100 ms is the next one taken
+    lsrs r0, r4, #2
+    subs r0, #1
+    str r0, [r10, #LASTQ]
+    movs r0, #0
+    str r0, [r10, #SLOT]
+    adr.w r1, maxring
+    movw r0, #0x8000
+    orr r0, r0, r0, lsl #16
+    movs r2, #SLOTS
+1:  str r0, [r1], #4
+    subs r2, #1
+    bne 1b
+    bx lr
+
+loud:                               @ r0 0 input, 1 output -> r0 the last 16 windows' (400 ms) loudness in tenths of a LU, or NONE
+    adr.w r1, ksum
+    add.w r1, r1, r0, lsl #2
+    movs r2, #0
+    vmov s0, r2
+    movs r2, #16
+1:  vldr s1, [r1]
+    vadd.f32 s0, s0, s1
+    adds r1, #8
+    subs r2, #1
+    bne 1b
+    vmov r0, s0
+    cmp r0, #0
+    ble 9f                          @ silence (or no sum yet)
+    lsrs r1, r0, #23
+    cmp r1, #255
+    beq 9f
+    subs r1, #127                   @ log2 of the sum: the exponent, and log2 of the mantissa by a cubic (within 0.004 dB)
+    bfc r0, #23, #9
+    orr r0, r0, #0x3f800000
+    vmov s1, r0
+    vmov.f32 s2, #1.0
+    vsub.f32 s1, s1, s2
+    adr.w r2, lg
+    vldr s2, [r2, #12]
+    vldr s3, [r2, #8]
+    vmla.f32 s3, s2, s1
+    vldr s2, [r2, #4]
+    vmla.f32 s2, s3, s1
+    vldr s3, [r2]
+    vmla.f32 s3, s2, s1
+    vmov s2, r1
+    vcvt.f32.s32 s2, s2
+    vadd.f32 s3, s3, s2
+    vldr s2, [r2, #16]
+    vldr s0, [r2, #20]
+    vmla.f32 s0, s3, s2
+    vcvtr.s32.f32 s0, s0
+    vmov r0, s0
+    cmn r0, #700
+    blt 9f                          @ below -70 LUFS: --.-
+    movw r1, #999
+    cmp r0, r1
+    it gt
+    movgt r0, r1
+    bx lr
+9:  movw r0, #0x8000
+    sxth r0, r0
+    bx lr
+
+text:                               @ r0 tenths or NONE, r1 8 bytes -> "-14.2", "3.0" or "--.-", 0-terminated
+    cmn r0, #32768
+    bne 1f
+    ldr r0, =0x2d2e2d2d             @ "--.-"
+    str r0, [r1]
+    movs r0, #0
+    strb r0, [r1, #4]
+    bx lr
+1:  cmp r0, #0
+    itt lt
+    movlt r2, #'-'
+    strblt r2, [r1], #1
+    it lt
+    neglt r0, r0
+    movs r2, #10
+    udiv r3, r0, r2
+    mls r0, r3, r2, r0              @ r0 the tenths digit, r3 whole LU
+    cmp r3, #10
+    blo 2f
+    udiv r12, r3, r2
+    mls r3, r12, r2, r3
+    add r12, #'0'
+    strb r12, [r1], #1
+2:  add r3, #'0'
+    strb r3, [r1], #1
+    movs r2, #'.'
+    strb r2, [r1], #1
+    add r0, #'0'
+    strb r0, [r1], #1
+    movs r2, #0
+    strb r2, [r1]
+    bx lr
+
 HXTRA_SETTING_GET
 
 .ltorg
@@ -369,8 +602,16 @@ thresholds:                         @ segment k from -75 + 5 k dBFS: the float b
 colours:
     COLOURS
 .balign 4
+lg:                                 @ log2(1 + t) ~ LG0 + LG1 t + LG2 t^2 + LG3 t^3; 100 log10(2), tenths of a LU an octave;
+    .word LG0, LG1, LG2, LG3, TENTHS, OFFSET    @ 10 (10 log10(b0^2 / 19200) - 0.691): the shelf's b0, 400 ms at 48 kHz, BS.1770's offset
 io_data:
-    .space 68
+    .space 104
+ksum:                               @ 16 windows' K-weighted sums: input, output (float bits)
+    .space 128
+maxring:                            @ 100 ms slots of the loudness in tenths: input, output (halfwords)
+    .space 4 * SLOTS
+ntext:                              @ the texts: input, output
+    .space 16
 ring:                               @ 8 windows: input and output peaks
     .space 64
 eprev:                              @ the colour each segment is drawn in

@@ -1,8 +1,10 @@
 """I/O Meters: tools/features/io_meter.py's setting, scale, colours and places, and src/sharc/io_meter.asm in ssim with stand-ins for
 what it hands on to. USB out's writer with channel 5 arms the Input block's two meters, whose 16 samples each go into the input
-peak; the stereo bus reader on the Main bus (2) puts its 32 output words into the output peak and counts a block; every 64 blocks
-both send buffers get word 220 the input peak, 221 the output peak (|x| as float bits), 222 the three words' XOR, then 219 the tag
-over a window count. tests/test_io_meter_m4.py runs the M4 side."""
+peak; the stereo bus reader on the Main bus (2) puts its 32 output words into the output peak and counts a block. Each channel's
+samples also go through the K filter (ITU-R BS.1770: a shelf, then a high-pass), whose squares add up over the window. Every 75
+blocks both send buffers get word 220 the input peak, 221 the output peak (|x| as float bits), 223 output's and 224 input's sums
+(L + R), 222 the five words' XOR, then 219 the tag over a window count. tests/test_io_meter_m4.py runs the M4 side."""
+import math
 import os
 import re
 import struct
@@ -28,7 +30,8 @@ BUS[20] = -0.6                      # the loudest output word is a negative one
 X_L = [0.5 * ((-1) ** k) * (k + 1) / 16 for k in range(16)]
 X_L[3] = -0.75
 X_R = [0.25 * (k % 4) for k in range(16)]
-SAVED = (0, 1, 2, 3, 4, 0x10, 0x11, 0x12, 0x14)          # R0..R4, I0, I1, I2, I4
+SAVED = tuple(range(15)) + (0x10, 0x11, 0x12, 0x14, 0x15)  # R0..R14, I0, I1, I2, I4, I5: the stand-ins use R15
+WIN = 75                            # blocks a window
 
 
 def f2u(x):
@@ -42,16 +45,16 @@ def u2f(u):
 def counter(addr, k, body=''):
     return f"""
 .section pm {addr:#x}
-    R9 = DM({HITS + k:#x});
-    R9 = R9 + 1;
-    DM({HITS + k:#x}) = R9;{body}
+    R15 = DM({HITS + k:#x});
+    R15 = R15 + 1;
+    DM({HITS + k:#x}) = R15;{body}
     RTS;
 """
 
 
 def build():
     src = pi.dsp_asm(0xe7a00, 0xe5000, {pi.USB_OUT: NEXT_A, pi.METER: NEXT_M, pi.BUS: BUS_RD})
-    fill = ''.join(f'\n    R10 = DM({OUT + 0x100 + k:#x});\n    DM({k}, I2) = R10;' for k in range(32))
+    fill = ''.join(f'\n    R15 = DM({OUT + 0x100 + k:#x});\n    DM({k}, I2) = R15;' for k in range(32))
     src += counter(NEXT_A, 0) + counter(NEXT_M, 1) + counter(BUS_RD, 2, fill)
     secs, syms = sasm.assemble(src, 'io_meter_test')
     s = ssim.Sim()
@@ -115,23 +118,44 @@ def block(s, syms):
 
 
 def sent(s, at=BUF):
-    return [s.rd(at + w) for w in pi.WORDS]
+    """Words 219..221: tag and count, the peaks; checks 222 is the XOR of the other five."""
+    w = [s.rd(at + k) for k in pi.WORDS]
+    assert w[3] == w[0] ^ w[1] ^ w[2] ^ w[4] ^ w[5]
+    return w[:3]
+
+
+def sums(s, at=BUF):
+    """(input, output) K-weighted sums of the window sent."""
+    return u2f(s.rd(at + 224)), u2f(s.rd(at + 223))
 
 
 def window(seq, pin, pout):
-    w219, w220, w221 = 0x4E000000 | seq, f2u(pin), f2u(pout)
-    return [w219, w220, w221, w219 ^ w220 ^ w221]
+    return [0x4E000000 | seq, f2u(pin), f2u(pout)]
+
+
+def k_filter(xs, state=None):
+    """BS.1770's K filter as its two biquads in double precision -> (squares' sum over b0 squared, state)."""
+    b0, b1, b2, a1, a2 = io.SHELF
+    c1, c2 = io.RLB
+    x1, x2, y1, y2, z1, z2 = state or (0.0,) * 6
+    total = 0.0
+    for x in xs:
+        y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        z = y - 2 * y1 + y2 - c1 * z1 - c2 * z2
+        x1, x2, y1, y2, z1, z2 = x, x1, y, y1, z, z1
+        total += z * z
+    return total / b0 ** 2, (x1, x2, y1, y2, z1, z2)
 
 
 def peak(xs):
     return max(abs(u2f(f2u(x))) for x in xs)
 
 
-def test_a_window_is_sent_after_64_blocks(dsp):
+def test_a_window_is_sent_after_75_blocks(dsp):
     s, syms = dsp
-    for _ in range(63):
+    for _ in range(WIN - 1):
         block(s, syms)
-    assert sent(s) == [0] * 4 and sent(s, BUF + STRIDE) == [0] * 4, 'nothing before the window ends'
+    assert sent(s) == [0] * 3 and sent(s, BUF + STRIDE) == [0] * 3, 'nothing before the window ends'
     block(s, syms)
     want = window(1, peak(X_L + X_R), 0.6)
     assert sent(s) == want and sent(s, BUF + STRIDE) == want, 'both send buffers'
@@ -140,7 +164,7 @@ def test_a_window_is_sent_after_64_blocks(dsp):
 
 def test_the_peaks_cover_the_whole_window_and_start_again(dsp):
     s, syms = dsp
-    for k in range(64):
+    for k in range(WIN):
         if k == 30:
             s.wr(IN_R + 7, f2u(-0.9))
             set_bus(s, [0.0] * 31 + [0.95])
@@ -149,7 +173,7 @@ def test_the_peaks_cover_the_whole_window_and_start_again(dsp):
             s.wr(IN_R + 7, f2u(X_R[7]))
             set_bus(s, BUS)
     assert sent(s) == window(1, 0.9, 0.95)
-    for _ in range(64):
+    for _ in range(WIN):
         block(s, syms)
     assert sent(s) == window(2, peak(X_L + X_R), 0.6), 'the next window starts from silence'
 
@@ -160,7 +184,7 @@ def test_only_the_armed_meters_count(dsp):
     loud = 0x6500
     for k in range(16):
         s.wr(loud + k, f2u(0.99))
-    for _ in range(64):
+    for _ in range(WIN):
         call(s, syms, 'ENTRY_2390', i0=CTX + 22, i1=loud)              # unarmed
         usb_out(s, syms, 4)
         call(s, syms, 'ENTRY_2390', i0=CTX + 22, i1=loud)              # another channel arms nothing
@@ -176,7 +200,7 @@ def test_an_arm_no_meter_took_ends_at_the_main_bus(dsp):
     loud = 0x6500
     for k in range(16):
         s.wr(loud + k, f2u(0.99))
-    for _ in range(64):
+    for _ in range(WIN):
         usb_out(s, syms, 5)
         bus(s, syms, 2)
         call(s, syms, 'ENTRY_2390', i0=CTX + 22, i1=loud)
@@ -186,13 +210,13 @@ def test_an_arm_no_meter_took_ends_at_the_main_bus(dsp):
 def test_the_phones_bus_neither_counts_nor_ends_a_window(dsp):
     s, syms = dsp
     set_bus(s, [0.99] * 32)
-    for _ in range(64):
+    for _ in range(WIN):
         usb_out(s, syms, 5)
         meters(s, syms)
         bus(s, syms, 1)
-    assert sent(s) == [0] * 4
+    assert sent(s) == [0] * 3
     set_bus(s, BUS)
-    for _ in range(64):
+    for _ in range(WIN):
         bus(s, syms, 2)
     assert sent(s)[2] == f2u(0.6)
 
@@ -200,44 +224,45 @@ def test_the_phones_bus_neither_counts_nor_ends_a_window(dsp):
 def test_a_buffer_without_the_marker_is_left_alone(dsp):
     s, syms = dsp
     s.wr(BUF + STRIDE, 0x12345678)
-    for _ in range(64):
+    for _ in range(WIN):
         block(s, syms)
     assert sent(s) == window(1, peak(X_L + X_R), 0.6)
-    assert sent(s, BUF + STRIDE) == [0] * 4
+    assert sent(s, BUF + STRIDE) == [0] * 3
 
 
 def test_every_call_is_handed_on(dsp):
     s, syms = dsp
-    for _ in range(64):
+    for _ in range(WIN):
         block(s, syms)
-    assert [s.rd(HITS + k) for k in range(3)] == [64, 128, 128]
+    assert [s.rd(HITS + k) for k in range(3)] == [WIN, 2 * WIN, 2 * WIN]
 
 
 def test_the_count_wraps_under_the_tag(dsp):
     s, syms = dsp
     s.wr(syms['IO_SEQ'], 0x4EFFFFFF)
-    for _ in range(64):
+    for _ in range(WIN):
         block(s, syms)
     assert sent(s)[0] == 0x4E000000
-    for _ in range(64):
+    for _ in range(WIN):
         block(s, syms)
     assert sent(s)[0] == 0x4E000001
 
 
 def test_the_m4_check_holds_on_swapped_halfwords(dsp):
-    """The M4 reads each word with its halfwords swapped; the XOR of the four is 0 either way."""
+    """The M4 reads each word with its halfwords swapped; the XOR of the six is 0 either way."""
     s, syms = dsp
-    for _ in range(64):
+    for _ in range(WIN):
         block(s, syms)
-    rot = [((w << 16) | (w >> 16)) & 0xffffffff for w in sent(s)]
-    assert rot[0] ^ rot[1] ^ rot[2] ^ rot[3] == 0
+    rot = [((s.rd(BUF + w) << 16) | (s.rd(BUF + w) >> 16)) & 0xffffffff for w in pi.WORDS]
+    assert rot[0] ^ rot[1] ^ rot[2] ^ rot[3] ^ rot[4] ^ rot[5] == 0
 
 
 def test_words_and_tag_agree_with_the_m4_side():
     src = open(pi.ASM).read()
     assert re.search(r'\.equ TAG,\s*0x4E000000', src) and io.TAG == pi.TAG == 0x4E
-    assert pi.WORDS == range(io.WORD, io.WORD + 4)
-    for w in (219, 220, 221, 222):
+    assert pi.WORDS == range(io.WORD, io.WORD + io.WORDS)
+    assert re.search(r'\.equ WINDOW,\s*75\b', src) and 16 * io.WINDOW == WIN * 16 * 16
+    for w in (219, 220, 221, 222, 223, 224):
         assert f'DM({w}, I4)' in src
 
 
@@ -249,18 +274,88 @@ def test_frame_words_are_not_the_gr_meters():
 
 
 def test_size_and_cost():
-    assert pi.dsp_size() == (15, 115)
-    assert block3.cost(io.FLAG) == 3 * 58 + 3 * 5 == 189
+    assert pi.dsp_size() == (46, 209)
+    assert block3.cost(io.FLAG) == 3 * 105 + 3 * 16 == 363
+    assert block3.ENTRY2[io.FLAG] == 1600
+
+
+# The K-weighted sums
+
+def test_the_sums_are_the_k_filters_squares(dsp):
+    """Each channel through BS.1770's two biquads as written (in double precision): the DSP's shelf over b0 and the order of its
+    operations agree within single precision's reach; the filters carry over from one window to the next."""
+    s, syms = dsp
+    st = {}
+    for w in range(2):
+        for _ in range(WIN):
+            block(s, syms)
+        want = []
+        for side, chans in (('in', (X_L, X_R)), ('out', (BUS[:16], BUS[16:]))):
+            total = 0.0
+            for c, xs in enumerate(chans):
+                got, st[side, c] = k_filter([u2f(f2u(x)) for x in xs] * WIN, st.get((side, c)))
+                total += got
+            want.append(total)
+        for got, ref in zip(sums(s), want):
+            assert got == pytest.approx(ref, rel=2e-3), f'window {w}'
+
+
+def test_a_full_scale_997_hz_sine_reads_minus_3_lufs(dsp):
+    """BS.1770's calibration: a 0 dBFS 997 Hz sine on one channel reads -3.01 LKFS; the second window, past the filters' start."""
+    s, syms = dsp
+    set_bus(s, [0.0] * 32)
+    for k in range(16):
+        s.wr(IN_R + k, 0)
+    n = 0
+    for _ in range(2 * WIN):
+        for k in range(16):
+            s.wr(IN_L + k, f2u(math.sin(2 * math.pi * 997 * (n + k) / 48000)))
+        n += 16
+        block(s, syms)
+    sin_, sout = sums(s)
+    assert sout == 0
+    live_in, live_out = io.loudness(16 * sin_, 16 * sout)
+    assert live_in in (-30, -31) and live_out is None
+
+
+def test_silence_sends_zero_sums(dsp):
+    s, syms = dsp
+    set_bus(s, [0.0] * 32)
+    for k in range(16):
+        s.wr(IN_L + k, 0)
+        s.wr(IN_R + k, 0)
+    for _ in range(WIN):
+        block(s, syms)
+    assert sums(s) == (0.0, 0.0)
+
+
+def test_the_k_constants_are_bs_1770s():
+    b0, b1, b2, a1, a2 = io.SHELF
+    k = io.kw_constants()
+    assert (k['KW_NA1'], k['KW_NA2'], k['KW_NC1'], k['KW_NC2']) == (-a1, -a2, -io.RLB[0], -io.RLB[1])
+    assert k['KW_G1'] == pytest.approx(b1 / b0 - a1) and k['KW_G2'] == pytest.approx(b2 / b0 - a2)
+    src = pi.dsp_asm(0xe7a00, 0xe5000)
+    for name, v in k.items():
+        assert f'.equ {name}, {io.f32(v):#x}' in src
+
+
+def test_the_m4s_loudness_offset():
+    """16 windows of 1,200 samples: the mean square over 400 ms, times b0 squared, BS.1770's -0.691 dB."""
+    b0 = io.SHELF[0]
+    ms = 0.5                                    # a full-scale sine's mean square on one channel
+    assert io.loudness(ms * 16 * io.WINDOW / b0 ** 2, 0)[0] == round(10 * (10 * math.log10(ms) - 0.691))
+    assert io.loudness(1e-12, 0) == (None, None)
 
 
 # The setting and the M4 side's constants
 
-def test_setting_and_its_id():
-    (s,) = io.SETTINGS
-    assert (s.key, s.values, s.default) == ('show', (b'Off', b'Home', b'Edit', b'Both'), 0)
-    assert setting_ids.by_name()['io_meter.show'] == 0xfd
+def test_settings_and_their_ids():
+    show, number = io.SETTINGS
+    assert (show.key, show.values, show.default) == ('show', (b'Off', b'Home', b'Edit', b'Both'), 0)
+    assert (number.key, number.label, number.values, number.default) == ('number', b'Number\nI/O', (b'Off', b'Live', b'Max 10s'), 0)
+    assert (setting_ids.by_name()['io_meter.show'], setting_ids.by_name()['io_meter.number']) == (0xfd, 0xfe)
     fields = {who: (cid, bit, bits) for _, cid, bit, bits, who, _ in setting_ids.VIRTUAL}
-    assert fields['io_meter.show'] == (113, 16, 2)
+    assert (fields['io_meter.show'], fields['io_meter.number']) == ((113, 16, 2), (113, 18, 2))
     assert (fields['preset_color.this'], fields['exp_display.right']) == ((113, 4, 4), (113, 12, 4)), 'below it in container 113'
 
 
@@ -370,11 +465,12 @@ def test_build_hooks_and_serves_the_setting():
         assert read(lit, 4) != stock(lit, 4), hex(lit)
     assert stock(io.LED_TICK_CALL, 4) == pm.bl(io.LED_TICK_CALL, io.LED_SLEEP)
     assert read(io.LED_TICK_CALL, 4) != stock(io.LED_TICK_CALL, 4)
-    assert_virtual(new, io, io.SETTINGS[0])
+    for setting in io.SETTINGS:
+        assert_virtual(new, io, setting)
 
 
 @pytest.mark.firmware
-def test_the_setting_follows_the_exp_display_in_displays():
+def test_the_settings_follow_the_exp_display_in_displays():
     import patch_menu as pm
     from firmware import built
     from test_hxtra import page_table
@@ -382,7 +478,7 @@ def test_the_setting_follows_the_exp_display_in_displays():
     read, on = built({'HX_TAP_COLOR': '1', 'HX_PRESET_COLOR': '1', 'HX_EXP_DISPLAY': '1', io.FLAG: '1'})
     assert 'io_meter' in on
     want = (25, ids['tap_color.color'], pm.EMPTY_SLOT, ids['preset_color.color'], ids['preset_color.this'], ids['exp_display.left'],
-            ids['exp_display.right'], ids['io_meter.show'], pm.EMPTY_SLOT)
+            ids['exp_display.right'], ids['io_meter.show'], ids['io_meter.number'])
     for site in pm.SITES:
         assert struct.unpack('<9H', read(page_table(read, 5, site), 18)) == want, site
 

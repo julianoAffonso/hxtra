@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""patch_iometer.py - the I/O meters' DSP code: input and Main output peaks sent to the M4 (docs/research/features/io-meters.md).
+"""patch_iometer.py - the I/O meters' DSP code: input and Main output peaks and K-weighted sums sent to the M4 (docs/research/features/io-meters.md).
 
 usage: patch_iometer.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
 
@@ -12,6 +12,7 @@ import os
 import block3
 import nam_multi
 import patch_amp as pa
+from features import io_meter as io
 from patch_diblend import registry_row
 
 ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'io_meter.asm')
@@ -21,13 +22,14 @@ METER, METER_PROC = 0x2390, 0x8da6a     # the meter and its stock process code
 BUS, BUS_PROC = 0x261a, 0x8d88a         # the stereo bus reader and its stock process code
 WRAPS = ((USB_OUT, 'NEXT_2AAC', USB_OUT_PROC, 'ENTRY_2AAC'), (METER, 'NEXT_2390', METER_PROC, 'ENTRY_2390'),
          (BUS, 'NEXT_261A', BUS_PROC, 'ENTRY_261A'))
-WORDS = range(219, 223)                 # the frame words it writes: tag and window count, input peak, output peak, check
+WORDS = range(219, 225)                 # the frame words it writes: tag and window count, peaks, check, K-weighted sums
 TAG = 0x4E
 
 
 def dsp_asm(dm, pm, nexts=None):
     """io_meter.asm with its data at dm, its code at pm, each wrapper handing on to nexts[primitive] (default: stock)."""
     src = open(ASM).read().replace('IO_DM_BASE', f'{dm:#x}').replace('IO_PM_BASE', f'{pm:#x}')
+    src = ''.join(f'.equ {k}, {io.f32(v):#x}\n' for k, v in io.kw_constants().items()) + src
     for rid, name, stock, _ in WRAPS:
         line = f'.equ {name}, {stock:#x}'
         assert line in src, line

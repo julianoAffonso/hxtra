@@ -547,7 +547,8 @@
   <li data-i18n="io-meters.li1"><strong>Input</strong> is what reaches the Input block, before its gate: the guitar input or USB, as the Input block picks. <strong>Output</strong> is the Main output as USB 1/2 record it, before Global EQ and the volume knob, so the knob does not move it.</li>
   <li data-i18n="io-meters.li2"><strong>Peaks:</strong> a bar jumps up at once and falls at 30 dB a second, and the highest segment it reached stays lit for 1.5 seconds.</li>
   <li data-i18n="io-meters.li3"><strong>With the <a href="#gr-meter">gain reduction meter</a></strong> at Middle with Mtr Size L or XL, the meters leave the Home screen to it. The Edit view keeps both.</li>
-  <li data-i18n="io-meters.li4"><strong>DSP memory:</strong> every build has them, and they take 189 words of the DSP's spare memory, so a few combinations no longer fit on the setup page: USB monitoring beside 3 NAM A2 Lite blocks, for one. HX Stomp only.</li>
+  <li data-i18n="io-meters.li5"><strong>I/O Number</strong> shows each side's loudness beside its meter, in LUFS as ITU-R BS.1770 measures it (K-weighted, over the last 400 ms): Live, or the loudest of the last 10 seconds (Max 10s), which starts again when you change preset. Below −70 it shows --.-. In the Edit view the meters get shorter to make room.</li>
+  <li data-i18n="io-meters.li4"><strong>DSP memory:</strong> every build has them, and they take 363 words of the DSP's spare memory, so some combinations no longer fit on the setup page: beside 3 NAM A2 Lite blocks, only Distortion Mix still fits with them. HX Stomp only.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
@@ -565,6 +566,11 @@
         <td><strong>I/O Meters</strong></td>
         <td><strong>Off</strong>, Home, Edit, Both</td>
         <td data-i18n="io-meters.what1">Where the meters show: on the Home screen, in the Edit view, or both. Off shows them nowhere.</td>
+        </tr>
+        <tr>
+        <td><strong>I/O Number</strong></td>
+        <td><strong>Off</strong>, Live, Max 10s</td>
+        <td data-i18n="io-meters.what2">The loudness beside each meter, where the meters show: Live, or the loudest of the last 10 seconds. Off shows none.</td>
         </tr>
         </tbody>
         </table></div>
@@ -1620,8 +1626,10 @@ var LANGS = {
     "io-meters.li1": "<strong>La entrada</strong> es lo que llega al bloque Input, antes de su puerta: la entrada de guitarra o USB, según elija el bloque Input. <strong>La salida</strong> es la salida Main tal como la graban USB 1/2, antes del Global EQ y del control de volumen, así que el control no la mueve.",
     "io-meters.li2": "<strong>Picos:</strong> una barra sube al instante y baja a 30 dB por segundo, y el segmento más alto que alcanzó queda encendido 1,5 segundos.",
     "io-meters.li3": "<strong>Con el <a href=\"#gr-meter\">medidor de reducción de ganancia</a></strong> en Middle con Mtr Size L o XL, los medidores le dejan la pantalla de inicio. La vista Edit mantiene ambos.",
-    "io-meters.li4": "<strong>Memoria del DSP:</strong> están en todas las compilaciones y ocupan 189 palabras de la memoria libre del DSP, así que algunas combinaciones ya no caben en la página de instalación: por ejemplo, el Enrutamiento de USB y Send junto a 3 bloques NAM A2 Lite. Solo HX Stomp.",
+    "io-meters.li4": "<strong>Memoria del DSP:</strong> están en todas las compilaciones y ocupan 363 palabras de la memoria libre del DSP, así que algunas combinaciones ya no caben en la página de instalación: junto a 3 bloques NAM A2 Lite solo cabe ya Distortion Mix. Solo HX Stomp.",
+    "io-meters.li5": "<strong>I/O Number</strong> muestra la sonoridad de cada lado junto a su medidor, en LUFS como la mide ITU-R BS.1770 (ponderación K, en los últimos 400 ms): Live, o la más alta de los últimos 10 segundos (Max 10s), que vuelve a empezar al cambiar de preset. Por debajo de −70 muestra --.-. En la vista Edit los medidores se acortan para dejarle sitio.",
     "io-meters.what1": "Dónde se muestran los medidores: en la pantalla de inicio, en la vista Edit o en ambas. Off no los muestra en ningún sitio.",
+    "io-meters.what2": "La sonoridad junto a cada medidor, donde se muestran los medidores: Live, o la más alta de los últimos 10 segundos. Off no muestra ninguna.",
     "dsp-usage-display.alt1": "Vista Edit, bloque a bloque: la parte de DSP de cada bloque y el total arriba a la derecha",
     "dsp-usage-display.p1": "En la vista Edit, cada bloque de la fila del flujo de señal muestra su parte del DSP en porcentaje, en negro sobre el bloque. La esquina superior derecha muestra el total de los bloques sobre 75, p. ej. <code>47/75</code>.",
     "dsp-usage-display.p2": "En el navegador de modelos, cada modelo muestra la parte que ocuparía, en blanco entre su icono y su nombre, y la esquina superior derecha muestra el total como en la vista Edit.",
@@ -2011,8 +2019,10 @@ var LANGS = {
     "io-meters.li1": "<strong>A entrada</strong> é o que chega ao bloco Input, antes do gate dele: a entrada de guitarra ou o USB, conforme o bloco Input escolhe. <strong>A saída</strong> é a saída Main como o USB 1/2 a grava, antes do Global EQ e do botão de volume, então o botão não a altera.",
     "io-meters.li2": "<strong>Picos:</strong> uma barra sobe na hora e desce 30 dB por segundo, e o segmento mais alto que ela atingiu fica aceso por 1,5 segundo.",
     "io-meters.li3": "<strong>Com o <a href=\"#gr-meter\">medidor de redução de ganho</a></strong> em Middle com Mtr Size L ou XL, os medidores deixam a tela inicial para ele. A tela Edit mostra os dois.",
-    "io-meters.li4": "<strong>Memória do DSP:</strong> estão em todas as compilações e ocupam 189 palavras da memória livre do DSP, então algumas combinações não cabem mais na página de instalação: por exemplo, o Roteamento para USB e Send ao lado de 3 blocos NAM A2 Lite. Só HX Stomp.",
+    "io-meters.li4": "<strong>Memória do DSP:</strong> estão em todas as compilações e ocupam 363 palavras da memória livre do DSP, então algumas combinações não cabem mais na página de instalação: ao lado de 3 blocos NAM A2 Lite, só o Distortion Mix ainda cabe. Só HX Stomp.",
+    "io-meters.li5": "<strong>I/O Number</strong> mostra a loudness de cada lado ao lado do seu medidor, em LUFS como a ITU-R BS.1770 a mede (ponderação K, nos últimos 400 ms): Live, ou a mais alta dos últimos 10 segundos (Max 10s), que recomeça quando você troca de preset. Abaixo de −70 mostra --.-. Na tela Edit os medidores ficam mais curtos para dar espaço.",
     "io-meters.what1": "Onde os medidores aparecem: na tela inicial, na tela Edit ou em ambas. Off não os mostra em lugar nenhum.",
+    "io-meters.what2": "A loudness ao lado de cada medidor, onde os medidores aparecem: Live, ou a mais alta dos últimos 10 segundos. Off não mostra nenhuma.",
     "dsp-usage-display.alt1": "Visão Edit, bloco a bloco: a parte do DSP de cada bloco e o total no canto superior direito",
     "dsp-usage-display.p1": "Na tela Edit, cada bloco da fileira do fluxo de sinal mostra a sua parte do DSP em porcentagem, em preto sobre o bloco. O canto superior direito mostra o total dos blocos sobre 75, p. ex. <code>47/75</code>.",
     "dsp-usage-display.p2": "No navegador de modelos, cada modelo mostra a parte que ocuparia, em branco entre o ícone e o nome, e o canto superior direito mostra o total como na tela Edit.",
@@ -2402,8 +2412,10 @@ var LANGS = {
     "io-meters.li1": "<strong>L'entrée</strong> est ce qui arrive au bloc Input, avant son gate : l'entrée guitare ou l'USB, selon le choix du bloc Input. <strong>La sortie</strong> est la sortie Main telle que l'enregistrent USB 1/2, avant le Global EQ et le bouton de volume : tourner le bouton ne la fait pas bouger.",
     "io-meters.li2": "<strong>Crêtes :</strong> une barre monte aussitôt et redescend de 30 dB par seconde, et le plus haut segment atteint reste allumé 1,5 seconde.",
     "io-meters.li3": "<strong>Avec l'<a href=\"#gr-meter\">indicateur de réduction de gain</a></strong> en Middle avec Mtr Size L ou XL, les indicateurs lui laissent l'écran d'accueil. La vue Edit garde les deux.",
-    "io-meters.li4": "<strong>Mémoire DSP :</strong> ils sont dans chaque build et prennent 189 mots de la mémoire libre du DSP, si bien que quelques combinaisons ne tiennent plus sur la page d'installation : le Routage USB &amp; Send à côté de 3 blocs NAM A2 Lite, par exemple. HX Stomp uniquement.",
+    "io-meters.li4": "<strong>Mémoire DSP :</strong> ils sont dans chaque build et prennent 363 mots de la mémoire libre du DSP, si bien que certaines combinaisons ne tiennent plus sur la page d'installation : à côté de 3 blocs NAM A2 Lite, seul Distortion Mix tient encore. HX Stomp uniquement.",
+    "io-meters.li5": "<strong>I/O Number</strong> affiche la sonie de chaque côté à côté de son indicateur, en LUFS telle que la mesure l'UIT-R BS.1770 (pondération K, sur les 400 dernières ms) : Live, ou la plus forte des 10 dernières secondes (Max 10s), qui repart de zéro quand vous changez de preset. En dessous de −70, il affiche --.-. Dans la vue Edit, les indicateurs raccourcissent pour lui laisser la place.",
     "io-meters.what1": "Où s'affichent les indicateurs : sur l'écran d'accueil, dans la vue Edit, ou les deux. Off ne les affiche nulle part.",
+    "io-meters.what2": "La sonie à côté de chaque indicateur, là où les indicateurs s'affichent : Live, ou la plus forte des 10 dernières secondes. Off n'en affiche aucune.",
     "dsp-usage-display.alt1": "Vue Edit, bloc après bloc : la part de DSP de chaque bloc, et le total en haut à droite",
     "dsp-usage-display.p1": "Dans la vue Edit, chaque bloc de la rangée du flux du signal affiche sa part du DSP en pour cent, en noir sur le bloc. Le coin supérieur droit affiche le total des blocs sur 75, p. ex. <code>47/75</code>.",
     "dsp-usage-display.p2": "Dans le navigateur de modèles, chaque modèle affiche la part qu'il prendrait, en blanc entre son icône et son nom, et le coin supérieur droit affiche le total comme dans la vue Edit.",
@@ -2793,8 +2805,10 @@ var LANGS = {
     "io-meters.li1": "<strong>Der Eingang</strong> ist das, was beim Input-Block ankommt, vor seinem Gate: der Gitarreneingang oder USB, je nach Wahl im Input-Block. <strong>Der Ausgang</strong> ist der Main-Ausgang, wie USB 1/2 ihn aufnehmen, vor dem Global EQ und dem Lautstärkeregler; der Regler bewegt ihn also nicht.",
     "io-meters.li2": "<strong>Spitzen:</strong> Ein Balken steigt sofort und fällt mit 30 dB pro Sekunde, und das höchste erreichte Segment bleibt 1,5 Sekunden lang an.",
     "io-meters.li3": "<strong>Mit der <a href=\"#gr-meter\">Gain-Reduction-Anzeige</a></strong> bei Middle mit Mtr Size L oder XL überlassen die Anzeigen ihr den Home-Bildschirm. Die Edit-Ansicht zeigt beide.",
-    "io-meters.li4": "<strong>DSP-Speicher:</strong> Jeder Build enthält sie, und sie belegen 189 Wörter des freien DSP-Speichers, daher passen einige Kombinationen auf der Setup-Seite nicht mehr, zum Beispiel USB- &amp; Send-Routing neben 3 NAM-A2-Lite-Blöcken. Nur HX Stomp.",
+    "io-meters.li4": "<strong>DSP-Speicher:</strong> Jeder Build enthält sie, und sie belegen 363 Wörter des freien DSP-Speichers, daher passen einige Kombinationen auf der Setup-Seite nicht mehr: Neben 3 NAM-A2-Lite-Blöcken passt nur noch Distortion Mix. Nur HX Stomp.",
+    "io-meters.li5": "<strong>I/O Number</strong> zeigt die Lautheit jeder Seite neben ihrer Anzeige, in LUFS nach ITU-R BS.1770 (K-bewertet, über die letzten 400 ms): Live, oder die lauteste der letzten 10 Sekunden (Max 10s), die bei jedem Presetwechsel neu beginnt. Unter −70 steht --.-. In der Edit-Ansicht werden die Anzeigen kürzer, um Platz zu machen.",
     "io-meters.what1": "Wo die Anzeigen erscheinen: auf dem Home-Bildschirm, in der Edit-Ansicht oder in beiden. Off zeigt sie nirgends.",
+    "io-meters.what2": "Die Lautheit neben jeder Anzeige, dort, wo die Anzeigen erscheinen: Live, oder die lauteste der letzten 10 Sekunden. Off zeigt keine.",
     "dsp-usage-display.alt1": "Edit-Ansicht, Block für Block: der DSP-Anteil jedes Blocks und die Summe oben rechts",
     "dsp-usage-display.p1": "In der Edit-Ansicht zeigt jeder Block in der Signalfluss-Zeile seinen DSP-Anteil in Prozent, schwarz auf dem Block. Oben rechts steht die Summe der Blöcke von 75, z. B. <code>47/75</code>.",
     "dsp-usage-display.p2": "Im Modell-Browser zeigt jedes Modell den Anteil, den es belegen würde, weiß zwischen Symbol und Name, und oben rechts steht die Summe wie in der Edit-Ansicht.",
@@ -3184,8 +3198,10 @@ var LANGS = {
     "io-meters.li1": "<strong>L'ingresso</strong> è ciò che arriva al blocco Input, prima del suo gate: l'ingresso chitarra o l'USB, come sceglie il blocco Input. <strong>L'uscita</strong> è l'uscita Main come la registrano USB 1/2, prima del Global EQ e della manopola del volume, quindi la manopola non la sposta.",
     "io-meters.li2": "<strong>Picchi:</strong> una barra sale subito e scende di 30 dB al secondo, e il segmento più alto raggiunto resta acceso per 1,5 secondi.",
     "io-meters.li3": "<strong>Con l'<a href=\"#gr-meter\">indicatore di riduzione del guadagno</a></strong> su Middle con Mtr Size L o XL, gli indicatori gli lasciano la schermata Home. La vista Edit li mostra entrambi.",
-    "io-meters.li4": "<strong>Memoria DSP:</strong> sono in ogni build e occupano 189 parole della memoria libera del DSP, quindi alcune combinazioni non entrano più nella pagina di installazione: per esempio l'Instradamento USB &amp; Send accanto a 3 blocchi NAM A2 Lite. Solo HX Stomp.",
+    "io-meters.li4": "<strong>Memoria DSP:</strong> sono in ogni build e occupano 363 parole della memoria libera del DSP, quindi alcune combinazioni non entrano più nella pagina di installazione: accanto a 3 blocchi NAM A2 Lite entra ancora solo Distortion Mix. Solo HX Stomp.",
+    "io-meters.li5": "<strong>I/O Number</strong> mostra la loudness di ciascun lato accanto al suo indicatore, in LUFS come la misura ITU-R BS.1770 (pesatura K, sugli ultimi 400 ms): Live, oppure la più alta degli ultimi 10 secondi (Max 10s), che riparte a ogni cambio di preset. Sotto −70 mostra --.-. Nella vista Edit gli indicatori si accorciano per fargli posto.",
     "io-meters.what1": "Dove compaiono gli indicatori: nella schermata Home, nella vista Edit o in entrambe. Off non li mostra da nessuna parte.",
+    "io-meters.what2": "La loudness accanto a ogni indicatore, dove compaiono gli indicatori: Live, oppure la più alta degli ultimi 10 secondi. Off non ne mostra nessuna.",
     "dsp-usage-display.alt1": "Vista Edit, blocco per blocco: la quota di DSP di ogni blocco e il totale in alto a destra",
     "dsp-usage-display.p1": "Nella vista Edit, ogni blocco nella riga del flusso del segnale mostra la sua quota di DSP in percentuale, in nero sul blocco. L'angolo in alto a destra mostra il totale dei blocchi su 75, ad es. <code>47/75</code>.",
     "dsp-usage-display.p2": "Nel browser dei modelli, ogni modello mostra la quota che occuperebbe, in bianco tra l'icona e il nome, e l'angolo in alto a destra mostra il totale come nella vista Edit.",
@@ -3575,8 +3591,10 @@ var LANGS = {
     "io-meters.li1": "<strong>入力</strong>は Input ブロックに届く信号で、そのゲートの前です。Input ブロックの選択に応じてギター入力または USB になります。<strong>出力</strong>は USB 1/2 に録音されるのと同じ Main 出力で、Global EQ とボリュームノブの前なので、ノブを回しても動きません。",
     "io-meters.li2": "<strong>ピーク表示：</strong>バーはすぐに上がり、毎秒 30 dB で下がります。到達した最も高いセグメントは 1.5 秒間点灯したままです。",
     "io-meters.li3": "<strong><a href=\"#gr-meter\">ゲインリダクション・メーター</a>が Middle で Mtr Size L または XL のとき</strong>は、ホーム画面をメーターに譲ります。Edit 画面では両方とも表示されます。",
-    "io-meters.li4": "<strong>DSP メモリ：</strong>すべてのビルドに含まれ、DSP の空きメモリを 189 ワード使うため、セットアップページでは一部の組み合わせが入らなくなります。たとえば NAM A2 Lite ブロック 3 つと USB &amp; Send ルーティングの組み合わせです。HX Stomp のみ。",
+    "io-meters.li4": "<strong>DSP メモリ：</strong>すべてのビルドに含まれ、DSP の空きメモリを 363 ワード使うため、セットアップページでは一部の組み合わせが入らなくなります。NAM A2 Lite ブロック 3 つと一緒に入るのは Distortion Mix だけです。HX Stomp のみ。",
+    "io-meters.li5": "<strong>I/O Number</strong> は各側のラウドネスをメーターの横に、ITU-R BS.1770 の測り方（K 特性、直近 400 ms）で LUFS 表示します。Live か、直近 10 秒で最も大きい値（Max 10s）を選べ、Max 10s はプリセットを切り替えるとやり直します。−70 未満では --.- と表示します。Edit 画面では場所を空けるためにメーターが短くなります。",
     "io-meters.what1": "メーターを表示する場所：ホーム画面、Edit 画面、またはその両方。Off ではどこにも表示しません。",
+    "io-meters.what2": "メーターが表示される場所で、各メーターの横に出すラウドネス：Live か、直近 10 秒で最も大きい値。Off では表示しません。",
     "dsp-usage-display.alt1": "Edit ビューでブロックを順に選択：各ブロックの DSP 使用率と、右上の合計",
     "dsp-usage-display.p1": "Edit 画面では、シグナルフローの列にある各ブロックに、DSP の使用率がパーセントで黒く表示されます。右上隅には、75 のうちのブロックの合計が <code>47/75</code> のように表示されます。",
     "dsp-usage-display.p2": "モデルブラウザでは、各モデルを追加した場合の使用率がアイコンと名前の間に白で表示され、右上隅には Edit 画面と同様に合計が表示されます。",
@@ -3966,8 +3984,10 @@ var LANGS = {
     "io-meters.li1": "<strong>输入</strong>是到达 Input 模块、在其噪声门之前的信号：按 Input 模块的选择，为吉他输入或 USB。<strong>输出</strong>是 USB 1/2 录到的 Main 输出，在 Global EQ 和音量旋钮之前，所以转动旋钮不会改变它。",
     "io-meters.li2": "<strong>峰值：</strong>表条立即上升，以每秒 30 dB 的速度回落，到达过的最高一段保持点亮 1.5 秒。",
     "io-meters.li3": "<strong><a href=\"#gr-meter\">增益衰减表</a>在 Middle 且 Mtr Size 为 L 或 XL 时</strong>，电平表把主屏幕让给它。Edit 界面中两者都显示。",
-    "io-meters.li4": "<strong>DSP 内存：</strong>每个构建都包含它们，占用 DSP 空闲内存 189 个字，因此安装页面上有少数组合不再放得下，例如 3 个 NAM A2 Lite 模块加上 USB 与 Send 路由。仅限 HX Stomp。",
+    "io-meters.li4": "<strong>DSP 内存：</strong>每个构建都包含它们，占用 DSP 空闲内存 363 个字，因此安装页面上有些组合不再放得下：与 3 个 NAM A2 Lite 模块一起时，只有 Distortion Mix 还放得下。仅限 HX Stomp。",
+    "io-meters.li5": "<strong>I/O Number</strong> 在每个电平表旁显示该侧的响度，单位 LUFS，按 ITU-R BS.1770 测量（K 加权，最近 400 毫秒）：Live，或最近 10 秒内的最大值（Max 10s），切换预设时重新开始。低于 −70 时显示 --.-。在 Edit 界面中，电平表会变短来腾出位置。",
     "io-meters.what1": "电平表显示的位置：主屏幕、Edit 界面或两者。Off 则哪里都不显示。",
+    "io-meters.what2": "在电平表显示的地方，每个电平表旁的响度：Live，或最近 10 秒内的最大值。Off 则不显示。",
     "dsp-usage-display.alt1": "Edit 视图，逐个模块：每个模块的 DSP 占用，以及右上角的总量",
     "dsp-usage-display.p1": "在 Edit 界面中，信号链那一排的每个模块都会以黑字在模块上显示它的 DSP 占用百分比。右上角显示所有模块的总量（上限 75），例如 <code>47/75</code>。",
     "dsp-usage-display.p2": "在模型浏览器中，每个模型在图标和名称之间以白字显示它将占用的比例，右上角则与 Edit 界面一样显示总量。",
@@ -4357,8 +4377,10 @@ var LANGS = {
     "io-meters.li1": "<strong>입력</strong>은 Input 블록에 도달하는 신호로, 그 게이트 앞입니다. Input 블록의 선택에 따라 기타 입력 또는 USB입니다. <strong>출력</strong>은 USB 1/2에 녹음되는 Main 출력으로, Global EQ와 볼륨 노브 앞이라 노브를 돌려도 움직이지 않습니다.",
     "io-meters.li2": "<strong>피크:</strong> 막대는 즉시 올라가고 초당 30 dB로 내려가며, 도달한 가장 높은 세그먼트는 1.5초 동안 켜져 있습니다.",
     "io-meters.li3": "<strong><a href=\"#gr-meter\">게인 리덕션 미터</a>가 Middle이고 Mtr Size가 L 또는 XL이면</strong> 미터들은 홈 화면을 그 미터에 내줍니다. Edit 화면에는 둘 다 표시됩니다.",
-    "io-meters.li4": "<strong>DSP 메모리:</strong> 모든 빌드에 들어 있으며 DSP 여유 메모리 189워드를 쓰기 때문에, 설치 페이지에서 일부 조합은 더 이상 들어가지 않습니다. 예를 들어 NAM A2 Lite 블록 3개와 USB &amp; Send 라우팅입니다. HX Stomp 전용.",
+    "io-meters.li4": "<strong>DSP 메모리:</strong> 모든 빌드에 들어 있으며 DSP 여유 메모리 363워드를 쓰기 때문에, 설치 페이지에서 일부 조합은 더 이상 들어가지 않습니다. NAM A2 Lite 블록 3개와 함께라면 Distortion Mix만 들어갑니다. HX Stomp 전용.",
+    "io-meters.li5": "<strong>I/O Number</strong>는 각 쪽의 라우드니스를 미터 옆에 ITU-R BS.1770 방식(K 가중, 최근 400ms)의 LUFS로 표시합니다. Live 또는 최근 10초 중 가장 큰 값(Max 10s)을 고를 수 있으며, Max 10s는 프리셋을 바꾸면 다시 시작합니다. −70 미만에서는 --.-로 표시합니다. Edit 화면에서는 자리를 만들기 위해 미터가 짧아집니다.",
     "io-meters.what1": "미터를 표시할 곳: 홈 화면, Edit 화면 또는 둘 다. Off면 어디에도 표시하지 않습니다.",
+    "io-meters.what2": "미터가 표시되는 곳에서 각 미터 옆에 나타나는 라우드니스: Live 또는 최근 10초 중 가장 큰 값. Off면 표시하지 않습니다.",
     "dsp-usage-display.alt1": "Edit 화면에서 블록을 하나씩: 각 블록의 DSP 비율과 오른쪽 위의 합계",
     "dsp-usage-display.p1": "Edit 화면에서는 신호 흐름 줄의 각 블록 위에 그 블록의 DSP 비율이 퍼센트로, 검은 글씨로 표시됩니다. 오른쪽 위 모서리에는 블록들의 합계가 75 기준으로 표시됩니다(예: <code>47/75</code>).",
     "dsp-usage-display.p2": "모델 브라우저에서는 각 모델이 차지할 비율이 아이콘과 이름 사이에 흰 글씨로 표시되고, 오른쪽 위 모서리에는 Edit 화면처럼 합계가 표시됩니다.",
@@ -4748,8 +4770,10 @@ var LANGS = {
     "io-meters.li1": "<strong>Вход</strong> — то, что приходит на блок Input, до его гейта: гитарный вход или USB, как выбрано в блоке Input. <strong>Выход</strong> — выход Main в том виде, в каком его записывают USB 1/2, до Global EQ и регулятора громкости, поэтому регулятор на него не влияет.",
     "io-meters.li2": "<strong>Пики:</strong> полоска сразу поднимается и опускается со скоростью 30 dB в секунду, а самый высокий достигнутый сегмент горит ещё 1,5 секунды.",
     "io-meters.li3": "<strong>Когда <a href=\"#gr-meter\">индикатор компрессии</a> стоит в Middle с Mtr Size L или XL</strong>, индикаторы уступают ему главный экран. В окне Edit видны оба.",
-    "io-meters.li4": "<strong>Память DSP:</strong> они есть в каждой сборке и занимают 189 слов свободной памяти DSP, поэтому несколько сочетаний на странице установки больше не помещаются, например 3 блока NAM A2 Lite вместе с маршрутизацией USB &amp; Send. Только HX Stomp.",
+    "io-meters.li4": "<strong>Память DSP:</strong> они есть в каждой сборке и занимают 363 слова свободной памяти DSP, поэтому некоторые сочетания на странице установки больше не помещаются: рядом с 3 блоками NAM A2 Lite помещается только Distortion Mix. Только HX Stomp.",
+    "io-meters.li5": "<strong>I/O Number</strong> показывает громкость каждой стороны рядом с её индикатором, в LUFS, как её измеряет ITU-R BS.1770 (взвешивание K, за последние 400 мс): Live или самое громкое за последние 10 секунд (Max 10s), которое начинается заново при смене пресета. Ниже −70 показывается --.-. В окне Edit индикаторы становятся короче, чтобы освободить место.",
     "io-meters.what1": "Где показывать индикаторы: на главном экране, в окне Edit или и там, и там. При Off их нигде нет.",
+    "io-meters.what2": "Громкость рядом с каждым индикатором, там, где показываются индикаторы: Live или самое громкое за последние 10 секунд. При Off её нет.",
     "dsp-usage-display.alt1": "Вид Edit, блок за блоком: доля DSP каждого блока и сумма в правом верхнем углу",
     "dsp-usage-display.p1": "В окне Edit каждый блок в ряду схемы сигнала показывает свою долю DSP в процентах, чёрным на блоке. В правом верхнем углу — сумма блоков из 75, например <code>47/75</code>.",
     "dsp-usage-display.p2": "В браузере моделей у каждой модели белым между иконкой и названием указана доля, которую она займёт, а в правом верхнем углу — сумма, как в окне Edit.",
