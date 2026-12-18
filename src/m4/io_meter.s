@@ -592,3 +592,10 @@ eprev:                              @ the colour each segment is drawn in
     .space 4 * SEGS
 esave:                              @ the pixels under each segment
     .space 2 * SEGS * SAVE
+numw:                               @ the numbers' text widgets (widget, node, text, made flag), past adr's reach: ldr = them
+    .space 2 * (0x30 + 0x28 + 16)
+nbox:                               @ the numbers' boxes: drawn, x, bottom row, w, h, then what was under it and what it drew
+    .word 0, NUM_X_IN, 0, NUM_W, NUM_H
+    .space 2 * 2 * NUM_W * NUM_H
+    .word 0, NUM_X_OUT, 0, NUM_W, NUM_H
+    .space 2 * 2 * NUM_W * NUM_H

@@ -494,3 +494,14 @@ def test_the_hx_stomp_xl_build_leaves_it_out():
     _, enabled = pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), features.load(), {io.FLAG: '1'},
                                  setting_ids.by_name(), layout=pm.XL_MENU)
     assert 'io_meter' not in [features.name(f) for f in enabled]
+
+
+def test_the_number_boxes_sit_beside_the_narrow_bars_and_over_the_divider():
+    seg_w, pitch, (x_in, x_out) = io.NARROW
+    (w, h), (bx_in, bx_out) = io.NUM_BOX, io.NUM_X
+    assert bx_in + w <= x_in and x_out + pitch * (io.SEGMENTS - 1) + seg_w <= bx_out and bx_out + w == 320
+    assert x_in + pitch * (io.SEGMENTS - 1) + seg_w <= x_out, 'the two narrow bars keep apart'
+    home, edit = io.NUM_ROWS
+    assert home > 118, "Home's boxes clear the divider (rows 117..118)"
+    row, rh = io.EDIT_ROWS
+    assert edit <= row and row + rh <= edit + h, "Edit's boxes span the bars' rows"
