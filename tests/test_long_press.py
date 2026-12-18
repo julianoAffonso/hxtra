@@ -10,7 +10,7 @@ import patch_amp as pa
 import patch_menu as pm
 import setting_ids
 from features import long_press, more_snapshots
-from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0
+from firmware import assert_virtual, branch_target, built, built_e0, menu_entry0, reader, stock_e0
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -1559,7 +1559,7 @@ def test_build_hangs_the_blinks_end_on_the_post_and_leaves_the_led_tick_stock(mo
         return modules[path]
     monkeypatch.setattr(pm.Patch, 'finish_chains', finish)
     monkeypatch.setattr(pm.Patch, 'module', module)
-    new, _ = pm.menu_entry0(stock_e0(), MODS, {'HX_LONG_PRESS': '1', 'HX_FOOTSWITCH_VIEW': '1'}, IDS)
+    new, _ = menu_entry0(stock_e0(), MODS, {'HX_LONG_PRESS': '1', 'HX_FOOTSWITCH_VIEW': '1'}, IDS)
     kind, stock, before, after, owners = seen[long_press.POST]
     assert (kind, stock) == ('entry', long_press.POST_STOCK)
     assert after == [modules[long_press.MODULE]['lp_blink_post']] and 'long_press' in owners and 'footswitch_view' in owners
