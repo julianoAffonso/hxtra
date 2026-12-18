@@ -1970,19 +1970,19 @@ EDIT_LINE = 0x281f7204                                  # the Edit view's middle
 
 
 def middle_line(e, home_view=False):
-    """Show the view's middle line as the stock paint leaves it, its widgets visible and their rows y - h + 1 .. y filled in their
+    """Show the view's middle line as the stock paint leaves it, its widgets visible and their rows y - h .. y - 1 filled in their
     colours; the screen with it becomes the stock screen. -> {(x, y): pixel} of the line."""
     if home_view:
         widgets = [DIVIDER + 0x1c * k for k in range(4)]
     else:
         widgets = [EDIT_LINE, EDIT_LINE + 0x1c]
-        e.m.write(EDIT_LINE, struct.pack('<5I', 0xe6d632, 0, 119, 80, 2))
-        e.m.write(EDIT_LINE + 0x1c, struct.pack('<5I', 0x625910, 80, 119, 240, 1))
+        e.m.write(EDIT_LINE, struct.pack('<5I', 0xe6d632, 0, 120, 80, 2))     # rows 118..119, as on the unit
+        e.m.write(EDIT_LINE + 0x1c, struct.pack('<5I', 0x625910, 80, 120, 240, 1))
     px = {}
     for w in widgets:
         e.m.write(w + 0x15, b'\x01')
         c, x, y, wd, h = struct.unpack('<5I', e.m.read(w, 20))
-        px |= {(x + dx, y - dy): rgb565(c) for dx in range(wd) for dy in range(h)}
+        px |= {(x + dx, y - 1 - dy): rgb565(c) for dx in range(wd) for dy in range(h)}
     e.pattern = paint_px(e.screen(), px)
     e.m.write(FB, e.pattern)
     return px

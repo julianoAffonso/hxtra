@@ -817,8 +817,7 @@ bwidget:
     ldr r0, [r6, #8]
     str r0, [sp, #0]
     ldr r1, [r6, #0x10]
-    subs r5, r0, r1
-    adds r5, #1                     @ a rectangle fills rows y - h + 1 .. y
+    subs r5, r0, r1                 @ a rectangle fills rows y - h .. y - 1 (gr.py middle_rows)
 brow:
     cmp r5, #BAND_ROW
     blt bnextrow
@@ -871,7 +870,7 @@ bnextrow:
     adds r5, #1
     ldr r0, [sp, #0]
     cmp r5, r0
-    ble brow
+    blt brow
 bnext:
     adds r6, #0x1c
     subs r7, #1
