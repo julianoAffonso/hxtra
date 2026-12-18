@@ -105,16 +105,25 @@ def test_the_pages_sums_are_block3_fits():
 
 
 def test_the_io_meters_count_in_every_combination():
-    """Built always (no box), the I/O meters take their Block 3 words and Entry 2 bytes beside every selection: beside 3 NAM slots
-    only Distortion Mix's box or none is left (USB monitoring and DI Blend each fit there alone)."""
+    """Built always (no box), the I/O meters take their Block 3 words and Entry 2 bytes beside every selection: the page offers 2
+    NAM slots at most, and beside 3 USB monitoring and DI Blend would each have fit alone."""
     import block3
     assert m4cache.web_always() == ["HX_IO_METER"] and m4cache.web_always(m4cache.XL_UNIT) == []
     every = m4cache.combos()
     assert all("HX_IO_METER" in c for c in every)
     picked = {(m4cache.flag_env(c)[block3.VAR], tuple(f for f in c if f in m4cache.web_dsp())) for c in every}
-    assert {d for s, d in picked if s == "3"} == {(), ("HX_DIST_XOVER",)}
+    assert {s for s, _ in picked} == {"2", "1", "0"}
     assert block3.fits(3, ["HX_USB_MONITOR"]) and not block3.fits(3, ["HX_IO_METER", "HX_USB_MONITOR"])
     assert block3.fits(3, ["HX_DI_BLEND"]) and not block3.fits(3, ["HX_IO_METER", "HX_DI_BLEND"])
+
+
+def test_the_page_offers_two_nam_slots_at_most():
+    """No combination and no room of 3 NAM slots, which leave no room for a DSP feature; build.py still takes 3."""
+    import block3
+    assert 3 in block3.SLOTS and m4cache.page_slots() == (2, 1, 0)
+    assert {m4cache.flag_env(c)[block3.VAR] for c in m4cache.combos()} == {"2", "1", "0"}
+    dsp = m4cache._dsp(m4cache.UNIT, [], {}, {}, [])
+    assert dsp["slots"] == [2, 1, 0] and sorted(dsp["room"]) == sorted(dsp["e2_room"]) == ["0", "1", "2"]
 
 
 def test_usb_monitoring_and_the_midi_box_take_less_together():

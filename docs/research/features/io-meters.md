@@ -55,7 +55,7 @@ The two dead ranges of any size are the GR meter's and Gate Sidechain's. So the 
 
 - Block 3: 363 words (105 instruction pairs, 46 data words): the bars 189, the K number 174 more. Beside 3 NAM slots (512 words) only Distortion Mix (147) still fits with them.
 - Entry 2: 1,600 B, measured as the difference between builds with the same flags at 1 NAM slot (bars only, then with the number: +700 B less the 12 of two instructions taken out since). The worst case that fits stays the FX Loop gate, USB monitoring and Hold Sustain beside 1 NAM slot, 28 B left.
-- The setup page's selections (NAM slots × ticked DSP boxes): 1,049 without the meters, 1,019 with the bars, 992 with the number (3 slots: 2, none and Distortion Mix; 2: 226; 1: 252; 0: 512). The page default beside 2 slots takes 2,223 of 2,528 words. The 30 the bars took:
+- The setup page's selections (NAM slots × ticked DSP boxes, 2 slots at most since #426): 1,036 without the meters, 1,013 with the bars, 990 with the number (2 slots: 249, 239, 226; 1: 275, 262, 252; 0: 512 each). The page default beside 2 slots takes 2,223 of 2,528 words. The 30 the bars took:
   - 3 slots (7): USB monitoring alone; Distortion Mix with DI Blend, the FX Loop gate, Gate Sidechain or the Metronome; the Metronome with the FX Loop gate or Gate Sidechain.
   - 2 slots (10): six boxes each, all with the GR meter and the MIDI block.
   - 1 slot (13): Hold Sustain with two of the smaller boxes (12 pairs), and every box but Hold Sustain. The page default (2 slots, GR, FX Loop gate, Gate Sidechain, Metronome, USB monitoring) takes 2,049 of 2,528 words.
