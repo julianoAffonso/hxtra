@@ -204,7 +204,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Level** (−60 … +6 dB): the click's volume.
 - **Accent** (Off, 2 … 12): every nth beat is a downbeat, a higher click.
 - **Thru** (Off, On): On plays your signal with the click under it; Off plays the click alone.
-- On the XL, a saved Metronome loads as saved and follows Snapshot Bypass; on the Stomp it loads off and snapshots leave it alone.
+- On the HX Stomp XL, a saved Metronome loads as saved and follows Snapshot Bypass; on the HX Stomp it loads off and snapshots leave it alone.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#metronome"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
