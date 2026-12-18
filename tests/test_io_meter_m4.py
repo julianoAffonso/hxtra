@@ -19,6 +19,7 @@ IDS = setting_ids.by_name()
 MODULE, FRAME = 0x28e60000, 0x28e80000
 FB = 0x28d1ce98                     # framebuffer 0: 320 columns of 240 pixels, bottom-up
 NODES, GRDATA = 0x28f10000, 0x28f20000
+GIVE, DRAW = 0x28f30000, 0x28f30100     # stand-ins for numbox.s's entries
 REDRAW = 0x28db8508
 LIST_A, LIST_B = 0x281f35b8, 0x281f3d2c
 HOME, EDIT_A, EDIT_B, OTHER = 0x2812a05c, 0x28128270, 0x281282f8, 0x28128000
@@ -50,13 +51,15 @@ def bars(peak):
 class IO:
     def __init__(self, m4emu, mode=BOTH, number=OFF):
         if 'io' not in _code:
-            _code['io'] = m4emu.assemble(io.MODULE, MODS, IDS, inc=io.inc({'data': GRDATA}))
+            _code['io'] = m4emu.assemble(io.MODULE, MODS, IDS, inc=io.inc({'data': GRDATA}, True, {'give': GIVE | 1, 'draw': DRAW | 1}))
         code, self.sym = _code['io']
         self.m = m4emu.M4(code, MODULE)
-        self.mode, self.number, self.seq, self.preset = mode, number, 0, (0, 2)
+        self.mode, self.number, self.seq, self.preset, self.exp = mode, number, 0, (0, 2), [0, 0]
         self.m.stub(pm.STOMP_MENU.get, self.get_value)
         self.m.stub(REDRAW)
         self.m.stub(io.CUR_REF, self.cur_ref)
+        self.m.stub(GIVE)
+        self.m.stub(DRAW)
         self.data(MODE, mode)                   # as the last paint read it
         self.data(NMODE, number)
         self.background = bytes((0x80 | (k * 7) & 0x7f) if k & 1 else (k * 13) & 0xff for k in range(320 * 240 * 2))
@@ -64,7 +67,8 @@ class IO:
         self.views(HOME)
 
     def get_value(self, m):
-        value = {IDS['io_meter.show']: self.mode, IDS['io_meter.number']: self.number}[m.reg('r0')]
+        value = {IDS['io_meter.show']: self.mode, IDS['io_meter.number']: self.number,
+                 IDS['exp_display.left']: self.exp[0], IDS['exp_display.right']: self.exp[1]}[m.reg('r0')]
         m.u32(m.reg('r1') + 4, value)
         m.reg('r0', 0)
 
@@ -131,6 +135,22 @@ class IO:
         """I/O Number's text: 0 input, 1 output."""
         raw = self.m.read(MODULE + self.sym['ntext'] + 8 * side, 8)
         return raw[:raw.index(0)].decode()
+
+    def box(self, side):
+        return MODULE + self.sym['nbox'] + side * (io.NB['HEAD'] + 4 * io.NUM_BOX[0] * io.NUM_BOX[1])
+
+    def boxes(self):
+        """Since the last clear: ('give', side) and ('draw', side, text) as the paint called numbox.s."""
+        out = []
+        for at, (r0, r1, r2, r3) in self.m.log:
+            if at in (GIVE, DRAW):
+                side = [self.box(0), self.box(1)].index(r0)
+                assert r1 == FB
+                out.append(('give', side) if at == GIVE else ('draw', side, self.m.read(r2, r3).decode()))
+                if at == DRAW:
+                    assert self.m.read(r2 + r3, 1) == b'\0', 'the text ends at len'
+        self.m.log.clear()
+        return out
 
     def px(self, x, y):
         return struct.unpack('<H', self.m.read(FB + 2 * (240 * x + y), 2))[0]
@@ -578,3 +598,81 @@ def test_turning_the_number_on_redraws_edit_from_its_own_paint(m4emu):
     u.number = LIVE_N
     u.paint(V_EDIT)
     assert u.screen() == drawn(u.background, V_EDIT, [16, 16], True)
+
+
+# The number boxes (numbox.s)
+
+def test_the_box_headers_are_numbox_s():
+    assert io.NB['HEAD'] == 0x84 and (io.NB['HEAD'] + 4 * io.NUM_BOX[0] * io.NUM_BOX[1]) % 4 == 0
+    assert io.NUM_TEXT == ((0, 6), (320, 8)) and io.NUM_FONT == 1
+
+
+def test_the_numbers_draw_into_their_boxes_on_home(m4emu):
+    u = IO(m4emu, number=LIVE_N)
+    windows(u, (4.0, 0.5), 16)
+    u.request()
+    u.m.log.clear()
+    u.paint(V_HOME)
+    assert u.boxes() == [('give', 0), ('draw', 0, u.text(0)), ('give', 1), ('draw', 1, u.text(1))], 'a new place: given back first'
+    for side, x in enumerate(io.NUM_X):
+        head = struct.unpack('<11I', u.m.read(u.box(side), 44))
+        assert head[1:] == (x, io.NUM_ROWS[0], *io.NUM_BOX, io.NUM_TEXT[side][0], io.NUM_ROWS[0] + io.NUM_BOX[1] - 1,
+                            io.NUM_TEXT[side][1], io.NUM_FONT, io.NUM_COLOUR, 0)
+    u.paint(V_HOME)
+    assert u.boxes() == [('draw', 0, u.text(0)), ('draw', 1, u.text(1))], 'every paint draws, in place'
+
+
+def test_edit_moves_the_boxes_onto_the_bars_rows(m4emu):
+    u = IO(m4emu, number=LIVE_N)
+    windows(u, (4.0, 0.5), 16)
+    u.request()
+    u.paint(V_HOME)
+    u.m.u32(u.box(0), 1)                    # numbox.s marked them drawn
+    u.m.u32(u.box(1), 1)
+    u.views(EDIT_A)
+    u.m.log.clear()
+    u.paint(V_EDIT)
+    assert u.m.u32(u.box(0)) == 0 and u.m.u32(u.box(1)) == 0, 'a change of view forgets what they covered'
+    assert u.boxes() == [('give', 0), ('draw', 0, u.text(0)), ('give', 1), ('draw', 1, u.text(1))]
+    assert [u.m.u32(u.box(k) + io.NB['ROW']) for k in (0, 1)] == [io.NUM_ROWS[1]] * 2
+
+
+@pytest.mark.parametrize('number, mode, view', [(OFF, BOTH, V_HOME), (LIVE_N, V_EDIT, V_HOME), (MAX_N, V_HOME, V_EDIT)],
+                         ids=['number-off', 'meters-not-on-home', 'meters-not-in-edit'])
+def test_the_boxes_are_given_back_where_no_number_shows(m4emu, number, mode, view):
+    u = IO(m4emu, mode, number)
+    if view == V_EDIT:
+        u.views(EDIT_A)
+    windows(u, (4.0, 0.5), 16)
+    u.request()
+    u.m.log.clear()
+    u.paint(view)
+    assert u.boxes() == [('give', 0), ('give', 1)]
+
+
+@pytest.mark.parametrize('side', [0, 1], ids=['left-input', 'right-output'])
+def test_on_home_a_number_gives_way_to_its_sides_exp_readout(m4emu, side):
+    u = IO(m4emu, number=LIVE_N)
+    windows(u, (4.0, 0.5), 16)
+    u.request()
+    u.paint(V_HOME)
+    u.boxes()
+    u.exp[side] = 1                         # EXP 1 on that side
+    u.paint(V_HOME)
+    other = 1 - side
+    calls = u.boxes()
+    assert ('give', side) in calls and not any(c[:2] == ('draw', side) for c in calls)
+    assert ('draw', other, u.text(other)) in calls
+    u.exp[side] = 0
+    u.paint(V_HOME)
+    assert ('draw', side, u.text(side)) in u.boxes(), 'back when the readout is off'
+
+
+def test_the_edit_view_shows_both_numbers_whatever_the_exp_readouts(m4emu):
+    u = IO(m4emu, number=LIVE_N)
+    u.exp = [1, 2]
+    u.views(EDIT_A)
+    windows(u, (4.0, 0.5), 16)
+    u.request()
+    u.paint(V_EDIT)
+    assert [c[:2] for c in u.boxes() if c[0] == 'draw'] == [('draw', 0), ('draw', 1)]

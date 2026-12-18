@@ -283,6 +283,9 @@ paint:                              @ r0 the framebuffer, r1 the view
     cmp r2, r0
     beq 1f
     str r2, [r10, #VIEW]            @ a change of view or of bars repainted the whole screen: the old pixels and saves are gone
+.if NUMBOX_DRAW
+    bl forget
+.endif
     movs r0, #0
     str r0, [r10, #DRAWN]
     adr.w r1, eprev
@@ -305,7 +308,11 @@ paint:                              @ r0 the framebuffer, r1 the view
     ldr r0, [r10, #NMODE]
     cbz r0, 5f
     bl number
-5:  pop {r4-r11, pc}
+5:
+.if NUMBOX_DRAW
+    bl boxes
+.endif
+    pop {r4-r11, pc}
 
 draw:                               @ r7 the state (0: nothing), r6 the view, r11 the framebuffer
     push {lr}
@@ -567,6 +574,87 @@ text:                               @ r0 tenths or NONE, r1 8 bytes -> "-14.2", 
     strb r2, [r1]
     bx lr
 
+.if NUMBOX_DRAW
+boxes:                              @ r6 the view, r7 what the bars drew, r10 io_data, r11 the framebuffer: each number into its box
+    push {r4, r5, r8, lr}           @ (numbox.s), or the box given back
+    movs r4, #0
+1:  bl boxat
+    mov r5, r0
+    ldr r0, [r10, #NMODE]
+    cmp r0, #0
+    beq 4f
+    cmp r7, #0
+    beq 4f
+.if EXP_BUILT
+    cmp r6, #V_HOME
+    bne 6f
+    cmp r4, #0
+    ite eq
+    moveq r0, #SETTING_EXP_DISPLAY_LEFT
+    movne r0, #SETTING_EXP_DISPLAY_RIGHT
+    movs r1, #SETTING_EXP_DISPLAY_LEFT_MAX
+    movs r2, #SETTING_EXP_DISPLAY_LEFT_DEFAULT
+    bl hxtra_setting_get
+    cmp r0, #0
+    bne 4f                          @ that side's EXP readout shows on Home: the number gives way
+6:
+.endif
+    cmp r6, #V_HOME
+    ite eq
+    moveq r8, #NUM_HOME_ROW
+    movne r8, #NUM_EDIT_ROW
+    ldr r0, [r5, #NB_ROW]
+    cmp r0, r8
+    beq 2f
+    mov r0, r5                      @ another view's place: give back the old one first
+    mov r1, r11
+    ldr r3, =NUMBOX_GIVE
+    blx r3
+    str r8, [r5, #NB_ROW]
+    add r0, r8, #NUM_H - 1
+    str r0, [r5, #NB_TOP]
+2:  adr.w r2, ntext
+    add.w r2, r2, r4, lsl #3
+    movs r3, #0
+3:  ldrb r0, [r2, r3]
+    cbz r0, 7f
+    adds r3, #1
+    b 3b
+7:  mov r0, r5
+    mov r1, r11
+    ldr r12, =NUMBOX_DRAW
+    blx r12
+    b 5f
+4:  mov r0, r5
+    mov r1, r11
+    ldr r3, =NUMBOX_GIVE
+    blx r3
+5:  adds r4, #1
+    cmp r4, #2
+    bne 1b
+    pop {r4, r5, r8, pc}
+
+forget:                             @ both boxes not drawn: a full repaint took what they covered
+    push {r4, lr}
+    movs r4, #0
+    bl boxat
+    movs r1, #0
+    str r1, [r0]
+    movs r4, #1
+    bl boxat
+    movs r1, #0
+    str r1, [r0]
+    pop {r4, pc}
+
+boxat:                              @ r4 0 input, 1 output -> r0 its box
+    adr.w r0, ntext
+    ldr r1, =nbox - ntext
+    add r0, r1
+    movw r1, #NB_SIZE
+    mla r0, r4, r1, r0
+    bx lr
+.endif
+
 HXTRA_SETTING_GET
 
 .ltorg
@@ -592,10 +680,9 @@ eprev:                              @ the colour each segment is drawn in
     .space 4 * SEGS
 esave:                              @ the pixels under each segment
     .space 2 * SEGS * SAVE
-numw:                               @ the numbers' text widgets (widget, node, text, made flag), past adr's reach: ldr = them
-    .space 2 * (0x30 + 0x28 + 16)
-nbox:                               @ the numbers' boxes: drawn, x, bottom row, w, h, then what was under it and what it drew
-    .word 0, NUM_X_IN, 0, NUM_W, NUM_H
-    .space 2 * 2 * NUM_W * NUM_H
-    .word 0, NUM_X_OUT, 0, NUM_W, NUM_H
-    .space 2 * 2 * NUM_W * NUM_H
+.balign 4
+nbox:                               @ numbox.s's boxes, input's then output's: drawn, x, bottom row, w, h, text x, text top row, anchor,
+    .word 0, NUM_X_IN, 0, NUM_W, NUM_H, NUM_TX_IN, 0, NUM_AN_IN, NUM_FONT, NUM_COLOUR, 0   @ font, colour, made; the widget,
+    .space NB_SIZE - 44                                                                   @ its node, what it covered and drew
+    .word 0, NUM_X_OUT, 0, NUM_W, NUM_H, NUM_TX_OUT, 0, NUM_AN_OUT, NUM_FONT, NUM_COLOUR, 0
+    .space NB_SIZE - 44
