@@ -2121,7 +2121,7 @@ def test_a_hidden_middle_line_is_left_alone(m4emu):
 @pytest.mark.parametrize('pos', range(5))
 @pytest.mark.parametrize('dir_', [0, 1])
 def test_number_packs_middle_at_every_position(m4emu, pos, dir_):
-    """Number goes to the middle line whatever Mtr Pos says, so its layout reads Middle: the breathing line holds still and the EXP
+    """Number goes to the middle line whatever Mtr Pos says, so its layout reads Middle: the breathing line hides and the EXP
     bars stay put for it as for any meter at Middle; Reverse still puts it at the left end."""
     e = meter(m4emu, small=2)
     e.frame(1.0, 10 ** (-12 / 20), window=1, pos=pos, dir_=dir_, thk=3)

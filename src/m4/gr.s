@@ -179,7 +179,7 @@ lit:                                @ the paint lays the lights out (layout): a 
 .if !GR_XL
 number:                             @ Small's places, the readout alone (bit 5) in tenths (bit 6), which take the lights' bits 0..3
     bic r5, r5, #15
-    bic r5, r5, #0xff00             @ always Middle, so the breathing line and the EXP bars yield as to a meter there
+    bic r5, r5, #0xff00             @ always Middle, so the breathing line hides and the EXP bars stay put as for a meter there
     orr r5, r5, #0x20000
     orr r5, r5, #0x70
     movw r1, #15413                 @ the reduction in tenths of a dB, rounded, 60.206 / 256 in Q16

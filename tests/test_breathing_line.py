@@ -866,7 +866,7 @@ def test_off_draws_nothing_and_hands_the_line_back_to_the_stock_segments(line):
     assert not any(line.dirty(k) for k in range(4))
 
 
-def test_line_yields_only_to_a_middle_gr_meter(line_gr):
+def test_line_hides_for_a_middle_gr_meter(line_gr):
     line_gr.m.u32(GR_SHOWN, 1)
     line_gr.m.u32(GR_LAYOUT, 4 << 8)  # Right: the meter does not overlap the divider
     assert len(line_gr.paint(motion=3)) == 80 and line_gr.data(0) == 1
@@ -881,8 +881,9 @@ def test_line_yields_only_to_a_middle_gr_meter(line_gr):
 
 
 @pytest.mark.parametrize('view', ['home', 'edit'])
-def test_line_yields_to_gr_show_db_at_any_position(line_gr, view):
-    """Show dB's number (bit 4, and Number, which sets it too) sits on the middle line whatever the meter's Position."""
+def test_line_hides_for_gr_show_db_and_number_at_any_position(line_gr, view):
+    """Show dB's number (bit 4, and Number, which sets it too) sits on the middle line whatever the meter's Position: the line hides
+    while it shows and comes back once it is off."""
     line_gr.m.u32(GR_SHOWN, 1)
     layout = 0x8a000000 | 1 << 8 | 0x10                     # Top, Show dB
     line_gr.m.u32(GR_LAYOUT, layout)
@@ -895,7 +896,7 @@ def test_line_yields_to_gr_show_db_at_any_position(line_gr, view):
     line_gr.paint(motion=3, **kw)
     assert len(line_gr.paint(motion=3, **kw)) == 80
 
-def test_stomp_edit_yields_only_to_a_drawn_middle_gr_meter(line_gr):
+def test_stomp_edit_hides_only_for_a_drawn_middle_gr_meter(line_gr):
     line_gr.m.u32(GR_SHOWN, 1)
     line_gr.m.u32(GR_LAYOUT, 0x8a000000)
     line_gr.m.u32(GR_SHOWN + gr.DRAWN - gr.SHOWN, 0)
