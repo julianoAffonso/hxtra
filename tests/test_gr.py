@@ -1356,14 +1356,16 @@ def test_edit_handlers_through_the_chain_stubs(m4emu):
         lights(e, 1, 20, 7)
 
 
-# ---- Global Settings > GR Meter: Segment Size (Large: the ten lights; Small: 24 segments of 1 dB) and Show dB (a -NNdb readout),
+# ---- Global Settings > GR Meter: Segment Size (Large: the ten lights; Small: 24 segments of 1 dB; Number: the readout alone in tenths)
+# and Show dB (a -NNdb readout),
 # drawn into the framebuffer after the Edit view's paints and, for Small and the readout, after the Home paint
 
 SEG, SHOW = (setting_ids.by_name()[f'gr.{k}'] for k in ('seg_size', 'show_db'))
 DB = 20 * math.log10(2) / 256                           # dB per 1/256 octave
 FONT = {'0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001',
         '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111',
-        '-': '000000111000000', ' ': '000000000000000', 'd': '001001111101111', 'b': '100100111101111'}   # rows top down
+        '-': '000000111000000', ' ': '000000000000000', 'd': '001001111101111', 'b': '100100111101111',
+        '.': '000000000000010'}   # rows top down
 DARK, WHITE = 0x0841, 0xffff
 
 
@@ -1386,7 +1388,7 @@ def segment_rects(pos, t, dir_):
     return out
 
 
-def readout_rects(pos, t, dir_, small):
+def readout_rects(pos, t, dir_, small, chars=5):
     """The readout's 2 x 2 px pixels, character by character, rows top down: at the end of Small's segments, or beside Large's lights
     at the end they fill toward."""
     up = pos in (2, 4)
@@ -1399,11 +1401,28 @@ def readout_rects(pos, t, dir_, small):
         x0, top = t + 2 if pos == 2 else 280 - t, 235 if dir_ else 8
     else:
         x0, top = 2 if dir_ else 280, 236 - t if pos == 1 else across(pos, t) + t + 10
-    return [(x0 + 8 * c + 2 * (p % 3), top - 2 * (p // 3), 2, 2) for c in range(5) for p in range(15)]
+    return [(x0 + 8 * c + 2 * (p % 3), top - 2 * (p // 3), 2, 2) for c in range(chars) for p in range(15)]
 
 
 def readout(db):
     return (' ' if db == 0 else '-') + f'{db:02d}db'
+
+
+def number_rects(pos, t, dir_):
+    """Number's seven characters where Small's readout goes; at Right they end at the screen's edge."""
+    out = readout_rects(pos, t, dir_, 1, chars=7)
+    return [(x - 16, y, w, h) for x, y, w, h in out] if pos == 4 else out
+
+
+def number(tenths):
+    """Number's text in seven characters: -18.1db, then -5.3db and 0.0db with the blanks before them."""
+    return (f'-{tenths // 10}.{tenths % 10}db' if tenths else '0.0db').rjust(7)
+
+
+def tenths(e):
+    """The reduction in tenths of a dB, as the frame packed it for Number."""
+    w = e.word('data', 10)
+    return (w >> 18 & 63) * 10 + (w & 15)
 
 
 def segments(e, pos, t, db, dir_=0):
@@ -1414,9 +1433,9 @@ def segments(e, pos, t, db, dir_=0):
         assert [e.px(x + dx, y + dy) for dx in range(w) for dy in range(h)] == want, (j, x, y)
 
 
-def shows(e, rects, db):
-    """The readout shows -NNdb, white on dark cells."""
-    text = readout(db)
+def shows(e, rects, db, text=None):
+    """The readout shows -NNdb (or text), white on dark cells."""
+    text = text or readout(db)
     for k, (x, y, w, h) in enumerate(rects):
         c, p = divmod(k, 15)
         want = WHITE if FONT[text[c]][p] == '1' else DARK
@@ -1446,15 +1465,15 @@ def home(e):
 
 def test_gr_meter_settings():
     import features.gr as gr
-    assert [(s.key, s.values, s.default) for s in gr.SETTINGS] == [('seg_size', (b'Large', b'Small'), 0), ('show_db', (b'Off', b'On'), 0)]
+    assert [(s.key, s.values, s.default) for s in gr.SETTINGS] == [('seg_size', (b'Large', b'Small', b'Number'), 0), ('show_db', (b'Off', b'On'), 0)]
     assert (setting_ids.packing()[SEG], setting_ids.packing()[SHOW]) == ((115, 4, 4), (115, 8, 2))
     assert gr.TITLE == 'GR Meter' and gr.XL_SETTINGS == ()
 
 
 def test_segments_font_and_colours(m4emu):
     e = Edit(m4emu)
-    glyphs = struct.unpack_from('<14H', e.m.read(MODULE + e.sym['glyphs'], 28))
-    for code, ch in zip(glyphs, '0123456789- db'):
+    glyphs = struct.unpack_from('<15H', e.m.read(MODULE + e.sym['glyphs'], 30))
+    for code, ch in zip(glyphs, '0123456789- db.', strict=True):
         assert ''.join('1' if code >> p & 1 else '0' for p in range(15)) == FONT[ch], ch
     colours = struct.unpack_from('<24H', e.m.read(MODULE + e.sym['segcolours'], 48))
     red, green = [c & 31 for c in colours], [c >> 5 & 63 for c in colours]     # 5-6-5, red low
@@ -1704,3 +1723,122 @@ def test_edit_small_keeps_what_a_stock_paint_drew_under_it(m4emu):
     e.frame(1.0, 10 ** (-2 / 20), window=3, pos=1, thk=0)
     e.paint()
     assert e.px(gx, gy) == 0x5678 and e.px(gx + 1, gy) == e.stock(gx + 1, gy)
+
+
+# ---- Segment Size Number: the readout alone, -NN.Ndb, where Small's readout goes
+
+NUMBER = 0x20000 | 0x40 | 0x20 | 0x10                   # Small's places, Number, the readout alone, the readout shown
+
+
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+@pytest.mark.parametrize('t', [5, 10, 15, 20])
+def test_number_fits_the_screen(pos, dir_, t):
+    seen = set()
+    for x, y, w, h in number_rects(pos, t, dir_):
+        assert 0 <= x < x + w <= 320 and 0 <= y < y + h <= 240
+        px = {(x + dx, y + dy) for dx in range(w) for dy in range(h)}
+        assert seen.isdisjoint(px)
+        seen |= px
+
+
+@pytest.mark.parametrize('show', [0, 1])
+def test_number_packs_the_reduction_in_tenths(m4emu, show):
+    """Number packs whole dB in bits 18..23 and the tenths in place of the lights lit, the reduction rounded to 0.1 dB; within
+    0.001 dB of a half it may go either way. Show dB makes no difference."""
+    e = meter(m4emu, small=2, show=show)
+    for k, db in enumerate((0.04, 0.26, 1.0, 5.3, 9.96, 18.1, 25.0, 35.0)):
+        e.frame(1.0, 10 ** (-db / 20), window=k + 1, pos=1, thk=2)
+        w, g = e.word('data', 10), e.word('data') >> 16
+        assert w & 0x300f0 == NUMBER and w & 15 < 10
+        assert tenths(e) == round(g * DB * 10) or abs(g * DB * 10 % 1 - 0.5) < 0.01
+
+
+def test_number_leaves_large_and_small_as_they_were(m4emu):
+    """Only Number sets bit 6; Large and Small with Show dB keep the lights lit and whole dB."""
+    e = meter(m4emu, small=1, show=1)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=2)
+    assert not e.word('data', 10) & 0x40
+    e.values[SEG] = 0
+    e.paint()
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, thk=2)
+    assert not e.word('data', 10) & 0x40 and e.word('data', 10) & 15 == 7
+
+
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+def test_edit_number_draws_the_readout_alone(m4emu, pos, dir_):
+    e = meter(m4emu, small=2)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=pos, dir_=dir_, thk=3)
+    e.paint()
+    n = tenths(e)
+    assert 115 <= n <= 125
+    shows(e, number_rects(pos, 15, dir_), 0, number(n))
+    untouched(e, number_rects(pos, 15, dir_), step=1)
+
+
+@pytest.mark.parametrize('n, text', [(181, '-18.1db'), (100, '-10.0db'), (53, ' -5.3db'), (3, ' -0.3db'), (0, '  0.0db'),
+                                     (352, '-35.2db')])
+def test_number_text(m4emu, n, text):
+    """Without tens the minus moves into their place; no reduction reads 0.0db."""
+    assert number(n) == text
+    e = meter(m4emu, small=2)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=3)
+    e.m.u32(MODULE + e.sym['data'] + 40, 0x80000000 | 15 << 24 | 1 << 8 | NUMBER | n // 10 << 18 | n % 10)
+    e.paint()
+    shows(e, number_rects(1, 15, 0), 0, text)
+
+
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+def test_home_number_draws_the_readout_alone_into_the_framebuffer(m4emu, pos, dir_):
+    e = meter(m4emu, small=2)
+    for window in (1, 2):
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=pos, dir_=dir_, thk=3)
+    if pos:
+        assert not any(e.colours(pos)), 'Number leaves the Home widgets parked'
+    else:
+        divider = e.colours(0)
+        assert set(divider[:4]) <= {0x666666, 0xffffff} and not any(divider[4:]), 'at Middle the divider stays stock'
+    home(e)
+    shows(e, number_rects(pos, 15, dir_), 0, number(tenths(e)))
+    untouched(e, number_rects(pos, 15, dir_), step=1)
+
+
+def test_number_follows_the_reduction_live(m4emu):
+    """Each new window's reduction redraws the number, and only the pixels that change are written."""
+    e = meter(m4emu, small=2)
+    for window, db in enumerate((20.0, 3.4, 12.7), 1):
+        e.frame(1.0, 10 ** (-db / 20), window=window, pos=3, thk=4)
+        e.paint()
+        shows(e, number_rects(3, 20, 0), 0, number(tenths(e)))
+        untouched(e, number_rects(3, 20, 0))
+
+
+def test_edit_switches_to_and_from_number_whole(m4emu):
+    """A change to or from Number takes the old drawing off whole before the new one draws, and Mtr Size Off leaves the screen as
+    it was."""
+    e = meter(m4emu)
+    steps = ((2, 0), (1, 1), (2, 1), (0, 1), (2, 0), (0, 0))
+    for window, (seg, show) in enumerate(steps, 1):
+        e.values[SEG], e.values[SHOW] = seg, show
+        e.paint()
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=3, thk=4)
+        e.paint()
+        if seg == 2:
+            shows(e, number_rects(3, 20, 0), 0, number(tenths(e)))
+            untouched(e, number_rects(3, 20, 0))
+            continue
+        small = seg == 1
+        bars = segment_rects(3, 20, 0) if small else rects(3, 20)
+        segments(e, 3, 20, 12) if small else lights(e, 3, 20, 7)
+        if show:
+            shows(e, readout_rects(3, 20, 0, small), 12)
+        untouched(e, bars, readout_rects(3, 20, 0, small) if show else [])
+    e.values[SEG] = 2
+    e.paint()
+    e.frame(1.0, 10 ** (-12 / 20), window=9, pos=3, thk=4)
+    e.paint()
+    e.frame(1.0, 10 ** (-12 / 20), window=9, pos=3, thk=0)
+    e.paint()
+    assert e.screen() == e.pattern

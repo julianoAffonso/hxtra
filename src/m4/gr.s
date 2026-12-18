@@ -11,6 +11,7 @@
 @ draw the same lights straight into the framebuffer while the selected block is a compressor the meter measures (gr.inc).
 @ Global Settings > GR Meter (HX Stomp only: an XL build assembles the lights alone): Segment Size Small draws 24 segments of 1 dB
 @ instead of the lights, on Home and in the Edit view, straight into the framebuffer after each paint; Show dB adds a -NNdb readout.
+@ Segment Size Number draws the readout alone, in tenths (-18.1db), where Small's readout goes.
 @ On Home the widgets draw only Large at Middle; every other meter goes into the framebuffer, which gives back what it covered.
 @ Position independent, assembled by tools/m4asm.py at build time.
 @ Integer maths only: the thread has no FPU context of its own.
@@ -19,7 +20,7 @@
 .include "gr.inc"
 .include "gr_profile.inc"
 .include "hxtra.inc"
-.equ EPREV_SPACE, 200               @ 2 bytes for each of Segments' 24 + 75 slots, kept a multiple of 4
+.equ EPREV_SPACE, 260               @ 2 bytes for each of Segments' 24 + 105 slots, kept a multiple of 4
 .thumb_func
 frame:                              @ r1 the frame
     push {r0-r7, lr}
@@ -141,8 +142,10 @@ lit:                                @ the paint lays the lights out (layout): a 
     orr.w r5, r5, r0, lsl #24
     orr r5, r5, #0x80000000
 .if !GR_XL
-    ldr r0, [r4, #52]               @ GR Meter's settings as a paint last read them: bit 0 Small, bit 1 Show dB
+    ldr r0, [r4, #52]               @ GR Meter's settings as a paint last read them: bit 0 Small, bit 1 Show dB, bit 2 Number
     cbz r0, post
+    tst r0, #4
+    bne number
     tst r0, #1
     it ne
     orrne r5, r5, #0x20000
@@ -156,6 +159,23 @@ lit:                                @ the paint lays the lights out (layout): a 
     orr.w r5, r5, r2, lsl #18
 .endif
     b post
+
+.if !GR_XL
+number:                             @ Small's places, the readout alone (bit 5) in tenths (bit 6), which take the lights' bits 0..3
+    bic r5, r5, #15
+    orr r5, r5, #0x20000
+    orr r5, r5, #0x70
+    movw r1, #15413                 @ the reduction in tenths of a dB, rounded, 60.206 / 256 in Q16
+    mul r2, r2, r1
+    add.w r2, r2, #0x8000
+    lsrs r2, r2, #16
+    movs r1, #10
+    udiv r0, r2, r1
+    mls r1, r0, r1, r2
+    orrs r5, r1
+    orr.w r5, r5, r0, lsl #18
+    b post
+.endif
 
 stock:
     movs r0, #0
@@ -669,7 +689,7 @@ ewant:
 .if GR_XL
     ldr r1, =0x7f00ff00             @ Position and Thickness: the rectangles
 .else
-    ldr r1, =0x7f03ff30             @ Position, Direction, Small, Show dB, readout alone and Thickness: the rectangles
+    ldr r1, =0x7f03ff70             @ Position, Direction, Small, Show dB, readout alone, Number and Thickness: the rectangles
 .endif
     tst r0, r1
     beq drawn
@@ -726,7 +746,7 @@ cforget:
     bne cforget
     bx lr
 
-settings:                           @ GR Meter's settings into data + 52 for the frame: bit 0 Segment Size Small, bit 1 Show dB On
+settings:                           @ GR Meter's settings into data + 52 for the frame: bit 0 Small, bit 1 Show dB On, bit 2 Number
     push {r4, lr}
     movs r0, #SETTING_GR_SEG_SIZE
     movs r1, #SETTING_GR_SEG_SIZE_MAX
@@ -737,6 +757,9 @@ settings:                           @ GR Meter's settings into data + 52 for the
     movs r1, #SETTING_GR_SHOW_DB_MAX
     movs r2, #SETTING_GR_SHOW_DB_DEFAULT
     bl hxtra_setting_get
+    cmp r4, #2
+    it eq
+    moveq r4, #4
     orr.w r0, r4, r0, lsl #1
     adr.w r1, data
     str r0, [r1, #52]
@@ -893,14 +916,14 @@ eslotdone:
 .if GR_XL
     cmp.w r9, #10
 .else
-    cmp r9, #24 + 75
+    cmp r9, #24 + 105
 .endif
     bne eslot
     add sp, #12
     pop {r4-r9, pc}
 
 .if !GR_XL
-eseg:                               @ Small: slots 0..23 the 1 dB segments; either size: 24..98 the readout's 2 x 2 px pixels
+eseg:                               @ Small: slots 0..23 the 1 dB segments; every size: 24..128 the readout's 2 x 2 px pixels
     ubfx r0, r7, #8, #8             @ Position
     ubfx r1, r7, #24, #7            @ Thickness
     cmp r9, #24
@@ -961,6 +984,11 @@ eglyph:                             @ the readout at the end the bar fills towar
     movs r3, #15
     udiv r12, r2, r3                @ the character
     mls r2, r12, r3, r2             @ its pixel, row-major from the top left
+    cmp r12, #5
+    blo eglyphin
+    tst r7, #0x40
+    beq eslotdone                   @ Show dB's readout has five characters, Number's seven
+eglyphin:
     movs r3, #3
     udiv r5, r2, r3
     mls r6, r5, r3, r2              @ the pixel's column, r5 its row
@@ -996,6 +1024,11 @@ eglyphup:
     ite eq
     addeq r4, #2
     addne.w r4, r4, #280
+    beq eglyphdir
+    tst r7, #0x40
+    it ne
+    subne r4, #16                   @ Number's seven characters end at the right edge, as Show dB's five do from 280
+eglyphdir:
     tst r7, #0x10000
     ite eq
     moveq r3, #10                   @ Normal: under the bar
@@ -1004,6 +1037,8 @@ eglyphy:
     subs r3, r3, r5
     str r3, [sp, #0]
     ubfx r6, r7, #18, #6            @ the reduction in dB
+    tst r7, #0x40
+    bne enumber
     cmp r12, #0
     bne enotsign
     movs r0, #11                    @ blank at 0 dB, else a minus
@@ -1020,6 +1055,39 @@ enotsign:
     b eglyphbits
 eletters:
     add.w r0, r12, #9               @ d, b
+    b eglyphbits
+enumber:                            @ sign, tens, units, point, tenths, d, b: without tens the minus moves into their place
+    movs r3, #10
+    udiv r0, r6, r3                 @ tens
+    cmp r12, #2
+    beq enunits
+    bhi entail
+    cmp r12, #0
+    beq ensign
+    cbnz r0, eglyphbits
+    and r1, r7, #15
+    orrs r1, r6
+    ite ne
+    movne r0, #10
+    moveq r0, #11                   @ blank at 0.0
+    b eglyphbits
+ensign:
+    cmp r0, #0
+    ite ne
+    movne r0, #10
+    moveq r0, #11
+    b eglyphbits
+enunits:
+    mls r0, r0, r3, r6
+    b eglyphbits
+entail:
+    and r0, r7, #15                 @ the tenths
+    cmp r12, #4
+    beq eglyphbits
+    add.w r0, r12, #7               @ d, b
+    cmp r12, #3
+    it eq
+    moveq r0, #14                   @ the point
 eglyphbits:
     adr.w r3, glyphs
     ldrh.w r0, [r3, r0, lsl #1]
@@ -1200,8 +1268,8 @@ colours:                            @ lights 1..10
 segcolours:                         @ Segments 1..24 dB, green to red, in the screen's 5-6-5
     .hword 0x26e3, 0x26e5, 0x26e7, 0x26e9, 0x26ec, 0x26ee, 0xef2, 0xef4, 0xef6, 0xef8, 0xefb, 0xefd, 0x67f, 0x5bf, 0x4ff, 0x45f
     .hword 0x39f, 0x2df, 0x21f, 0x1bf, 0x15f, 0x11f, 0xbf, 0x5f
-glyphs:                             @ the readout's 3 x 5 font, bit 0 the top left pixel, rows of 3 bits: 0..9, minus, blank, d, b (a capital B reads as 8)
-    .hword 0x7b6f, 0x749a, 0x73e7, 0x79e7, 0x49ed, 0x79cf, 0x7bcf, 0x24a7, 0x7bef, 0x79ef, 0x1c0, 0x0, 0x7be4, 0x7bc9
+glyphs:                             @ the readout's 3 x 5 font, bit 0 the top left pixel, rows of 3 bits: 0..9, minus, blank, d, b (a capital B reads as 8), point
+    .hword 0x7b6f, 0x749a, 0x73e7, 0x79e7, 0x49ed, 0x79cf, 0x7bcf, 0x24a7, 0x7bef, 0x79ef, 0x1c0, 0x0, 0x7be4, 0x7bc9, 0x2000
 .endif
 comps:                              @ the compressor models' names, from gr.inc
     COMP_NAMES
@@ -1283,5 +1351,5 @@ esave:                              @ the pixels under each light drawn into the
 .if GR_XL
     .space 10 * 1200
 .else
-    .space 10 * 1200 + 75 * 8
+    .space 10 * 1200 + 105 * 8
 .endif
