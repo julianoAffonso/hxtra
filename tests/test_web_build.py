@@ -116,7 +116,7 @@ def test_build_xl_uses_the_xl_menu_and_selected_nam_slots(tmp_path, monkeypatch,
     menu = next(args for args in ran if args[0] == "tools/patch_menu.py")
     assert menu[-2:] == ("--device", "HX_Stomp_XL")
     click = next(args for args in ran if args[0] == "tools/patch_click.py")
-    assert click[-2:] == ("--device", "HX_Stomp_XL")       # no created-off tests to write on the XL
+    assert click[-2:] == ("--device", "HX_Stomp_XL")
     assert any("nam_multi.py" in arg for args in ran for arg in args) == (slots > 0)
     assert any(args[:2] == ("tools/patch_amp.py", "patch") for args in ran) == (slots > 0)
     assert ran[-1][:2] == ("tools/hxf.py", "pack")
