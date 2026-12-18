@@ -94,6 +94,7 @@ A hold action per footswitch, FS1..FS5 Hold, and the virtual footswitches FS6..F
   - **HX Stomp XL** [verified offline]: the same compare at `0x28dbbd8e` (limit `0x28dbbff8`), footswitch codes 17..26; `xl_hold_event` reads Hold Time on each footswitch press.
   - Over USB, `hx_input` sends its own type-5 event and never starts the key task's counter, so Hold Time can only be timed by foot.
 - Image payload MD5 `d3d7a08df71ee8f9333aa13da1b25f36` ("holdtime boot-3", every feature, 2 NAM slots, RAM run, 2026-12-18) **[verified on unit]**: Hold Time read 1.0 s at the end of Footswitches page 5 and `hx_devtest --only long_press` passed. That image also blinked the held switch's ring twice after a hold action, from a handler chained after the LED task's sleep; its first run (FS1 Hold = FS6, FS1 held over USB) froze the HX Stomp until a power cycle. The blink is out of this feature; see the LED task's stack in [m4/tempo-and-leds.md](../m4/tempo-and-leds.md).
+- Image payload MD5 `019d181af5a759dcf4be0a906d76eaa6` ("holdtime boot-4", Hold Time without the blink, every feature but Hold Sustain and the Phones block, 2 NAM slots, RAM run): not yet run.
 
 ## Unit results
 
