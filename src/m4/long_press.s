@@ -5,7 +5,7 @@
 @ functions itself (Hold values 10..15): as Stomp it toggles the blocks assigned to MIDI CC 20..24
 @ (Bypass Assign > MIDI In, where they read FS6..FS10 under the label FootswIn), GlobalEQ opens Global EQ, and any other function
 @ runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner.
-@ MIDI CC 20..24 press FS6..FS10 once per message, whatever the value, as CC 49..53 press FS1..FS5 (lp_midi_cc).
+@ MIDI CC 20..24 press FS6..FS10 once per message, whatever the value, as CC 49..53 press a latching FS1..FS5 (lp_midi_cc).
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
