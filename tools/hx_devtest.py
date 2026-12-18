@@ -632,7 +632,7 @@ def t_tuner(u):
 def t_long_press(u):
     u.global_settings('Footswitches')
     try:
-        u.page_to('FS1 Hold')
+        u.page_to(hold_label(1))
         u.page_to('FS6')
         knob = label_knob(u, re.compile(r'^(hold|holdtime|timehold)$'))
         values = ('0.4 s', '0.5 s', '0.6 s', '0.7 s', '0.8 s', '0.9 s', '1.0 s')
@@ -663,6 +663,11 @@ def foot_tap(u, fs, settle=SETTLE):
     u.s.wait(hx_input.CLICK_S)
     i.send(i.key(fs, hx_input.RELEASE), i.key(fs, hx_input.RELEASED), i.key(fs, hx_input.RELEASE, 'touch'))
     u.s.wait(settle)
+
+
+def hold_label(n):
+    """FS n Hold's label line, normalised: Vision reads FS1's 1 as T, I, l or | (FSTHold)."""
+    return re.compile(rf'fs{"[1til|]" if n == 1 else n}hold$')
 
 
 def label_knob(u, label, steps=6):
@@ -756,7 +761,7 @@ def t_global_eq(u):
     tap = int(tap.cx // (hm.W / 3)) if tap else None
     fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
-    knob = label_knob(u, f'FS{fs[2]} Hold')
+    knob = label_knob(u, hold_label(int(fs[2])))
     hold_was = u.dial(knob, 'FS6', holds)
     fn = label_knob(u, 'FS6')
     fn_was = own_value(u, fn)
@@ -804,55 +809,12 @@ def t_global_eq(u):
     finally:
         u.home()
         u.global_settings('Footswitches')
-        u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
+        u.dial(label_knob(u, hold_label(int(fs[2]))), hold_was, holds)
         fn = label_knob(u, 'FS6')
         if norm(fn_was) == norm(long_press.FUNCTIONS[0].values[1].decode()):
             u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp 6
         else:
             step_to(u, fn, fn_was, -1)
-        u.home()
-
-
-@case('hold_blink', 'Long press blink: a hold that presses FS6 blinks the held footswitch\'s ring (0xceff6a) at most twice, then '
-                    'gives the ring back')
-def t_hold_blink(u):
-    from features import long_press
-    holds = [v.decode() for v in long_press.HOLDS[0].choices]
-    stomp = long_press.FUNCTIONS[0].values[1].decode()
-    u.home()
-    tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
-    tap = int(tap.cx // (hm.W / 3)) if tap else None
-    fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
-    k = int(fs[2]) - 1
-    u.global_settings('Footswitches')
-    hold_was = u.dial(label_knob(u, f'FS{fs[2]} Hold'), 'FS6', holds)
-    fn = label_knob(u, 'FS6')
-    fn_was = own_value(u, fn)
-    try:
-        if norm(fn_was) != norm(stomp):
-            u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp 6
-        u.home()
-        for _ in range(2):                      # twice, so the blocks on FS6 end as they were
-            before = u.leds()[k]
-            seen = []
-
-            def look():
-                end = time.monotonic() + 0.8
-                while time.monotonic() < end:
-                    seen.append(u.leds()[k][0])
-            foot_hold(u, fs, seconds=1.3, look=look)
-            lit = sum(1 for i, c in enumerate(seen) if c == 0xceff6a and (i == 0 or seen[i - 1] != c))
-            if not 1 <= lit <= 2:
-                raise Fail(f'{fs}\'s ring lit the blink colour {lit} times in {len(seen)} frames: {[hex(c) for c in seen]}')
-            after = u.leds()[k]
-            if after != before:
-                raise Fail(f'{fs}\'s ring is {after} after the blink, {before} before')
-    finally:
-        u.home()
-        u.global_settings('Footswitches')
-        u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
-        if norm(fn_was) != norm(stomp):
-            step_to(u, label_knob(u, 'FS6'), fn_was, -1)
         u.home()
 
 

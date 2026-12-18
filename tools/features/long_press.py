@@ -1,8 +1,8 @@
 """Long press: holding a stomp footswitch 1..5 (FS1..FS3 outside Preset and Snapshot mode, FS4/FS5 in every mode) for Hold
 Time (1 s by default) opens the tuner, presses FS4/FS5, presses a virtual footswitch FS6..FS10 or runs PresetUp, PresetDn,
-SnpshtUp, SnpshtDn, FS Mode> or GlobalEQ itself; a tap still toggles its blocks, on release (src/m4/long_press.s). FS6..FS10 Function give each virtual
-footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24, and GlobalEQ opens Global EQ.
-Hold Time sets when every footswitch hold fires, stock ones too; a hold action that lands blinks its switch's ring twice."""
+SnpshtUp, SnpshtDn, FS Mode> or GlobalEQ itself; a tap still toggles its blocks, on release (src/m4/long_press.s). FS6..FS10
+Function give each virtual footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24,
+and GlobalEQ opens Global EQ. Hold Time sets when every footswitch hold fires, stock ones too."""
 from dataclasses import replace
 
 from features import Setting, more_snapshots
@@ -57,22 +57,9 @@ LABEL = 0x28dc63d0
 LABEL_CALLS = ((0x28dbb6c2, 'lp_label_redraw'), (0x28dbbce6, 'lp_label_refresh'))
 # The key task's hold compare (add r0,r7; cmp r0,r8 with r8 0xf423f, 1 s): a bl to lp_hold_cmp, so footswitch codes 12..16 use Hold Time.
 HOLD_CMP, HOLD_CMP_STOCK, HOLD_LIMIT = 0x28db8c66, bytes.fromhex('38444045'), 0x28db8ed0
-# The blink: the LED task's 1 ms sleep is its clock; the ring driver's colour and mode setters and stores (LEDs 0..2, FS1..FS3).
-LED_TICK_CALL, LED_SLEEP = 0x28db7f44, 0x28e24c58
-LED_DRIVER = dict(LED_COLOUR=0x28db81fd, LED_MODE=0x28db8261, LED_COLOURS=0x281f35e0, LED_MODES=0x281f35f8, CLOCK=0x28da6459,
-                  LED_MUTEX=0x281f35ec, LED_LOCK=0x28e249a1, LED_UNLOCK=0x28e24a31, LED_SEND=0x28d98f75)
-LED_CHECKS = (
-    (0x28db81fc, '10b5 82b0 0228', 'the ring colour setter'),
-    (0x28db8254, 'ec351f28 e0351f28 f8351f28', 'the ring colour setter\'s lock and stores'),
-    (0x28db820e, '6cf0c7fb', 'the ring colour setter\'s lock call'),
-    (0x28db824e, 'e0f791fe', 'the ring colour setter\'s send, made holding the lock'),
-    (0x28db8238, '6cf0fabb', 'the ring colour setter\'s unlock'),
-    (0x28db8260, '0228 16d8 0329', 'the ring mode setter'),
-    (0x28da6458, '0120 fdf7a7b9', 'the µs clock'),
-)
 
 XL_HANDLER, XL_HANDLER_STOCK = 0x28dd9c08, bytes.fromhex('2de9f043')
-# The XL key task's hold compare, the same instructions as the HX Stomp's; its footswitches are codes 17..26. No blink on the XL yet.
+# The XL key task's hold compare, the same instructions as the HX Stomp's; its footswitches are codes 17..26.
 XL_HOLD_CMP, XL_HOLD_LIMIT, XL_FS1_CODE = 0x28dbbd8e, 0x28dbbff8, 17
 XL_LISTENER = 0x28ddb358
 XL_MIDI_IN_FIRST, XL_MIDI_IN_STOCK = 0x28dbf358, bytes.fromhex('042225f0c5fe')
@@ -98,30 +85,25 @@ XL_STOCK_CHECKS = (
 )
 
 
-def hold_time_inc(first_code, codes, leds, driver):
-    return (f'.equ HOLD_FIRST_CODE, {first_code}\n.equ HOLD_CODES, {codes}\n.equ BLINK_LEDS, {leds}\n'
-            + ''.join(f'.equ {k}, {v:#x}\n' for k, v in driver.items()))
+def hold_time_inc(first_code, codes):
+    return f'.equ HOLD_FIRST_CODE, {first_code}\n.equ HOLD_CODES, {codes}\n'
 
 
 def long_press_inc(layout=pm.STOMP_MENU):
     first = 9 if layout.base == pm.XL_MENU.base else 6
     functions = ', '.join(str(FUNCTIONS[0].values.index(v)) for v in DIRECT)
     return (f'.equ VIRTUAL_FIRST, {first}\n.equ DIRECT_FIRST, {VALUES.index(DIRECT[0])}\n'
-            f'.macro DIRECT_FUNCTIONS\n    .byte {functions}\n.endm\n' + hold_time_inc(FS1_CODE, 5, 3, LED_DRIVER))
+            f'.macro DIRECT_FUNCTIONS\n    .byte {functions}\n.endm\n' + hold_time_inc(FS1_CODE, 5))
 
 
-def apply_hold_time(p, m, cmp_site=HOLD_CMP, limit=HOLD_LIMIT, blink=True):
+def apply_hold_time(p, m, cmp_site=HOLD_CMP, limit=HOLD_LIMIT):
     p.expect(cmp_site, HOLD_CMP_STOCK, 'the key task\'s hold compare')
     p.expect(limit, (0xf423f).to_bytes(4, 'little'), 'the key task\'s 1 s hold limit')
     p.put(cmp_site, pm.bl(cmp_site, m['lp_hold_cmp']), 'the key task\'s hold compare')
-    if blink:
-        for site, stock, what in LED_CHECKS:
-            p.expect(site, bytes.fromhex(stock), what)
-        p.chain_bl(LED_TICK_CALL, LED_SLEEP, after=m['lp_blink_tick'])
 
 
 def xl_long_press_inc(snapshot_cc69=0):
-    return f'.equ XL_SNAP_CC69, {(snapshot_cc69 | 1) if snapshot_cc69 else 0:#x}\n' + hold_time_inc(XL_FS1_CODE, 10, 0, {})
+    return f'.equ XL_SNAP_CC69, {(snapshot_cc69 | 1) if snapshot_cc69 else 0:#x}\n' + hold_time_inc(XL_FS1_CODE, 10)
 
 
 def apply_xl(p):
@@ -140,7 +122,7 @@ def apply_xl(p):
         if site == 0x28dbed8a:
             symbol = 'vfs_label_refresh'
         p.own_call(site, stock, what, module[symbol])
-    apply_hold_time(p, module, XL_HOLD_CMP, XL_HOLD_LIMIT, blink=False)
+    apply_hold_time(p, module, XL_HOLD_CMP, XL_HOLD_LIMIT)
 
 
 def apply(p):
