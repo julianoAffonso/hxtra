@@ -36,7 +36,6 @@ HOME_ROWS = (110, 3)                # bottom row and height: over the footswitch
 EDIT_ROWS = (128, 5)                # over GR's Middle band (to row 127), under the second path's blocks (from row 137)
 REQUEST_MS, STALE_MS = 25, 250      # repaints at most this often; no new window for this long darkens the meters
 DECAY_Q8 = 38                       # 30 dB/s: 0.15 of a 5 dB segment each REQUEST_MS, in 1/256 segments
-HOLD_MS = 1500
 
 
 def threshold(db):
@@ -91,7 +90,7 @@ def inc(meter=None):
     shown, layout = (meter['data'] + gr.SHOWN, meter['data'] + gr.LAYOUT) if meter else (0, 0)
     values = {'IO_TAG': TAG, 'IO_WORD': 4 * WORD, 'SEG_W': SEG_W, 'PITCH': PITCH, 'X_IN': X[0], 'X_OUT': X[1],
               'HOME_ROW': HOME_ROWS[0], 'HOME_H': HOME_ROWS[1], 'EDIT_ROW': EDIT_ROWS[0], 'EDIT_H': EDIT_ROWS[1],
-              'REQUEST_MS': REQUEST_MS, 'STALE_MS': STALE_MS, 'DECAY_Q8': DECAY_Q8, 'HOLD_MS': HOLD_MS,
+              'REQUEST_MS': REQUEST_MS, 'STALE_MS': STALE_MS, 'DECAY_Q8': DECAY_Q8,
               'UNLIT': rgb565(UNLIT), 'CUR_REF': CUR_REF, 'TENTHS': f32(100 * 0.30102999566398120), 'OFFSET': f32(offset_tenths()),
               'LG0': f32(LG[0]), 'LG1': f32(LG[1]), 'LG2': f32(LG[2]), 'LG3': f32(LG[3]),
               'GEO_BARS': PITCH | SEG_W << 8 | X[0] << 16 | X[1] << 24,

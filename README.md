@@ -132,7 +132,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *Global Settings › Displays, page 3*
 
-- Two peak meters side by side, the input on the left and the Main output on the right, each 16 segments from −75 to 0 dBFS in 5 dB steps: green, yellow from −15 dBFS, red at 0 dBFS (a full-scale sample). A bar jumps up at once and falls at 30 dB a second; the highest segment it reached stays lit for 1.5 seconds.
+- Two peak meters side by side, the input on the left and the Main output on the right, each 16 segments from −75 to 0 dBFS in 5 dB steps: green, yellow from −15 dBFS, red at 0 dBFS (a full-scale sample). A bar jumps up at once and falls at 30 dB a second, with no peak hold.
 - **I/O Meters** (Off, Home, Edit, Both): where they show: just under the line across the middle of the Home screen, between the blocks and the knobs in the Edit view, or both. Off to start with.
 - **I/O Number** (Off, Live, Max 10s): each side's loudness beside its meter, in LUFS as ITU-R BS.1770 measures it (K-weighted, over the last 400 ms). Live, or the loudest of the last 10 seconds, which starts again when you change preset; below −70 it shows --.-. In the Edit view the meters get shorter to make room. Off to start with.
 - Input is what reaches the Input block, before its gate; output is the Main output as USB 1/2 record it, before Global EQ and the volume knob.

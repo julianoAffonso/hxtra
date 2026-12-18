@@ -1,7 +1,7 @@
 """src/m4/io_meter.s in unicorn. The frame handler takes a new window (words 219..224: tag and count, input peak, output peak,
 the XOR of the others, output's and input's K-weighted sums, each with its halfwords swapped) into a ring and the sums into a
 16-window history; the LED task's 1 ms tick turns the ring into bars every 25 ms, rising at
-once, falling 30 dB/s, the peak segment held 1.5 s, dark after 250 ms without a window, and asks for a repaint when what the view
+once and falling 30 dB/s, with no peak hold, dark after 250 ms without a window, and asks for a repaint when what the view
 showing would draw differs from what was drawn; the paints read the setting, draw the segments into the framebuffer and put back
 what they covered. With I/O Number on, the paint also works out the 400 ms loudness and the loudest 100 ms of the last 10 s
 into the texts. The tick runs on the LED task's 256 B stack, so it reads no setting and stays shallow."""
@@ -24,8 +24,8 @@ LIST_A, LIST_B = 0x281f35b8, 0x281f3d2c
 HOME, EDIT_A, EDIT_B, OTHER = 0x2812a05c, 0x28128270, 0x281282f8, 0x28128000
 OFF, V_HOME, V_EDIT, BOTH = 0, 1, 2, 3
 LIVE_N, MAX_N = 1, 2                # I/O Number's values
-MS, LASTREQ, SEQ, HEARD, W, R, LVL, PEAK, PEAKT, WANT, MODE, DRAWN, HELD, VIEW = (
-    0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 52, 56, io.HELD, 64)
+MS, LASTREQ, SEQ, HEARD, W, R, LVL, WANT, MODE, DRAWN, HELD, VIEW = (
+    0, 4, 8, 12, 16, 20, 24, 48, 52, 56, io.HELD, 64)
 NMODE, NQ = 68, 88
 STACK_TOP = 0x28f00000              # tests/m4emu.py's
 # The tick's own frames at most (24 B, then meter's 12), the stock REDRAW's 40 B under it: 64 B, so the LED task's worst stays the
@@ -117,7 +117,7 @@ class IO:
 
     def want(self):
         w = self.data(WANT)
-        return [(w >> s & 0xff, w >> s + 8 & 0xff) for s in (0, 16)]
+        return [w & 0xff, w >> 16 & 0xff]
 
     def paint(self, view):
         if view == V_HOME:
@@ -140,16 +140,16 @@ class IO:
 
 
 def drawn(background, view, state, narrow=False):
-    """The screen io_meter.s draws over background: state [(bar, held), (bar, held)] or None for nothing; narrow: Edit's bars
+    """The screen io_meter.s draws over background: state [input's bar, output's] or None for nothing; narrow: Edit's bars
     beside I/O Number."""
     out = bytearray(background)
     if state is None:
         return bytes(out)
     row, h = io.HOME_ROWS if view == V_HOME else io.EDIT_ROWS
     seg_w, pitch, xs = io.NARROW if narrow else (io.SEG_W, io.PITCH, io.X)
-    for x0, (bar, held) in zip(xs, state):
+    for x0, bar in zip(xs, state):
         for k in range(io.SEGMENTS):
-            c = io.rgb565(io.colour(k)) if k < bar or k + 1 == held else io.rgb565(io.UNLIT)
+            c = io.rgb565(io.colour(k)) if k < bar else io.rgb565(io.UNLIT)
             for x in range(x0 + pitch * k, x0 + pitch * k + seg_w):
                 for y in range(row, row + h):
                     struct.pack_into('<H', out, 2 * (240 * x + y), c)
@@ -190,7 +190,7 @@ def test_the_frame_notes_when_it_came(u):
     assert u.data(HEARD) == 1234
 
 
-# The tick: bars, decay, hold, the dark
+# The tick: bars, decay, the dark
 
 def test_the_tick_looks_every_25_ms(u):
     u.frame(0.5, 0.25)
@@ -228,7 +228,7 @@ def test_the_paint_reads_the_settings(u):
 def test_bars_are_the_segments_the_peaks_reach(u, pin, pout):
     u.frame(pin, pout)
     u.request()
-    assert u.want() == [(bars(pin), bars(pin)), (bars(pout), bars(pout))]
+    assert u.want() == [bars(pin), bars(pout)]
     assert (bars(10 ** (-19.5 / 20)), bars(1.0), bars(10 ** (-74 / 20))) == (12, 16, 1)
 
 
@@ -237,19 +237,17 @@ def test_the_loudest_window_since_the_last_look(u):
     u.frame(0.9, 0.1)
     u.frame(0.2, 0.2)
     u.request()
-    assert u.want() == [(bars(0.9), bars(0.9))] * 2
+    assert u.want() == [bars(0.9)] * 2
 
 
-def test_bars_fall_at_30_db_a_second_and_the_peak_holds(u):
+def test_bars_fall_at_30_db_a_second(u):
     u.frame(10 ** (-19.5 / 20), 0.0)
     u.request()
     for n in range(1, 61):
         u.frame(0.0, 0.0)
         u.request()
         lvl = max(0, 12 * 256 - io.DECAY_Q8 * n)
-        bar = (lvl + 255) // 256
-        held = 12 if io.REQUEST_MS * n < io.HOLD_MS else bar
-        assert u.want()[0] == (bar, held), n
+        assert u.want()[0] == (lvl + 255) // 256, n
 
 
 def test_a_louder_window_lifts_the_bar_at_once(u):
@@ -257,7 +255,7 @@ def test_a_louder_window_lifts_the_bar_at_once(u):
     u.request()
     u.frame(10 ** (-10 / 20), 0.0)
     u.request()
-    assert u.want()[0] == (bars(10 ** (-10 / 20)),) * 2
+    assert u.want()[0] == bars(10 ** (-10 / 20))
 
 
 def test_no_window_for_250_ms_darkens_the_meters(u):
@@ -265,9 +263,9 @@ def test_no_window_for_250_ms_darkens_the_meters(u):
     u.request()
     for n in range(1, io.STALE_MS // io.REQUEST_MS - 1):      # the window came 25 ms before the first look
         u.request()
-        assert u.want()[0][0] > 0, n
+        assert u.want()[0] > 0, n
     u.request()
-    assert u.want() == [(0, 0), (0, 0)]
+    assert u.want() == [0, 0]
 
 
 # The repaint
@@ -320,34 +318,34 @@ def test_home_draws_both_meters_between_the_labels_and_the_divider(u):
     u.frame(10 ** (-19.5 / 20), 1.0)
     u.request()
     u.paint(V_HOME)
-    assert u.screen() == drawn(u.background, V_HOME, [(12, 12), (16, 16)])
+    assert u.screen() == drawn(u.background, V_HOME, [12, 16])
     assert u.px(io.X[0], io.HOME_ROWS[0]) == io.rgb565(io.GREEN) and u.px(io.X[1] + 15 * io.PITCH, 111) == io.rgb565(io.RED)
 
 
-def test_the_held_segment_shows_above_the_bar(u):
-    u.frame(10 ** (-19.5 / 20), 0.0)
+def test_no_segment_above_a_falling_bar_is_lit(u):
+    """No peak hold: as a bar falls, every segment from it up is unlit, so no dark segment ever sits under a lit one."""
+    u.frame(10 ** (-19.5 / 20), 1.0)
     u.request()
-    for _ in range(20):
+    u.paint(V_HOME)
+    for n in range(1, 40):
         u.frame(0.0, 0.0)
         u.request()
-    bar, held = u.want()[0]
-    assert held == 12 and bar < 12
-    u.paint(V_HOME)
-    assert u.screen() == drawn(u.background, V_HOME, [(bar, 12), (0, 0)])
-    assert u.px(io.X[0] + 11 * io.PITCH, io.HOME_ROWS[0]) == io.rgb565(io.GREEN)
-    assert u.px(io.X[0] + bar * io.PITCH, io.HOME_ROWS[0]) == io.rgb565(io.UNLIT)
+        u.paint(V_HOME)
+        bars_now = u.want()
+        assert u.screen() == drawn(u.background, V_HOME, bars_now), n
+        for x0, bar in zip(io.X, bars_now):
+            lit = [u.px(x0 + k * io.PITCH, io.HOME_ROWS[0]) != io.rgb565(io.UNLIT) for k in range(io.SEGMENTS)]
+            assert lit == [k < bar for k in range(io.SEGMENTS)], n
 
 
 def test_a_falling_bar_and_off_put_back_what_was_there(u):
     for peak in (1.0, 10 ** (-30 / 20)):
         u.frame(peak, peak)
-        u.data(PEAK, 0)
-        u.data(PEAK + 4, 0)
         u.data(LVL, 0)
         u.data(LVL + 4, 0)
         u.request()
         u.paint(V_HOME)
-    assert u.screen() == drawn(u.background, V_HOME, [(10, 10), (10, 10)])
+    assert u.screen() == drawn(u.background, V_HOME, [10, 10])
     u.mode = OFF
     u.paint(V_HOME)
     assert u.screen() == u.background
@@ -390,7 +388,7 @@ def test_edit_draws_over_the_gr_band(u):
     u.frame(0.5, 0.05)
     u.request()
     u.paint(V_EDIT)
-    want = drawn(u.background, V_EDIT, [(bars(0.5),) * 2, (bars(0.05),) * 2])
+    want = drawn(u.background, V_EDIT, [bars(0.5), bars(0.05)])
     assert u.screen() == want
     u.paint(EDIT_A)
     assert u.screen() == want, 'the bottom half paints it again the same'
@@ -421,7 +419,7 @@ def test_a_change_of_view_leaves_the_old_views_pixels(u):
     u.m.write(FB, fresh)
     u.views(EDIT_A)
     u.paint(V_EDIT)
-    assert u.screen() == drawn(fresh, V_EDIT, [(bars(0.5),) * 2] * 2)
+    assert u.screen() == drawn(fresh, V_EDIT, [bars(0.5)] * 2)
 
 
 @pytest.mark.parametrize('shown, layout, yields', [
@@ -434,10 +432,10 @@ def test_home_gives_way_to_a_gr_middle_band_over_its_rows(u, shown, layout, yiel
     u.request()
     u.paint(V_HOME)
     home = u.screen()
-    assert home == (u.background if yields else drawn(u.background, V_HOME, [(bars(0.5),) * 2] * 2))
+    assert home == (u.background if yields else drawn(u.background, V_HOME, [bars(0.5)] * 2))
     u.views(EDIT_A)
     u.paint(V_EDIT)
-    assert u.screen() == drawn(home, V_EDIT, [(bars(0.5),) * 2] * 2), 'the Edit view never gives way'
+    assert u.screen() == drawn(home, V_EDIT, [bars(0.5)] * 2), 'the Edit view never gives way'
 
 
 # I/O Number
@@ -558,7 +556,7 @@ def test_edit_bars_narrow_only_beside_the_number(m4emu, number, narrow):
     u.frame(1.0, 1.0)
     u.request()
     u.paint(V_EDIT)
-    assert u.screen() == drawn(u.background, V_EDIT, [(16, 16), (16, 16)], narrow)
+    assert u.screen() == drawn(u.background, V_EDIT, [16, 16], narrow)
 
 
 def test_home_bars_stay_wide_beside_the_number(m4emu):
@@ -566,7 +564,7 @@ def test_home_bars_stay_wide_beside_the_number(m4emu):
     u.frame(1.0, 1.0)
     u.request()
     u.paint(V_HOME)
-    assert u.screen() == drawn(u.background, V_HOME, [(16, 16), (16, 16)])
+    assert u.screen() == drawn(u.background, V_HOME, [16, 16])
 
 
 def test_turning_the_number_on_redraws_edit_from_its_own_paint(m4emu):
@@ -579,4 +577,4 @@ def test_turning_the_number_on_redraws_edit_from_its_own_paint(m4emu):
     u.m.write(FB, u.background)
     u.number = LIVE_N
     u.paint(V_EDIT)
-    assert u.screen() == drawn(u.background, V_EDIT, [(16, 16), (16, 16)], True)
+    assert u.screen() == drawn(u.background, V_EDIT, [16, 16], True)

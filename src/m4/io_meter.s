@@ -21,9 +21,7 @@
 .equ W, 16                          @ windows the frame handler put in ring
 .equ R, 20                          @ windows the tick took from it
 .equ LVL, 24                        @ input, output: the bar in 1/256 segments
-.equ PEAK, 32                       @ input, output: the held segment count
-.equ PEAKT, 40                      @ input, output: MS when it was set
-.equ WANT, 48                       @ input bar | hold << 8, output's << 16
+.equ WANT, 48                       @ input bar | output's << 16; 32..47 free
 .equ MODE, 52                       @ the setting, as the last paint read it
 .equ DRAWN, 56                      @ what the last paint drew: WANT | bit 31, 0 for nothing
 .equ VIEW, 64                       @ the view that drew it, bit 8 for the narrow Edit bars; HELD is 60
@@ -151,7 +149,7 @@ io_tick:                            @ after the LED task's 1 ms sleep: its stack
     blx r3
 9:  pop {r4-r8, pc}
 
-meter:                              @ r0 a peak, r1 0 input or 4 output, r4 io_data, r7 ms since a window -> r0 bar | hold << 8
+meter:                              @ r0 a peak, r1 0 input or 4 output, r4 io_data, r7 ms since a window -> r0 the bar
     push {r5, r6, lr}
     add r5, r4, r1
     cmp r7, #STALE_MS
@@ -175,28 +173,9 @@ meter:                              @ r0 a peak, r1 0 input or 4 output, r4 io_d
     str r0, [r5, #LVL]
     adds r0, #255
     lsrs r0, r0, #8
-    ldr r1, [r5, #PEAK]
-    ldr r2, [r4, #MS]
-    cmp r6, r1
-    blo 3f
-    mov r1, r6
-    str r2, [r5, #PEAKT]
-    b 4f
-3:  ldr r3, [r5, #PEAKT]
-    subs r3, r2, r3
-    movw r2, #HOLD_MS
-    cmp r3, r2
-    it hs
-    movhs r1, r0                    @ held long enough: down to the bar
-4:  cmp r1, r0
-    it lo
-    movlo r1, r0
-    str r1, [r5, #PEAK]
-    orr.w r0, r0, r1, lsl #8
     pop {r5, r6, pc}
 8:  movs r0, #0                     @ no window lately: dark
     str r0, [r5, #LVL]
-    str r0, [r5, #PEAK]
     pop {r5, r6, pc}
 
 current:                            @ -> r0 the view showing: V_HOME, V_EDIT or 0
@@ -345,15 +324,10 @@ seg:
     lsls r0, r0, #4
     lsr.w r1, r7, r0
     and r2, r1, #0x1f               @ the bar
-    ubfx r1, r1, #8, #5             @ the held segment count
     and r0, r4, #15
     movw r3, #UNLIT
     cmp r0, r2
-    blo lit
-    adds r2, r0, #1
-    cmp r2, r1
-    bne have
-lit:
+    bhs have
     adr.w r3, colours
     ldrh.w r3, [r3, r0, lsl #1]
 have:
