@@ -833,7 +833,7 @@ bwidget:
     ldr r1, [r6, #0x10]
     subs r5, r0, r1                 @ a rectangle fills rows y - h .. y - 1 (gr.py middle_rows)
     str r5, [sp, #8]
-    subs r5, #BAND_THICK            @ the take reaches the breathing line's strips, from y - h - 4 to y
+    sub.w r5, r0, #2 + BAND_THICK   @ the take reaches the breathing line's strips, from y - 6 to y, under a 1-row widget too
 brow:
     cmp r5, #BAND_ROW
     blt bnextrow

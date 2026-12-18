@@ -612,8 +612,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': '36956e6fee1a7bf3dfada76842526a17',
-    'HX_GR HX_CLICK': '49e6625629fec33b837847523a86f02c',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': 'cdbc1fd01fa750a50e499ff156a022c5',
+    'HX_GR HX_CLICK': '13731f638c2c32c853015d8ee68f3926',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -1792,8 +1792,12 @@ def text_rect(x, top, anchor, text):
 
 
 def with_text(e):
-    """Stub the stock text widget as the firmware's: the setters store; draw writes the text's ink (never black)."""
+    """Stub the stock text widget as the firmware's: the setters store; draw writes the text's ink (never black). Once: a second
+    call only starts the record afresh."""
     e.widget, e.calls = {}, []
+    if getattr(e, 'text_stubbed', False):
+        return e
+    e.text_stubbed = True
 
     def call(name):
         def run(m):
@@ -2039,19 +2043,21 @@ EDIT_LINE = 0x281f7204                                  # the Edit view's middle
 
 def middle_line(e, home_view=False):
     """Show the view's middle line as the stock paint leaves it, its widgets visible and their rows y - h .. y - 1 filled in their
-    colours; the screen with it becomes the stock screen. -> {(x, y): pixel} of the line."""
+    colours, the rows from y - 6 to y around it black as on the unit (the breathing line's strips go there); the screen with it
+    becomes the stock screen. -> {(x, y): pixel} of the line."""
     if home_view:
         widgets = [DIVIDER + 0x1c * k for k in range(4)]
     else:
         widgets = [EDIT_LINE, EDIT_LINE + 0x1c]
         e.m.write(EDIT_LINE, struct.pack('<5I', 0xe6d632, 0, 120, 80, 2))     # rows 118..119, as on the unit
         e.m.write(EDIT_LINE + 0x1c, struct.pack('<5I', 0x625910, 80, 120, 240, 1))
-    px = {}
+    px, dark = {}, set()
     for w in widgets:
         e.m.write(w + 0x15, b'\x01')
         c, x, y, wd, h = struct.unpack('<5I', e.m.read(w, 20))
         px |= {(x + dx, y - 1 - dy): rgb565(c) for dx in range(wd) for dy in range(h)}
-    e.pattern = paint_px(e.screen(), px)
+        dark |= {(x + dx, row) for dx in range(wd) for row in range(y - 6, y + 1)}
+    e.pattern = paint_px(paint_px(e.screen(), dict.fromkeys(dark - px.keys(), 0)), px)
     e.m.write(FB, e.pattern)
     return px
 
