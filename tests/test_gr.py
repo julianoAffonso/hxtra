@@ -1719,7 +1719,9 @@ def test_edit_small_keeps_what_a_stock_paint_drew_under_it(m4emu):
 NUMBER = 0x20000 | 0x40 | 0x20 | 0x10                   # Small's places, Number, the readout alone, the readout shown
 TEXT_CALLS = {getattr(dsp_meter.STOMP, 'text_' + k) & ~1: k for k in ('init', 'pos', 'anchor', 'font', 'color', 'set', 'visible',
                                                                        'erase', 'draw')}
-INK = 0xfffe                                            # what the fake draw writes, white as the font draws
+TEXT_COLOR = 0xf0f8f8                                   # off-white: never what the stock paints, as the box's black
+INK = 0xffde                                            # the font's white ANDed with it, as the fake draw writes
+BOX_BLACK = 0x0020                                      # the box's black: 1/63 green, never what the stock paints
 
 
 def number(tenths):
@@ -1773,7 +1775,7 @@ def with_text(e):
             elif name == 'draw':
                 x, y, wd, h = text_rect(*w['pos'], w['anchor'], w['text'])
                 for dx in range(wd):
-                    m.write(FB + 2 * (240 * (x + dx) + y), struct.pack('<H', INK) * h)
+                    m.write(FB + 2 * (240 * (x + dx) + y), struct.pack('<H', rgb565(w['color'])) * h)
         return run
 
     for at, name in TEXT_CALLS.items():
@@ -1786,15 +1788,15 @@ def numbered(m4emu):
 
 
 def shows_text(e, pos, dir_, text):
-    """The text in the knob values' font, white, anchored at its place; the rest of the box black."""
+    """The text in the knob values' font, off-white, anchored at its place; the rest of the box the box's black."""
     x, top, anchor = text_at(pos, dir_)
     w = e.widget
-    assert (w['text'], w['pos'], w['anchor'], w['font'], w['color'], w['visible']) == (text, (x, top), anchor, 1, 0xffffff, 1)
+    assert (w['text'], w['pos'], w['anchor'], w['font'], w['color'], w['visible']) == (text, (x, top), anchor, 1, TEXT_COLOR, 1)
     tx, ty, tw, th = text_rect(x, top, anchor, text)
     (bx, by, bw, bh), = box_rect(pos, dir_)
     for px in range(bx, bx + bw):
         for py in range(by, by + bh):
-            assert e.px(px, py) == (INK if tx <= px < tx + tw and ty <= py < ty + th else 0), (px, py)
+            assert e.px(px, py) == (INK if tx <= px < tx + tw and ty <= py < ty + th else BOX_BLACK), (px, py)
 
 
 def test_number_takes_the_text_widget_calls_from_dsp_meter():
@@ -1923,6 +1925,32 @@ def test_number_box_keeps_what_a_stock_paint_drew_under_it(m4emu):
     e.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, thk=0)
     e.paint()
     assert e.screen() == e.pattern
+
+
+@pytest.mark.parametrize('under', [0, 0xffff])
+def test_number_box_forgets_what_covered_it_for_a_while(m4emu, under):
+    """Something that covers the box for a paint (a passing screen) and goes, the stock painting black or white under the box
+    again, is not given back on a move: the box's black and its text's white are not the stock's, so that repaint reads as a
+    change."""
+    assert rgb565(TEXT_COLOR) == INK and INK != 0xffff
+    e = numbered(m4emu)
+    (x, y, w, h), = box_rect(1, 0)
+    plain = bytearray(e.pattern)
+    for dx in range(w):
+        at = 2 * (240 * (x + dx) + y)
+        plain[at:at + 2 * h] = struct.pack('<H', under) * h
+    e.pattern = bytes(plain)
+    e.m.write(FB, e.pattern)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=3)
+    e.paint()
+    for fill in (0x2925, under):
+        for dx in range(w):
+            e.m.write(FB + 2 * (240 * (x + dx) + y), struct.pack('<H', fill) * h)
+        e.paint()
+    shows_text(e, 1, 0, number(tenths(e)))
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=3, thk=3)
+    e.paint()
+    assert all(e.px(x + dx, y + dy) == under for dx in range(w) for dy in range(h)), 'no ghost of the cover'
 
 
 def test_a_view_change_forgets_the_number_box(m4emu):

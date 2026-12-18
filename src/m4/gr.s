@@ -32,6 +32,7 @@
 .equ NBOX_W, 86                     @ "-88.8dB" is 83 px with its 3 px trailing spacing
 .equ NBOX_H, 22                     @ the font's 21 px cell, either reading of the anchor's top row
 .equ NFONT, 1                       @ hx21_regularFont, the knob values'
+.equ NBLACK, 0x20                    @ the box's black, a green no eye sees: a stock repaint to black under it reads as a change
 .thumb_func
 frame:                              @ r1 the frame
     push {r0-r7, lr}
@@ -982,8 +983,8 @@ numon:                              @ r4 a Number layout, r11 the framebuffer: t
     ldr r3, =GR_TEXT_FONT
     blx r3
     mov r0, r7
-    mvn r1, #0xff000000
-    ldr r3, =GR_TEXT_COLOR          @ white, as the knob values
+    ldr r1, =0xf0f8f8
+    ldr r3, =GR_TEXT_COLOR          @ off-white (0xffde), so a stock repaint to white under the text reads as a change
     blx r3
 nmade:
     mov r0, r7
@@ -1101,6 +1102,10 @@ xblank:
     strh r0, [r1]
     b xnext
 xkeep:
+    cbnz r0, xkept
+    movs r0, #NBLACK
+    strh r0, [r1]
+xkept:
     strh r0, [r7]
 xnext:
     adds r1, #2
