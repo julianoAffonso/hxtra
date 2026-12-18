@@ -1583,6 +1583,18 @@ def test_a_set_edit_buffer_that_goes_back_to_bank_b_posts_select_s_0x2102_once(m
     assert mgr.data(REPOST) == 0
 
 
+@pytest.mark.parametrize('cur', [0, 1, 2])
+def test_a_set_edit_buffer_that_goes_back_to_bank_b_sends_its_bank_b_value(mgr, cur):
+    """The cross back is a load's end's, so its select runs under CROSSING and CC 69 out sends 3..5; a failed one sends none."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    mgr.press(0)
+    mgr.cc69_sent()
+    written_back(mgr, cur=cur)
+    assert mgr.cc69_sent() == [cur + 3]
+    written_back(mgr, cur=cur, result=-1)
+    assert mgr.cc69_sent() == []
+
+
 def test_a_set_edit_buffer_that_fails_stays_in_bank_a(mgr):
     """0x28df1fa4's result below 0: the preset is not whole, so nothing crosses; bank B stays the preset's, waiting."""
     load_file_with_bank_b(mgr, bank_b_records())
