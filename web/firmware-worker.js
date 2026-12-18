@@ -164,7 +164,6 @@ var SOURCES = [
   "src/m4/tap_color.s",
   "src/m4/tap_command.s",
   "src/m4/tuner.s",
-  "src/m4/tuner_xl.s",
   "src/m4/usb_input.s",
   "src/m4/usb_monitor.s",
   "src/m4/virtual_settings.s",
