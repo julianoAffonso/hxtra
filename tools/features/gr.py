@@ -7,7 +7,7 @@ knobs, in Block 3 room that NAM's third slot would take (tools/block3.py)."""
 import types
 
 import patch_menu as pm
-from features import Setting
+from features import Setting, dsp_meter
 
 FLAG = 'HX_GR'
 WEB = 'dsp'
@@ -83,6 +83,10 @@ def profile_inc(profile):
               'GR_DSP_LOCK': profile.dsp_lock, 'GR_DSP_UNLOCK': profile.dsp_unlock}
     if profile is XL:
         values.update({'GR_VIEW_MUTEX': VIEW_MUTEX, 'GR_MUTEX_LOCK': MUTEX_LOCK, 'GR_MUTEX_UNLOCK': MUTEX_UNLOCK})
+    else:
+        values.update({f'GR_{k.upper()}': getattr(dsp_meter.STOMP, k)
+                       for k in ('text_init', 'text_pos', 'text_anchor', 'text_font', 'text_color', 'text_set', 'text_visible',
+                                 'text_draw')})
     return ''.join(f'.equ {name}, {address:#x}\n' for name, address in values.items())
 
 

@@ -11,7 +11,7 @@
 @ draw the same lights straight into the framebuffer while the selected block is a compressor the meter measures (gr.inc).
 @ Global Settings > GR Meter (HX Stomp only: an XL build assembles the lights alone): Segment Size Small draws 24 segments of 1 dB
 @ instead of the lights, on Home and in the Edit view, straight into the framebuffer after each paint; Show dB adds a -NNdb readout.
-@ Segment Size Number draws the readout alone, in tenths (-18.1db), at 3 x 3 px on a dark cell at the end of the meter's edge.
+@ Segment Size Number draws the reduction alone in tenths (-18.1dB) in the knob values' font, a text box at the end the bar fills toward.
 @ Small and Number at Middle take the view's middle line off while they show (band), as Large's lights take the divider's place.
 @ On Home the widgets draw only Large at Middle; every other meter goes into the framebuffer, which gives back what it covered.
 @ Position independent, assembled by tools/m4asm.py at build time.
@@ -21,11 +21,17 @@
 .include "gr.inc"
 .include "gr_profile.inc"
 .include "hxtra.inc"
-.equ NUMBER_SLOTS, 7 * 28 + 7       @ Number: seven characters of 4 x 7 cells, and the cell's right edge
+.equ READOUT_SLOTS, 5 * 15          @ Show dB's readout: five characters of 3 x 5 pixels
 .equ BAND_ROW, 116                  @ the band's rows 116..122 hold the middle lines (rows 117..119)
 .equ BAND_BYTES, 7 * 320 / 8        @ a bit for each band pixel taken off
-.equ EPREV_SPACE, 2 * (24 + NUMBER_SLOTS) + 2              @ a multiple of 4
+.equ EPREV_SPACE, 2 * (24 + READOUT_SLOTS) + 2              @ a multiple of 4
 .equ TAKEN, EPREV_SPACE + 46 * (0x1c + 0x28)                @ the band's bits, after nodes: from eprev, beyond an adr's reach
+.equ ESAVE_SPACE, 10 * 1200 + READOUT_SLOTS * 8
+.equ NUMW, TAKEN + BAND_BYTES + ESAVE_SPACE                 @ Number's text widget, node, text and made flag, after esave
+.equ NBOX, NUMW + 0x30 + 0x28 + 16  @ Number's box
+.equ NBOX_W, 86                     @ "-88.8dB" is 83 px with its 3 px trailing spacing
+.equ NBOX_H, 22                     @ the font's 21 px cell, either reading of the anchor's top row
+.equ NFONT, 1                       @ hx21_regularFont, the knob values'
 .thumb_func
 frame:                              @ r1 the frame
     push {r0-r7, lr}
@@ -706,6 +712,7 @@ ewant:
     str r5, [r10, #48]
 drawn:
 .if !GR_XL
+    bl numoff
     bl band
 .endif
     cbz r4, edone
@@ -714,6 +721,12 @@ drawn:
     bl slots
     str r4, [r10, #48]
 edone:
+.if !GR_XL
+    tst r4, #0x40
+    beq enonum
+    bl numon
+enonum:
+.endif
     pop {r4-r6, r10, r11, pc}
 
 .if !GR_XL
@@ -748,6 +761,9 @@ claim:                              @ r0 the view painting, 1 Edit or 2 Home; r1
     movs r0, #0
     str r0, [r10, #48]
     str r0, [r10, #68]
+    adr.w r1, eprev
+    movw r2, #NBOX
+    str r0, [r1, r2]                @ the box's pixels were the other screen's
     adr.w r1, eprev
     movs r2, #EPREV_SPACE / 4
 cforget:
@@ -863,6 +879,247 @@ bnext:
     str.w r9, [r10, #68]
 bout:
     add sp, #8
+    pop {r4-r9, pc}
+
+nplace:                             @ r4 a Number layout -> r0 the box's x, r1 its bottom row, r2 the text's x, r3 its top row, r12 its anchor
+    ubfx r12, r4, #8, #8            @ Position
+    movs r2, #1                     @ right, as the bar fills: Right, or Normal across
+    cmp r12, #2
+    it eq
+    moveq r2, #0
+    beq nside
+    cmp r12, #4
+    beq nside
+    tst r4, #0x10000
+    it ne
+    movne r2, #0
+nside:
+    cbz r2, nleft
+    movs r0, #320 - NBOX_W
+    mov.w r2, #320                  @ anchor 8: x the right edge, the text's 3 px trailing spacing inside the screen
+    b nrow
+nleft:
+    movs r0, #1
+    movs r2, #2                     @ anchor 6: x the left edge
+nrow:
+    movs r3, #127                   @ Middle: the digits' ink (rows 1..16 of the cell) centred on the middle line
+    cmp r12, #0
+    beq ntop
+    movs r3, #239
+    cmp r12, #1
+    beq ntop
+    movs r3, #NBOX_H
+    cmp r12, #3
+    beq ntop
+    tst r4, #0x10000                @ Left, Right: at the bottom, or the top in Reverse
+    it ne
+    movne r3, #239
+ntop:
+    sub.w r1, r3, #NBOX_H - 1
+    cmp r2, #2
+    ite eq
+    moveq r12, #6
+    movne r12, #8
+    bx lr
+
+nboxat:                             @ -> r0 Number's box
+    adr.w r0, eprev
+    movw r1, #NBOX
+    add r0, r1
+    bx lr
+
+numoff:                             @ r4 the layout to draw, r11 the framebuffer: the box gives back what it covered unless it stays put
+    push {r4, r5, lr}
+    bl nboxat
+    mov r5, r0
+    ldr r0, [r5, #0]
+    cbz r0, nooff
+    tst r4, #0x40
+    beq nogive
+    bl nplace
+    ldr r2, [r5, #4]
+    cmp r0, r2
+    bne nogive
+    ldr r2, [r5, #8]
+    cmp r1, r2
+    beq nooff
+nogive:
+    mov r0, r5
+    mov r1, r11
+    movs r2, #0
+    bl boxpass
+nooff:
+    pop {r4, r5, pc}
+
+numon:                              @ r4 a Number layout, r11 the framebuffer: the reduction as text in the box
+    push {r4-r8, lr}
+    bl nboxat
+    mov r7, r0
+    bl nplace
+    str r0, [r7, #4]
+    str r1, [r7, #8]
+    mov r5, r2
+    mov r6, r3
+    mov r8, r12
+    mov r0, r7
+    mov r1, r11
+    movs r2, #1
+    bl boxpass
+    ldr r3, =0x28e24971             @ the widget lock, as the stock paint takes it
+    blx r3
+    adr.w r0, eprev
+    movw r1, #NUMW
+    add r7, r0, r1                  @ the widget
+    ldr r0, [r7, #0x30 + 0x28 + 12]
+    cbnz r0, nmade
+    movs r0, #1
+    str r0, [r7, #0x30 + 0x28 + 12]
+    mov r0, r7
+    add.w r1, r7, #0x30
+    ldr r3, =GR_TEXT_INIT           @ init(widget, node)
+    blx r3
+    mov r0, r7
+    movs r1, #NFONT
+    ldr r3, =GR_TEXT_FONT
+    blx r3
+    mov r0, r7
+    mvn r1, #0xff000000
+    ldr r3, =GR_TEXT_COLOR          @ white, as the knob values
+    blx r3
+nmade:
+    mov r0, r7
+    mov r1, r5
+    mov r2, r6
+    ldr r3, =GR_TEXT_POS
+    blx r3
+    mov r0, r7
+    mov r1, r8
+    ldr r3, =GR_TEXT_ANCHOR
+    blx r3
+    add.w r1, r7, #0x30 + 0x28
+    mov r0, r4
+    bl numtext
+    mov r2, r0
+    mov r0, r7
+    add.w r1, r7, #0x30 + 0x28
+    ldr r3, =GR_TEXT_SET
+    blx r3
+    mov r0, r7
+    movs r1, #1
+    ldr r3, =GR_TEXT_VISIBLE        @ marks it dirty, so the draw draws
+    blx r3
+    mov r0, r11
+    mov r1, r11
+    mov r2, r7
+    ldr r3, =GR_TEXT_DRAW           @ draw(fb, fb, widget), never its erase: that blacks what was under it for good
+    blx r3
+    ldr r3, =0x28e24ae9             @ the widget unlock
+    blx r3
+    bl nboxat
+    mov r1, r11
+    movs r2, #2
+    bl boxpass
+    pop {r4-r8, pc}
+
+numtext:                            @ r0 a Number layout, r1 a buffer -> r0 the length of "-18.1dB" written there, "0.0dB" for none
+    push {r4, lr}
+    mov r4, r1
+    ubfx r2, r0, #18, #6            @ whole dB
+    and r3, r0, #15                 @ tenths
+    orrs.w r12, r2, r3
+    beq nwhole
+    movs r12, #'-'
+    strb r12, [r1], #1
+nwhole:
+    cmp r2, #10
+    blo nunits
+    movs r12, #10
+    udiv r0, r2, r12
+    mls r2, r0, r12, r2
+    adds r0, #'0'
+    strb r0, [r1], #1
+nunits:
+    adds r2, #'0'
+    strb r2, [r1], #1
+    movs r2, #'.'
+    strb r2, [r1], #1
+    adds r3, #'0'
+    strb r3, [r1], #1
+    adr.w r2, nunit
+    ldrb r0, [r2]
+    strb r0, [r1], #1
+    ldrb r0, [r2, #1]
+    strb r0, [r1], #1
+    movs r0, #0
+    strb r0, [r1]                   @ ended, as the DSP total's text is
+    subs r0, r1, r4
+    pop {r4, pc}
+nunit:
+    .ascii "dB"
+.balign 2
+
+boxpass:                            @ r0 a box, r1 the framebuffer, r2 the pass: 0 give back what it covered and forget it, 1 take what
+    push {r4-r9, lr}                @ the screen shows under it, since a stock paint, and blank it, 2 keep what was drawn into it
+    mov r9, r0
+    ldr r8, [r9, #0]
+    cmp r2, #0
+    it eq
+    cmpeq r8, #0
+    beq xout                        @ nothing to give back
+    ldr r3, [r9, #4]
+    ldr r4, [r9, #8]
+    movs r5, #240
+    mla r3, r3, r5, r4
+    add.w r3, r1, r3, lsl #1        @ the bottom left pixel: column-major, bottom-up
+    ldr r4, [r9, #12]               @ columns
+    ldr r5, [r9, #16]
+    add.w r6, r9, #20               @ what was under it
+    mul r7, r4, r5
+    add.w r7, r6, r7, lsl #1        @ what it drew
+xcol:
+    mov r1, r3
+    mov r12, r5
+xrow:
+    ldrh r0, [r1]
+    ldrh lr, [r7]
+    cmp r2, #1
+    beq xtake
+    bhi xkeep
+    cmp r0, lr                      @ give back only what is still ours
+    itt eq
+    ldrheq r0, [r6]
+    strheq r0, [r1]
+    b xnext
+xtake:
+    cmp r8, #0
+    beq xsave                       @ newly drawn: all of it
+    cmp r0, lr
+    beq xblank
+xsave:
+    strh r0, [r6]
+xblank:
+    movs r0, #0
+    strh r0, [r1]
+    b xnext
+xkeep:
+    strh r0, [r7]
+xnext:
+    adds r1, #2
+    adds r6, #2
+    adds r7, #2
+    subs.w r12, r12, #1
+    bne xrow
+    add.w r3, r3, #480
+    subs r4, #1
+    bne xcol
+    cmp r2, #2
+    ite eq
+    moveq r0, #1
+    movne r0, #0
+    cmp r2, #1
+    it ne
+    strne r0, [r9, #0]              @ 0 given back, 2 drawn; a take leaves it as it was until the keep
+xout:
     pop {r4-r9, pc}
 
 settings:                           @ GR Meter's settings into data + 52 for the frame: bit 0 Small, bit 1 Show dB On, bit 2 Number
@@ -992,16 +1249,9 @@ esegsave:                           @ 160 for a segment
     mov.w r0, #320
     mul r0, r9, r0
     b esegat
-esegglyph:                          @ 4 for each readout pixel, after the lights', or 9 for each of Number's cells
-    tst r7, #0x40
-    bne esegnum
+esegglyph:                          @ 4 for each readout pixel, after the lights'
     movw r0, #10 * 1200 - 24 * 8
     add.w r0, r0, r9, lsl #3
-    b esegat
-esegnum:
-    movs r0, #18
-    movw r1, #10 * 1200 - 24 * 18
-    mla r0, r9, r0, r1
 esegat:
     add r12, r0
 .endif
@@ -1042,14 +1292,14 @@ eslotdone:
 .if GR_XL
     cmp.w r9, #10
 .else
-    cmp r9, #24 + NUMBER_SLOTS
+    cmp r9, #24 + READOUT_SLOTS
 .endif
     bne eslot
     add sp, #12
     pop {r4-r9, pc}
 
 .if !GR_XL
-eseg:                               @ Small: slots 0..23 the 1 dB segments; 24..98 Show dB's 2 x 2 px pixels, or Number's cells
+eseg:                               @ Small: slots 0..23 the 1 dB segments; every size: 24..98 the readout's 2 x 2 px pixels
     ubfx r0, r7, #8, #8             @ Position
     ubfx r1, r7, #24, #7            @ Thickness
     cmp r9, #24
@@ -1105,7 +1355,7 @@ ebarlit:
     b ecolour
 eglyph:                             @ the readout at the end the bar fills toward: sign, tens, units, d, b
     tst r7, #0x40
-    bne enumglyph
+    bne eslotdone                   @ Number: the text box (number) draws it
     tst r7, #0x10
     beq eslotdone                   @ Show dB Off
     sub.w r2, r9, #24
@@ -1175,119 +1425,6 @@ enotsign:
 eletters:
     add.w r0, r12, #9               @ d, b
     b eglyphbits
-enumglyph:                          @ Number: an 85 x 19 dark cell; a character is a pad column and three glyph columns 3 px wide by
-    sub.w r2, r9, #24               @ seven rows, the top and bottom ones 2 px pads; an eighth character is the cell's right edge
-    movs r3, #28
-    udiv r12, r2, r3                @ the character
-    mls r2, r12, r3, r2
-    and r6, r2, #3                  @ the column
-    lsrs r5, r2, #2                 @ the row, from the top
-    cmp r12, #7
-    itt eq
-    moveq r5, r2
-    moveq r6, #0
-    movs r4, #234                   @ at the end the bar fills toward, 1 px in from the screen's edge
-    cmp r0, #2
-    beq enleft
-    cmp r0, #4
-    beq enx
-    tst r7, #0x10000
-    beq enx
-enleft:
-    movs r4, #1
-enx:
-    movs r3, #109                   @ Middle: centred on the middle line
-    cbz r0, eny
-    movs r3, #220
-    cmp r0, #1
-    beq eny
-    movs r3, #1
-    cmp r0, #3
-    beq eny
-    tst r7, #0x10000
-    it ne
-    movne r3, #220
-eny:
-    movs r0, #2                     @ the row's height
-    cbz r5, entop
-    cmp r5, #6
-    beq enrowy
-    rsb.w r1, r5, #5
-    add.w r1, r1, r1, lsl #1
-    adds r1, #2
-    add r3, r1
-    movs r0, #3
-    b enrowy
-entop:
-    adds r3, #17
-enrowy:
-    str r3, [sp, #0]
-    cmp r12, #7
-    beq enedge
-    movs r3, #12
-    mla r4, r12, r3, r4
-    cbz r6, enpadcol
-    add.w r3, r6, r6, lsl #1
-    subs r3, #1
-    add r4, r3
-    movs r3, #3
-    cmp r0, #3
-    bne enpad                       @ the top and bottom rows
-    subs r2, r5, #1
-    add.w r2, r2, r2, lsl #1
-    add r2, r6
-    subs r2, #1                     @ the glyph's pixel
-    ubfx r6, r7, #18, #6            @ the reduction in dB
-    b enumber
-enpadcol:
-    movs r3, #3
-    cmp r12, #0
-    beq enfirst
-    subs r4, #1
-    b enpad
-enfirst:
-    movs r3, #2
-    b enpad
-enedge:
-    adds r4, #83
-    movs r3, #2
-enpad:
-    mov r5, r0
-    mov r6, r3
-    movw r1, #0x0841
-    b ecolour
-enumber:                            @ sign, tens, units, point, tenths, d, b: without tens the minus moves into their place
-    movs r3, #10
-    udiv r0, r6, r3                 @ tens
-    cmp r12, #2
-    beq enunits
-    bhi entail
-    cmp r12, #0
-    beq ensign
-    cbnz r0, eglyphbits
-    and r1, r7, #15
-    orrs r1, r6
-    ite ne
-    movne r0, #10
-    moveq r0, #11                   @ blank at 0.0
-    b eglyphbits
-ensign:
-    cmp r0, #0
-    ite ne
-    movne r0, #10
-    moveq r0, #11
-    b eglyphbits
-enunits:
-    mls r0, r0, r3, r6
-    b eglyphbits
-entail:
-    and r0, r7, #15                 @ the tenths
-    cmp r12, #4
-    beq eglyphbits
-    add.w r0, r12, #7               @ d, b
-    cmp r12, #3
-    it eq
-    moveq r0, #14                   @ the point
 eglyphbits:
     adr.w r3, glyphs
     ldrh.w r0, [r3, r0, lsl #1]
@@ -1297,10 +1434,7 @@ eglyphbits:
     it ne
     movwne r1, #0xffff
     movs r5, #2
-    tst r7, #0x40
-    it ne
-    movne r5, #3
-    mov r6, r5
+    movs r6, #2
     b ecolour
 
 eglarge:                            @ Large: beside the lights, 2 px in from them, at the end they fill toward
@@ -1471,8 +1605,8 @@ colours:                            @ lights 1..10
 segcolours:                         @ Segments 1..24 dB, green to red, in the screen's 5-6-5
     .hword 0x26e3, 0x26e5, 0x26e7, 0x26e9, 0x26ec, 0x26ee, 0xef2, 0xef4, 0xef6, 0xef8, 0xefb, 0xefd, 0x67f, 0x5bf, 0x4ff, 0x45f
     .hword 0x39f, 0x2df, 0x21f, 0x1bf, 0x15f, 0x11f, 0xbf, 0x5f
-glyphs:                             @ the readout's 3 x 5 font, bit 0 the top left pixel, rows of 3 bits: 0..9, minus, blank, d, b (a capital B reads as 8), point
-    .hword 0x7b6f, 0x749a, 0x73e7, 0x79e7, 0x49ed, 0x79cf, 0x7bcf, 0x24a7, 0x7bef, 0x79ef, 0x1c0, 0x0, 0x7be4, 0x7bc9, 0x2000
+glyphs:                             @ the readout's 3 x 5 font, bit 0 the top left pixel, rows of 3 bits: 0..9, minus, blank, d, b (a capital B reads as 8)
+    .hword 0x7b6f, 0x749a, 0x73e7, 0x79e7, 0x49ed, 0x79cf, 0x7bcf, 0x24a7, 0x7bef, 0x79ef, 0x1c0, 0x0, 0x7be4, 0x7bc9
 .endif
 comps:                              @ the compressor models' names, from gr.inc
     COMP_NAMES
@@ -1558,5 +1692,13 @@ esave:                              @ the pixels under each light drawn into the
 .if GR_XL
     .space 10 * 1200
 .else
-    .space 10 * 1200 + NUMBER_SLOTS * 18
+    .space ESAVE_SPACE
+numw:                               @ Number's text widget, its node, its text and a made flag
+    .space 0x30 + 0x28 + 16
+nbox:                               @ Number's box: drawn, x, bottom row, w, h, then what was under it and what it drew
+    .word 0, 0, 0, NBOX_W, NBOX_H
+    .space 2 * 2 * NBOX_W * NBOX_H
+.if nbox - eprev - NBOX
+.error "NBOX is not nbox's offset from eprev"
+.endif
 .endif
