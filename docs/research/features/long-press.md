@@ -103,6 +103,7 @@ A hold action per footswitch, FS1..FS5 Hold, and the virtual footswitches FS6..F
 - **End** (`lp_blink_post`): an after handler on the post `0x28db8830`, chained with footswitch_view's. It does nothing (no clock read) unless a blink is on. On any event, the key loop's 100 Hz class-3 tick first of all ([m4/footswitches.md](../m4/footswitches.md)), it reads the µs clock `0x28da6458`; 600 ms after the start (lit, dark, lit, dark: two dark flashes from 240 ms), it calls the mode setter `(k, 1)`, which sends the stored colour, and gives the half-period word back. It writes neither when stock code set them meanwhile: a ring no longer in mode 2 (a preset change) stays as stock set it; a half-period that is no longer 120 stays.
 - A second hold mid-blink ends the running blink first (same restore), then starts its own. The post also runs in other tasks (USB key events through `0x28db90ec`), so the state byte (idle, on, busy) moves only by `ldrexb`/`strexb`: the task that takes it does the work, and a task that finds it busy leaves it and never waits.
 - The LED task runs none of it (its stack is 256 bytes): an earlier version stepped the blink from a handler there and froze the HX Stomp (boot-3, Hold Time above).
+- Image payload MD5 `cf558834831c75d137215b743737605f` ("holdblink boot-1", every feature but Hold Sustain and the Phones block, 2 NAM slots, RAM run): not yet run.
 
 ## Unit results
 
