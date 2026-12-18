@@ -11,7 +11,8 @@
 @ draw the same lights straight into the framebuffer while the selected block is a compressor the meter measures (gr.inc).
 @ Global Settings > GR Meter (HX Stomp only: an XL build assembles the lights alone): Segment Size Small draws 24 segments of 1 dB
 @ instead of the lights, on Home and in the Edit view, straight into the framebuffer after each paint; Show dB adds a -NNdb readout.
-@ Segment Size Number draws the readout alone, in tenths (-18.1db), where Small's readout goes.
+@ Segment Size Number draws the readout alone, in tenths (-18.1db), at 3 x 3 px on a dark cell at the end of the meter's edge.
+@ Small and Number at Middle take the view's middle line off while they show (band), as Large's lights take the divider's place.
 @ On Home the widgets draw only Large at Middle; every other meter goes into the framebuffer, which gives back what it covered.
 @ Position independent, assembled by tools/m4asm.py at build time.
 @ Integer maths only: the thread has no FPU context of its own.
@@ -20,7 +21,11 @@
 .include "gr.inc"
 .include "gr_profile.inc"
 .include "hxtra.inc"
-.equ EPREV_SPACE, 260               @ 2 bytes for each of Segments' 24 + 105 slots, kept a multiple of 4
+.equ NUMBER_SLOTS, 7 * 28 + 7       @ Number: seven characters of 4 x 7 cells, and the cell's right edge
+.equ BAND_ROW, 116                  @ the band's rows 116..122 hold the middle lines (rows 117..119)
+.equ BAND_BYTES, 7 * 320 / 8        @ a bit for each band pixel taken off
+.equ EPREV_SPACE, 2 * (24 + NUMBER_SLOTS) + 2              @ a multiple of 4
+.equ TAKEN, EPREV_SPACE + 46 * (0x1c + 0x28)                @ the band's bits, after nodes: from eprev, beyond an adr's reach
 .thumb_func
 frame:                              @ r1 the frame
     push {r0-r7, lr}
@@ -388,8 +393,8 @@ fit:
     cbz r1, midpark                 @ marked after the slots: a setter on a dirty node adds the node's old damage
     adr.w r1, widgets
     addw r1, r1, #40 * 0x1c
-    adr.w r2, nodes
-    addw r2, r2, #40 * 0x28
+    adr.w r2, widgets
+    addw r2, r2, #46 * 0x1c + 40 * 0x28
     movs r3, #6
 midmark:
     ldr r5, [r1]
@@ -512,7 +517,7 @@ parked:
 construct:                          @ our 46 widgets, hidden until the meter shows
     push {r4-r7, lr}
     adr.w r5, widgets
-    adr.w r6, nodes
+    add.w r6, r5, #46 * 0x1c        @ nodes
     movs r7, #46
 make:
     mov r0, r5
@@ -568,7 +573,8 @@ hide:
     ldr r3, =0x28e24b01             @ setVisible
     blx r3
     adds r6, #0x1c
-    adr.w r0, nodes                 @ the end of our widgets
+    adr.w r0, widgets
+    add.w r0, r0, #46 * 0x1c        @ the end of our widgets
     cmp r6, r0
     bne hide
 synced:
@@ -699,6 +705,9 @@ ewant:
     movs r5, #0
     str r5, [r10, #48]
 drawn:
+.if !GR_XL
+    bl band
+.endif
     cbz r4, edone
     mov r0, r4
     movs r1, #1
@@ -738,6 +747,7 @@ claim:                              @ r0 the view painting, 1 Edit or 2 Home; r1
     str r0, [r10, #56]
     movs r0, #0
     str r0, [r10, #48]
+    str r0, [r10, #68]
     adr.w r1, eprev
     movs r2, #EPREV_SPACE / 4
 cforget:
@@ -745,6 +755,115 @@ cforget:
     subs r2, #1
     bne cforget
     bx lr
+
+band:                               @ r4 a layout, r10 data, r11 the framebuffer: Small or Number at Middle takes the view's middle line
+    push {r4-r9, lr}                @ off, pixel by pixel within its widgets, and gives those pixels back in their colour once it doesn't
+    sub sp, #8
+    movs r9, #0
+    cbz r4, bwant
+    tst r4, #0x20000
+    beq bwant
+    tst r4, #0xff00
+    it eq
+    moveq r9, #1
+bwant:
+    ldr r0, [r10, #68]
+    cbnz r0, bgo
+    cmp.w r9, #0
+    beq bout
+    adr.w r0, eprev                 @ a fresh take: no bits from before a change of view
+    addw r0, r0, #TAKEN
+    movs r1, #0
+    movs r2, #BAND_BYTES / 4
+bclear:
+    str r1, [r0], #4
+    subs r2, #1
+    bne bclear
+bgo:
+    ldr r6, =0x281f7204             @ the Edit view's line: two widgets, the page's part and the rest
+    movs r7, #2
+    ldr r0, [r10, #56]
+    cmp r0, #2
+    itt eq
+    ldreq r6, =0x2812a594           @ Home's divider: four segments
+    moveq r7, #4
+bwidget:
+    ldrb r0, [r6, #0x15]
+    cmp r0, #0
+    beq bnext                       @ hidden
+    ldr r3, [r6, #0]                @ its colour, 0xRRGGBB, in the screen's 5-6-5
+    ubfx r8, r3, #3, #5
+    lsl.w r8, r8, #11
+    ubfx r2, r3, #10, #6
+    orr.w r8, r8, r2, lsl #5
+    ubfx r2, r3, #19, #5
+    orr.w r8, r8, r2
+    ldr r0, [r6, #8]
+    str r0, [sp, #0]
+    ldr r1, [r6, #0x10]
+    subs r5, r0, r1
+    adds r5, #1                     @ a rectangle fills rows y - h + 1 .. y
+brow:
+    cmp r5, #BAND_ROW
+    blt bnextrow
+    cmp r5, #BAND_ROW + 6
+    bgt bnextrow
+    ldr r4, [r6, #4]
+    ldr r0, [r6, #0xc]
+    add r0, r4
+    cmp.w r0, #320
+    it gt
+    movgt.w r0, #320
+    str r0, [sp, #4]
+bpix:
+    ldr r0, [sp, #4]
+    cmp r4, r0
+    bge bnextrow
+    movs r0, #240
+    mla r0, r4, r0, r5
+    add.w r0, r11, r0, lsl #1
+    sub.w r1, r5, #BAND_ROW
+    mov.w r2, #320
+    mla r1, r1, r2, r4
+    adr.w r2, eprev
+    addw r2, r2, #TAKEN
+    add.w r2, r2, r1, lsr #3
+    and r1, r1, #7
+    movs r3, #1
+    lsls r3, r1
+    ldrb r1, [r2]
+    ldrh.w r12, [r0]
+    cmp.w r9, #0
+    beq brestore
+    cmp.w r12, #0                   @ any lit pixel: the line, or our own, which slots draws again
+    beq bstep
+    orrs r1, r3
+    strb r1, [r2]
+    movs r1, #0
+    strh r1, [r0]
+    b bstep
+brestore:                           @ only what is still ours, in the widget's colour now
+    tst r1, r3
+    beq bstep
+    cmp.w r12, #0
+    it eq
+    strheq r8, [r0]
+bstep:
+    adds r4, #1
+    b bpix
+bnextrow:
+    adds r5, #1
+    ldr r0, [sp, #0]
+    cmp r5, r0
+    ble brow
+bnext:
+    adds r6, #0x1c
+    subs r7, #1
+    bne bwidget
+    str.w r9, [r10, #68]
+bout:
+    add sp, #8
+    pop {r4-r9, pc}
 
 settings:                           @ GR Meter's settings into data + 52 for the frame: bit 0 Small, bit 1 Show dB On, bit 2 Number
     push {r4, lr}
@@ -861,7 +980,7 @@ ecolour:
     mla r12, r9, r0, r12
 .else
     adr.w r12, eprev                @ this slot's saved pixels: 600 for a 30 x 20 light at most
-    addw r12, r12, #EPREV_SPACE + 46 * (0x1c + 0x28)    @ esave, past eprev, widgets and nodes: beyond an adr's reach
+    addw r12, r12, #TAKEN + BAND_BYTES                  @ esave, past eprev, widgets, nodes and the band's bits
     cmp r9, #24
     bhs esegglyph
     tst r7, #0x20000
@@ -873,9 +992,16 @@ esegsave:                           @ 160 for a segment
     mov.w r0, #320
     mul r0, r9, r0
     b esegat
-esegglyph:                          @ 4 for each readout pixel, after the lights'
+esegglyph:                          @ 4 for each readout pixel, after the lights', or 9 for each of Number's cells
+    tst r7, #0x40
+    bne esegnum
     movw r0, #10 * 1200 - 24 * 8
     add.w r0, r0, r9, lsl #3
+    b esegat
+esegnum:
+    movs r0, #18
+    movw r1, #10 * 1200 - 24 * 18
+    mla r0, r9, r0, r1
 esegat:
     add r12, r0
 .endif
@@ -916,14 +1042,14 @@ eslotdone:
 .if GR_XL
     cmp.w r9, #10
 .else
-    cmp r9, #24 + 105
+    cmp r9, #24 + NUMBER_SLOTS
 .endif
     bne eslot
     add sp, #12
     pop {r4-r9, pc}
 
 .if !GR_XL
-eseg:                               @ Small: slots 0..23 the 1 dB segments; every size: 24..128 the readout's 2 x 2 px pixels
+eseg:                               @ Small: slots 0..23 the 1 dB segments; 24..98 Show dB's 2 x 2 px pixels, or Number's cells
     ubfx r0, r7, #8, #8             @ Position
     ubfx r1, r7, #24, #7            @ Thickness
     cmp r9, #24
@@ -978,6 +1104,8 @@ ebarlit:
     ldrh.w r1, [r0, r9, lsl #1]
     b ecolour
 eglyph:                             @ the readout at the end the bar fills toward: sign, tens, units, d, b
+    tst r7, #0x40
+    bne enumglyph
     tst r7, #0x10
     beq eslotdone                   @ Show dB Off
     sub.w r2, r9, #24
@@ -985,10 +1113,7 @@ eglyph:                             @ the readout at the end the bar fills towar
     udiv r12, r2, r3                @ the character
     mls r2, r12, r3, r2             @ its pixel, row-major from the top left
     cmp r12, #5
-    blo eglyphin
-    tst r7, #0x40
-    beq eslotdone                   @ Show dB's readout has five characters, Number's seven
-eglyphin:
+    bhs eslotdone
     movs r3, #3
     udiv r5, r2, r3
     mls r6, r5, r3, r2              @ the pixel's column, r5 its row
@@ -1024,11 +1149,6 @@ eglyphup:
     ite eq
     addeq r4, #2
     addne.w r4, r4, #280
-    beq eglyphdir
-    tst r7, #0x40
-    it ne
-    subne r4, #16                   @ Number's seven characters end at the right edge, as Show dB's five do from 280
-eglyphdir:
     tst r7, #0x10000
     ite eq
     moveq r3, #10                   @ Normal: under the bar
@@ -1037,12 +1157,11 @@ eglyphy:
     subs r3, r3, r5
     str r3, [sp, #0]
     ubfx r6, r7, #18, #6            @ the reduction in dB
-    tst r7, #0x40
-    bne enumber
     cmp r12, #0
     bne enotsign
     movs r0, #11                    @ blank at 0 dB, else a minus
-    cbz r6, eglyphbits
+    cmp r6, #0
+    beq eglyphbits
     movs r0, #10
     b eglyphbits
 enotsign:
@@ -1056,6 +1175,87 @@ enotsign:
 eletters:
     add.w r0, r12, #9               @ d, b
     b eglyphbits
+enumglyph:                          @ Number: an 85 x 19 dark cell; a character is a pad column and three glyph columns 3 px wide by
+    sub.w r2, r9, #24               @ seven rows, the top and bottom ones 2 px pads; an eighth character is the cell's right edge
+    movs r3, #28
+    udiv r12, r2, r3                @ the character
+    mls r2, r12, r3, r2
+    and r6, r2, #3                  @ the column
+    lsrs r5, r2, #2                 @ the row, from the top
+    cmp r12, #7
+    itt eq
+    moveq r5, r2
+    moveq r6, #0
+    movs r4, #234                   @ at the end the bar fills toward, 1 px in from the screen's edge
+    cmp r0, #2
+    beq enleft
+    cmp r0, #4
+    beq enx
+    tst r7, #0x10000
+    beq enx
+enleft:
+    movs r4, #1
+enx:
+    movs r3, #109                   @ Middle: centred on the middle line
+    cbz r0, eny
+    movs r3, #220
+    cmp r0, #1
+    beq eny
+    movs r3, #1
+    cmp r0, #3
+    beq eny
+    tst r7, #0x10000
+    it ne
+    movne r3, #220
+eny:
+    movs r0, #2                     @ the row's height
+    cbz r5, entop
+    cmp r5, #6
+    beq enrowy
+    rsb.w r1, r5, #5
+    add.w r1, r1, r1, lsl #1
+    adds r1, #2
+    add r3, r1
+    movs r0, #3
+    b enrowy
+entop:
+    adds r3, #17
+enrowy:
+    str r3, [sp, #0]
+    cmp r12, #7
+    beq enedge
+    movs r3, #12
+    mla r4, r12, r3, r4
+    cbz r6, enpadcol
+    add.w r3, r6, r6, lsl #1
+    subs r3, #1
+    add r4, r3
+    movs r3, #3
+    cmp r0, #3
+    bne enpad                       @ the top and bottom rows
+    subs r2, r5, #1
+    add.w r2, r2, r2, lsl #1
+    add r2, r6
+    subs r2, #1                     @ the glyph's pixel
+    ubfx r6, r7, #18, #6            @ the reduction in dB
+    b enumber
+enpadcol:
+    movs r3, #3
+    cmp r12, #0
+    beq enfirst
+    subs r4, #1
+    b enpad
+enfirst:
+    movs r3, #2
+    b enpad
+enedge:
+    adds r4, #83
+    movs r3, #2
+enpad:
+    mov r5, r0
+    mov r6, r3
+    movw r1, #0x0841
+    b ecolour
 enumber:                            @ sign, tens, units, point, tenths, d, b: without tens the minus moves into their place
     movs r3, #10
     udiv r0, r6, r3                 @ tens
@@ -1097,7 +1297,10 @@ eglyphbits:
     it ne
     movwne r1, #0xffff
     movs r5, #2
-    movs r6, #2
+    tst r7, #0x40
+    it ne
+    movne r5, #3
+    mov r6, r5
     b ecolour
 
 eglarge:                            @ Large: beside the lights, 2 px in from them, at the end they fill toward
@@ -1277,8 +1480,8 @@ comps:                              @ the compressor models' names, from gr.inc
 data:                               @ 0 shown reduction (Q16), 4 frames since a new window, 8 marker, 12 latch, 16 repaint,
     .space 52                       @ 20 ours shown, 24 the last window seen, 28 frames, 32 the block's knobs (word 218), 36 relayout at frame, 40 layout,
                                     @ 44 the selected divider segment, 48 the layout drawn into the framebuffer, 52 GR Meter's settings,
-.if !GR_XL                          @ 56 the view that drew it (1 Edit, 2 Home), 60 the Home widgets shown, 64 held by Footswitch View
-    .space 16
+.if !GR_XL                          @ 56 the view that drew it (1 Edit, 2 Home), 60 the Home widgets shown, 64 held by Footswitch View, 68 band taken
+    .space 20
 .endif
 .if GR_XL
 .balign 4
@@ -1343,6 +1546,10 @@ widgets:                            @ ten slots for each edge, Top, Left, Bottom
     .space 46 * 0x1c
 nodes:                              @ their backing nodes
     .space 46 * 0x28
+.if !GR_XL
+taken:                              @ the band's pixels taken off the middle line
+    .space BAND_BYTES
+.endif
 .if GR_XL
 eprev:                              @ the colour each Edit-view light was drawn in
     .space 20
@@ -1351,5 +1558,5 @@ esave:                              @ the pixels under each light drawn into the
 .if GR_XL
     .space 10 * 1200
 .else
-    .space 10 * 1200 + 105 * 8
+    .space 10 * 1200 + NUMBER_SLOTS * 18
 .endif

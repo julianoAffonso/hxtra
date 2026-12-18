@@ -1408,10 +1408,33 @@ def readout(db):
     return (' ' if db == 0 else '-') + f'{db:02d}db'
 
 
-def number_rects(pos, t, dir_):
-    """Number's seven characters where Small's readout goes; at Right they end at the screen's edge."""
-    out = readout_rects(pos, t, dir_, 1, chars=7)
-    return [(x - 16, y, w, h) for x, y, w, h in out] if pos == 4 else out
+def number_at(pos, dir_):
+    """Number's 85 x 19 cell, bottom left: at the end the bar fills toward, 1 px in from the screen's edge; centred on the middle
+    line at Middle."""
+    x = 1 if pos == 2 or (pos != 4 and dir_) else 234
+    return x, {0: 109, 1: 220, 3: 1}.get(pos, 220 if dir_ else 1)
+
+
+def number_rects(pos, dir_):
+    x, y = number_at(pos, dir_)
+    return [(x, y, 85, 19)]
+
+
+def number_px(pos, dir_, text):
+    """Each pixel of the cell: 3 x 5 glyphs at 3 x 3 px, 12 px apart, 2 px in from the cell's edges, white on dark."""
+    x0, y0 = number_at(pos, dir_)
+    want = {(x0 + dx, y0 + dy): DARK for dx in range(85) for dy in range(19)}
+    for c, ch in enumerate(text):
+        for p, bit in enumerate(FONT[ch]):
+            r, k = divmod(p, 3)
+            if bit == '1':
+                want |= {(x0 + 2 + 12 * c + 3 * k + dx, y0 + 2 + 3 * (4 - r) + dy): WHITE for dx in range(3) for dy in range(3)}
+    return want
+
+
+def shows_number(e, pos, dir_, text):
+    want = number_px(pos, dir_, text)
+    assert {xy: e.px(*xy) for xy in want} == want
 
 
 def number(tenths):
@@ -1732,14 +1755,18 @@ NUMBER = 0x20000 | 0x40 | 0x20 | 0x10                   # Small's places, Number
 
 @pytest.mark.parametrize('pos', range(5))
 @pytest.mark.parametrize('dir_', [0, 1])
-@pytest.mark.parametrize('t', [5, 10, 15, 20])
-def test_number_fits_the_screen(pos, dir_, t):
-    seen = set()
-    for x, y, w, h in number_rects(pos, t, dir_):
-        assert 0 <= x < x + w <= 320 and 0 <= y < y + h <= 240
-        px = {(x + dx, y + dy) for dx in range(w) for dy in range(h)}
-        assert seen.isdisjoint(px)
-        seen |= px
+def test_number_fits_the_screen(pos, dir_):
+    (x, y, w, h), = number_rects(pos, dir_)
+    assert 0 < x < x + w < 320 and 0 < y < y + h < 240
+    if pos == 0:
+        assert y + 9 in (118, 119), 'centred on the middle line, rows 118..119'
+
+
+def test_number_text_is_81_by_15_in_its_cell():
+    lit = [xy for xy, c in number_px(0, 0, '-88.8db').items() if c == WHITE]
+    xs, ys = {x for x, _ in lit}, {y for _, y in lit}
+    x0, y0 = number_at(0, 0)
+    assert (min(xs) - x0, max(xs) - min(xs) + 1, min(ys) - y0, max(ys) - min(ys) + 1) == (2, 81, 2, 15)
 
 
 @pytest.mark.parametrize('show', [0, 1])
@@ -1773,8 +1800,8 @@ def test_edit_number_draws_the_readout_alone(m4emu, pos, dir_):
     e.paint()
     n = tenths(e)
     assert 115 <= n <= 125
-    shows(e, number_rects(pos, 15, dir_), 0, number(n))
-    untouched(e, number_rects(pos, 15, dir_), step=1)
+    shows_number(e, pos, dir_, number(n))
+    untouched(e, number_rects(pos, dir_), step=1)
 
 
 @pytest.mark.parametrize('n, text', [(181, '-18.1db'), (100, '-10.0db'), (53, ' -5.3db'), (3, ' -0.3db'), (0, '  0.0db'),
@@ -1786,7 +1813,7 @@ def test_number_text(m4emu, n, text):
     e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=3)
     e.m.u32(MODULE + e.sym['data'] + 40, 0x80000000 | 15 << 24 | 1 << 8 | NUMBER | n // 10 << 18 | n % 10)
     e.paint()
-    shows(e, number_rects(1, 15, 0), 0, text)
+    shows_number(e, 1, 0, text)
 
 
 @pytest.mark.parametrize('pos', range(5))
@@ -1801,8 +1828,8 @@ def test_home_number_draws_the_readout_alone_into_the_framebuffer(m4emu, pos, di
         divider = e.colours(0)
         assert set(divider[:4]) <= {0x666666, 0xffffff} and not any(divider[4:]), 'at Middle the divider stays stock'
     home(e)
-    shows(e, number_rects(pos, 15, dir_), 0, number(tenths(e)))
-    untouched(e, number_rects(pos, 15, dir_), step=1)
+    shows_number(e, pos, dir_, number(tenths(e)))
+    untouched(e, number_rects(pos, dir_), step=1)
 
 
 def test_number_follows_the_reduction_live(m4emu):
@@ -1811,8 +1838,8 @@ def test_number_follows_the_reduction_live(m4emu):
     for window, db in enumerate((20.0, 3.4, 12.7), 1):
         e.frame(1.0, 10 ** (-db / 20), window=window, pos=3, thk=4)
         e.paint()
-        shows(e, number_rects(3, 20, 0), 0, number(tenths(e)))
-        untouched(e, number_rects(3, 20, 0))
+        shows_number(e, 3, 0, number(tenths(e)))
+        untouched(e, number_rects(3, 0))
 
 
 def test_edit_switches_to_and_from_number_whole(m4emu):
@@ -1826,8 +1853,8 @@ def test_edit_switches_to_and_from_number_whole(m4emu):
         e.frame(1.0, 10 ** (-12 / 20), window=window, pos=3, thk=4)
         e.paint()
         if seg == 2:
-            shows(e, number_rects(3, 20, 0), 0, number(tenths(e)))
-            untouched(e, number_rects(3, 20, 0))
+            shows_number(e, 3, 0, number(tenths(e)))
+            untouched(e, number_rects(3, 0))
             continue
         small = seg == 1
         bars = segment_rects(3, 20, 0) if small else rects(3, 20)
@@ -1842,3 +1869,119 @@ def test_edit_switches_to_and_from_number_whole(m4emu):
     e.frame(1.0, 10 ** (-12 / 20), window=9, pos=3, thk=0)
     e.paint()
     assert e.screen() == e.pattern
+
+
+
+EDIT_LINE = 0x281f7204                                  # the Edit view's middle line: the page's part, then the rest
+
+
+def middle_line(e, home_view=False):
+    """Show the view's middle line as the stock paint leaves it, its widgets visible and their rows y - h + 1 .. y filled in their
+    colours; the screen with it becomes the stock screen. -> {(x, y): pixel} of the line."""
+    if home_view:
+        widgets = [DIVIDER + 0x1c * k for k in range(4)]
+    else:
+        widgets = [EDIT_LINE, EDIT_LINE + 0x1c]
+        e.m.write(EDIT_LINE, struct.pack('<5I', 0xe6d632, 0, 119, 80, 2))
+        e.m.write(EDIT_LINE + 0x1c, struct.pack('<5I', 0x625910, 80, 119, 240, 1))
+    px = {}
+    for w in widgets:
+        e.m.write(w + 0x15, b'\x01')
+        c, x, y, wd, h = struct.unpack('<5I', e.m.read(w, 20))
+        px |= {(x + dx, y - dy): rgb565(c) for dx in range(wd) for dy in range(h)}
+    e.pattern = paint_px(e.screen(), px)
+    e.m.write(FB, e.pattern)
+    return px
+
+
+def paint_px(screen, px):
+    out = bytearray(screen)
+    for (x, y), c in px.items():
+        struct.pack_into('<H', out, 2 * (240 * x + y), c)
+    return bytes(out)
+
+
+def outside(px, cover):
+    inside = {(x + dx, y + dy) for x, y, w, h in cover for dx in range(w) for dy in range(h)}
+    return {xy: c for xy, c in px.items() if xy not in inside}
+
+
+def on_screen(e, px):
+    return {xy: e.px(*xy) for xy in px}
+
+
+@pytest.mark.parametrize('seg, show', [(1, 0), (1, 1), (2, 0)])
+def test_edit_small_and_number_at_middle_take_the_middle_line_off(m4emu, seg, show):
+    """While Small or Number shows at Middle the Edit view's middle line goes, as Large's lights take the divider's place; once the
+    meter leaves Middle the line comes back as the stock paint drew it, and the rest of the screen was never touched."""
+    e = meter(m4emu, small=seg, show=show)
+    px = middle_line(e)
+    stock = e.pattern
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=0, thk=3)
+    e.paint()
+    cover = number_rects(0, 0) if seg == 2 else segment_rects(0, 15, 0) + (readout_rects(0, 15, 0, 1) if show else [])
+    e.pattern = paint_px(stock, dict.fromkeys(px, 0))
+    if seg == 2:
+        shows_number(e, 0, 0, number(tenths(e)))
+    else:
+        segments(e, 0, 15, 12)
+    untouched(e, cover, step=1)
+    e.pattern = stock
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=3, thk=3)
+    e.paint()
+    assert on_screen(e, px) == px
+    e.frame(1.0, 10 ** (-12 / 20), window=3, pos=3, thk=0)
+    e.paint()
+    assert e.screen() == stock
+
+
+def test_edit_middle_line_comes_back_when_the_meter_hides(m4emu):
+    e = meter(m4emu, small=2)
+    middle_line(e)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=0, thk=3)
+    e.paint()
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=0, thk=0)
+    e.paint()
+    assert e.screen() == e.pattern
+
+
+@pytest.mark.parametrize('seg, pos', [(0, 0), (1, 1), (2, 3), (1, 4)])
+def test_middle_line_stays_for_large_and_off_middle(m4emu, seg, pos):
+    e = meter(m4emu, small=seg, show=1)
+    px = middle_line(e)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=pos, thk=3)
+    e.paint()
+    cover = {0: rects(pos, 15) + readout_rects(pos, 15, 0, 0), 1: segment_rects(pos, 15, 0) + readout_rects(pos, 15, 0, 1),
+             2: number_rects(pos, 0)}[seg]
+    assert on_screen(e, outside(px, cover)) == outside(px, cover)
+
+
+def test_a_hidden_middle_line_is_left_alone(m4emu):
+    e = meter(m4emu, small=1)
+    px = middle_line(e)
+    for w in (EDIT_LINE, EDIT_LINE + 0x1c):
+        e.m.write(w + 0x15, b'\x00')
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=0, thk=3)
+    e.paint()
+    assert on_screen(e, outside(px, segment_rects(0, 15, 0))) == outside(px, segment_rects(0, 15, 0))
+
+
+@pytest.mark.parametrize('seg', [1, 2])
+def test_home_small_and_number_at_middle_take_the_divider_off(m4emu, seg):
+    """On Home the four divider segments stay stock widgets; their pixels go while Small or Number shows at Middle, and come back
+    when it moves off."""
+    e = meter(m4emu, small=seg)
+    for window in (1, 2):
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=0, thk=3)
+    px = middle_line(e, home_view=True)
+    assert len(px) == 5 * 80, 'the selected segment 2 px, the others 1 px'
+    stock = e.pattern
+    home(e)
+    cover = number_rects(0, 0) if seg == 2 else segment_rects(0, 15, 0)
+    e.pattern = paint_px(stock, dict.fromkeys(px, 0))
+    untouched(e, cover, step=1)
+    e.pattern = stock
+    for window in (3, 4):
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=3, thk=3)
+    home(e)
+    assert on_screen(e, px) == px
