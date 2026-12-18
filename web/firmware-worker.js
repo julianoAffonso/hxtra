@@ -142,6 +142,7 @@ var SOURCES = [
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
   "src/m4/gr.s",
+  "src/m4/hold_blink.inc",
   "src/m4/hold_time.inc",
   "src/m4/label_color.s",
   "src/m4/long_press.s",
