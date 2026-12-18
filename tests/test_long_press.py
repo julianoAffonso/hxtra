@@ -1136,6 +1136,7 @@ def test_without_the_flag_the_handler_stays_stock():
     assert 'long_press' not in on
     assert read(long_press.HANDLER, 4) == long_press.HANDLER_STOCK
     assert read(long_press.HOLD_CMP, 4) == long_press.HOLD_CMP_STOCK, 'every hold stays at the stock 1 s'
+    assert read(long_press.POST, 4) == long_press.POST_STOCK, 'no blink'
     assert read(long_press.MIDI_IN_FIRST, 2) == long_press.MIDI_IN_FIRST_STOCK
     for site in long_press.CC_TEXT_CALLS:
         assert read(site, 4) == pm.bl(site, long_press.ITOA)
@@ -1326,3 +1327,244 @@ def test_build_puts_hold_time_in_the_key_task_and_leaves_the_led_tick_stock():
     assert read(target, 2) == bytes.fromhex('3844'), 'lp_hold_cmp starts with the add it replaces'
     assert read(long_press.HOLD_LIMIT, 4) == STOCK_LIMIT.to_bytes(4, 'little'), 'the stock limit stays for the other keys'
     assert read(LED_TICK_CALL, 4) == pm.bl(LED_TICK_CALL, LED_SLEEP), 'nothing of long_press runs in the LED task'
+
+
+# The blink after a hold action (src/m4/hold_blink.inc)
+LED_MODES, LED_HALVES = 0x281f35f8, 0x281f3608
+LED_MODE_SET, LED_PERIOD_SET, CLOCK = 0x28db8260, 0x28db8138, 0x28da6458
+BLINK_HALF, BLINK_US, TICK_US = 120, 600000, 10000
+POSTED = 0x28610000                 # an event as the post hands it on: class byte first
+OWN_HALF = 250                      # a half-period the ring had before, which the blink gives back
+
+
+class Blink:
+    """lp_event's hold actions and lp_blink_post under the ring driver: its mode and half-period stores, its setters as stock's,
+    the µs clock."""
+
+    def __init__(self, h):
+        self.h, self.m, self.now = h, h.m, 0
+        self.m.stub(CLOCK, lambda m: m.reg('r0', self.now))
+        self.m.stub(LED_MODE_SET, lambda m: m.u8(LED_MODES + m.reg('r0'), m.reg('r1')))
+        self.m.stub(LED_PERIOD_SET, lambda m: m.u32(LED_HALVES + 4 * m.reg('r0'), max(m.reg('r1') // 2, 1)))
+        for k in range(3):
+            self.ring(k, 1)
+
+    def ring(self, k, mode, half=OWN_HALF):
+        self.m.u8(LED_MODES + k, mode)
+        self.m.u32(LED_HALVES + 4 * k, half)
+
+    def mode(self, k):
+        return self.m.read(LED_MODES + k, 1)[0]
+
+    def half(self, k):
+        return self.m.u32(LED_HALVES + 4 * k)
+
+    def state(self):
+        return self.m.read(CODE + self.h.sym['blink_data'], 1)[0]
+
+    def setter_calls(self):
+        return [(('mode' if at == LED_MODE_SET else 'period'), regs[0], regs[1]) for at, regs in self.m.log
+                if at in (LED_MODE_SET, LED_PERIOD_SET)]
+
+    def hold(self, code):
+        self.h.run(*held(code))
+
+    def post(self, at_us, cls=3):
+        """lp_blink_post after the post hands on an event of class cls (3 the 100 Hz tick) at at_us."""
+        self.now = at_us
+        self.m.write(POSTED, bytes([cls, 0, 0, 0, 0, 0, 0, 0]))
+        self.m.call(CODE + self.h.sym['lp_blink_post'], POSTED)
+
+    def ticks(self, start_us, end_us, every=TICK_US):
+        """Ticks from start_us to end_us -> the time of the first one that ended the blink, or None."""
+        for t in range(start_us, end_us + 1, every):
+            self.post(t)
+            if self.mode(self.led) != 2:
+                return t
+        return None
+
+
+@pytest.fixture
+def b(h):
+    return Blink(h)
+
+
+def blink_on(b, n=2, action=FS6, function=STOMP, at_us=0):
+    """FS n held at at_us, its Hold an action that lands; b.led its ring."""
+    b.h.hold_action(n, action)
+    if function is not None:
+        b.h.virtual_function(6 + action - FS6, function)
+    b.led, b.now = n - 1, at_us
+    b.hold(11 + n)
+
+
+def test_the_tick_that_ends_a_blink_is_the_key_loops_100_hz_one():
+    """The stock key loop queues a class-3 event, then sleeps 10 ms, every pass: the build checks those bytes (BLINK_CHECKS)."""
+    site, stock, _ = long_press.BLINK_CHECKS[0]
+    code = bytes.fromhex(stock)
+    assert site == 0x28db8e74
+    assert code[2:4] == bytes.fromhex('0323'), 'movs r3, #3: the class'
+    assert code[8:12] == pm.bl(site + 8, 0x28db88fc), 'bl the key queue\'s put'
+    assert code[12:16] == bytes.fromhex('42f21070') and TICK_US == 10000, 'movw r0, #10000: the µs it then sleeps'
+    assert code[16:20] == pm.bl(site + 16, 0x28e24c58), 'bl the sleep'
+
+
+@pytest.mark.parametrize('action, function', [(FS6, STOMP), (FS6 + 4, BANK_UP), (FS6, GLOBAL_EQ), (FS4, None), (FS5, None)])
+def test_a_hold_action_that_lands_puts_the_held_rings_on_the_blink_mode(b, action, function):
+    blink_on(b, 2, action, function)
+    assert b.setter_calls() == [('period', 1, 2 * BLINK_HALF), ('mode', 1, 2)], 'the period first, while the ring is still lit'
+    assert b.mode(1) == 2 and b.half(1) == BLINK_HALF and b.state() == 1
+    assert b.mode(0) == 1 and b.mode(2) == 1 and b.half(0) == OWN_HALF, 'only that ring'
+
+
+@pytest.mark.parametrize('value', range(DIRECT, DIRECT + 6))
+def test_a_direct_value_that_lands_blinks_its_switch(b, value):
+    b.h.hold_action(3, value)
+    b.led = 2
+    b.hold(14)
+    assert b.mode(2) == 2 and b.state() == 1
+
+
+@pytest.mark.parametrize('action, function', [(TUNER, None), (FS6, TUNER_FN), (0, None)])
+def test_no_blink_for_the_tuner_or_a_switch_with_no_action(b, action, function):
+    b.h.hold_action(1, action)
+    if function is not None:
+        b.h.virtual_function(6, function)
+    b.hold(12)
+    assert b.setter_calls() == [] and b.mode(0) == 1 and b.state() == 0
+
+
+def test_no_blink_where_the_hold_stays_stock(b):
+    b.h.hold_action(1, FS6)
+    b.h.momentary.add(0)
+    b.hold(12)
+    assert b.setter_calls() == [] and b.state() == 0
+
+
+@pytest.mark.parametrize('mode', [0, 2])
+def test_a_ring_that_is_off_or_already_blinking_does_not_blink(b, mode):
+    b.ring(0, mode)
+    b.h.hold_action(1, FS6)
+    b.h.virtual_function(6, STOMP)
+    b.hold(12)
+    assert b.setter_calls() == [] and b.mode(0) == mode and b.half(0) == OWN_HALF and b.state() == 0
+
+
+@pytest.mark.parametrize('k', [3, 4])
+def test_the_external_footswitches_have_no_ring_to_blink(b, k):
+    b.h.hold_action(k + 1, FS6)
+    b.h.virtual_function(6, STOMP)
+    b.hold(12 + k)
+    assert b.setter_calls() == [] and b.state() == 0
+
+
+def test_the_100_hz_ticks_end_it_at_600_ms_lit_with_its_half_period_back(b):
+    blink_on(b)
+    b.m.log.clear()
+    assert b.ticks(TICK_US, BLINK_US + TICK_US) == BLINK_US, 'the first tick at 600 ms'
+    assert b.setter_calls() == [('mode', 1, 1)], 'lit again: the stock setter sends the ring\'s own colour'
+    assert b.half(1) == OWN_HALF and b.state() == 0
+
+
+@pytest.mark.parametrize('cls', [1, 2, 6])
+def test_with_no_ticks_the_next_event_of_any_class_ends_it(b, cls):
+    blink_on(b)
+    b.post(BLINK_US - 1, cls)
+    assert b.mode(1) == 2, 'not before 600 ms'
+    b.post(2000000, cls)
+    assert b.mode(1) == 1 and b.half(1) == OWN_HALF and b.state() == 0
+
+
+def test_the_end_counts_from_the_start_across_the_clocks_wrap(b):
+    b.now = 0xfffff000
+    b.h.hold_action(2, FS6)
+    b.h.virtual_function(7, STOMP)
+    b.led = 1
+    b.h.run(*held(13))
+    b.post((0xfffff000 + BLINK_US - 1) & 0xffffffff)
+    assert b.mode(1) == 2
+    b.post((0xfffff000 + BLINK_US) & 0xffffffff)
+    assert b.mode(1) == 1
+
+
+def test_ticks_with_no_blink_touch_nothing(b):
+    b.m.log.clear()
+    for t in range(0, 1000000, TICK_US):
+        b.post(t)
+    assert b.setter_calls() == [] and b.m.calls(CLOCK) == [], 'no blink: not even the clock'
+
+
+def test_a_second_hold_gives_the_first_ring_back_then_blinks_its_own(b):
+    blink_on(b, 1)
+    b.post(200000)
+    b.m.log.clear()
+    blink_on(b, 3, at_us=200000)
+    assert b.setter_calls() == [('mode', 0, 1), ('period', 2, 2 * BLINK_HALF), ('mode', 2, 2)]
+    assert b.mode(0) == 1 and b.half(0) == OWN_HALF and b.mode(2) == 2
+    assert b.ticks(200000 + TICK_US, 200000 + BLINK_US + TICK_US) == 200000 + BLINK_US
+    assert b.mode(2) == 1 and b.half(2) == OWN_HALF and b.mode(0) == 1
+
+
+def test_a_second_hold_of_the_same_switch_starts_it_again(b):
+    blink_on(b, 2)
+    b.post(300000)
+    blink_on(b, 2, at_us=300000)
+    assert b.mode(1) == 2 and b.half(1) == BLINK_HALF
+    b.post(300000 + BLINK_US - TICK_US)
+    assert b.mode(1) == 2
+    b.post(300000 + BLINK_US)
+    assert b.mode(1) == 1 and b.half(1) == OWN_HALF, 'the half-period it had before the first blink'
+
+
+@pytest.mark.parametrize('mode', [0, 1])
+def test_a_preset_change_mid_blink_stands(b, mode):
+    blink_on(b)
+    b.m.u8(LED_MODES + 1, mode)         # stock's mode setter, for the new preset
+    b.m.log.clear()
+    b.post(BLINK_US)
+    assert b.setter_calls() == [] and b.mode(1) == mode, 'no write over the new preset\'s ring'
+    assert b.half(1) == OWN_HALF and b.state() == 0
+
+
+def test_a_half_period_stock_code_set_mid_blink_stands(b):
+    blink_on(b)
+    b.m.u32(LED_HALVES + 4, 75)
+    b.post(BLINK_US)
+    assert b.mode(1) == 1 and b.half(1) == 75
+
+
+def test_a_blink_another_task_is_starting_or_ending_is_left_alone(b):
+    blink_on(b)
+    b.m.u8(CODE + b.h.sym['blink_data'], 2)    # busy: another task's post took it
+    b.m.log.clear()
+    b.post(BLINK_US)
+    assert b.setter_calls() == [] and b.mode(1) == 2
+    b.h.hold_action(1, FS6)
+    b.h.virtual_function(6, STOMP)
+    b.hold(12)
+    assert b.setter_calls() == [] and b.mode(0) == 1, 'no new blink while another task has it; nothing waits'
+
+
+@pytest.mark.firmware
+def test_build_hangs_the_blinks_end_on_the_post_and_leaves_the_led_tick_stock(monkeypatch):
+    seen, modules = {}, {}
+    real_finish, real_module = pm.Patch.finish_chains, pm.Patch.module
+
+    def finish(self):
+        seen.update({site: [list(x) if isinstance(x, list) else x for x in c] for site, c in self.chains.items()})
+        return real_finish(self)
+
+    def module(self, path, inc=None):
+        modules[path] = real_module(self, path, inc)
+        return modules[path]
+    monkeypatch.setattr(pm.Patch, 'finish_chains', finish)
+    monkeypatch.setattr(pm.Patch, 'module', module)
+    new, _ = pm.menu_entry0(stock_e0(), MODS, {'HX_LONG_PRESS': '1', 'HX_FOOTSWITCH_VIEW': '1'}, IDS)
+    kind, stock, before, after, owners = seen[long_press.POST]
+    assert (kind, stock) == ('entry', long_press.POST_STOCK)
+    assert after == [modules[long_press.MODULE]['lp_blink_post']] and 'long_press' in owners and 'footswitch_view' in owners
+    read = reader(new)
+    assert read(LED_TICK_CALL, 4) == pm.bl(LED_TICK_CALL, LED_SLEEP), 'nothing of the blink runs in the LED task'
+    stock_read = reader(stock_e0())
+    for site, code, what in long_press.BLINK_CHECKS:
+        assert stock_read(site, len(bytes.fromhex(code))) == bytes.fromhex(code), what

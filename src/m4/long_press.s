@@ -105,17 +105,24 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
 other_switch:
     adds r0, #13                    @ 2 FS4, 3 FS5: codes 15, 16
     bl replay
-    b out
+    b blink
 virtual_switch:
     subs r0, #VIRTUAL
     bl virtual_press
+    cmp r0, #0
+    beq out
+blink:
+    mov r0, r7
+    bl lp_blink_start
     b out
 direct_switch:
     subs r0, #DIRECT_FIRST
     adr.w r1, direct_functions
     ldrb r0, [r1, r0]
     bl run_function                 @ r1 is no footswitch here: no direct value is Stomp or TogglEXP (tests/test_long_press.py)
-    b out
+    cmp r0, #0
+    beq out
+    b blink
 tuner:
     bl open_tuner
     b out
@@ -182,7 +189,7 @@ replay:                             @ r0 a footswitch code: its press, then its 
     add sp, #8
     pop {r7, pc}
 
-virtual_press:                      @ r0 virtual footswitch 0..4: its function, for footswitch r7 (r5 the handler's object)
+virtual_press:                      @ r0 virtual footswitch 0..4: its function, for footswitch r7 (r5 the handler's object) -> r0 1 to blink
     push {r4, lr}
     mov r4, r0
     adr r3, function_ids
@@ -195,7 +202,7 @@ virtual_press:                      @ r0 virtual footswitch 0..4: its function, 
     pop.w {r4, lr}
 
 run_function:                       @ r0 an FS6..FS10 Function value, r1 the virtual footswitch whose CC Stomp and TogglEXP toggle,
-    push {r4, r9, r10, lr}          @ for footswitch r7 (r5 the handler's object)
+    push {r4, r9, r10, lr}          @ for footswitch r7 (r5 the handler's object) -> r0 1 to blink
     mov r4, r1
     cmp r0, #TUNER
     beq vp_tuner
@@ -222,7 +229,7 @@ run_function:                       @ r0 an FS6..FS10 Function value, r1 the vir
     ldr r2, =SWITCH
     mov r3, r9
     bl stock_case
-    b vp_out
+    b vp_blink
 vp_exp:                             @ unpressed past its check, so its stomp tail leaves footswitch r7's blocks alone
     mov r1, r10
     ldr r2, =TOGGLE_EXP_BODY
@@ -230,12 +237,15 @@ vp_exp:                             @ unpressed past its check, so its stomp tai
 vp_toggle:
     mov r0, r4
     bl toggle_cc
-    b vp_out
+    b vp_blink
 vp_global_eq:
     bl open_global_eq
+vp_blink:
+    movs r0, #1
     b vp_out
-vp_tuner:
+vp_tuner:                           @ the tuner's screen says the hold landed
     bl open_tuner
+    movs r0, #0
 vp_out:
     pop {r4, r9, r10, pc}
 
@@ -604,6 +614,7 @@ latched:                            @ per virtual footswitch 0..4: 1 when the la
 exiting:                            @ per footswitch 0..4: its press left Global EQ
     .space 8
 
+.include "hold_blink.inc"
 .include "hold_time.inc"
 
 HXTRA_SETTING_GET
