@@ -14,6 +14,8 @@ VIEW's third screen, after Play and Edit, which shows the footswitches as the HX
 
 Built on top of HXtra v1.2.1 (with the MIDI and Phones blocks): VIEW cycles Play → Edit → Footswitches → Play, the tiles light and dim with their blocks, and FS6–FS8 show the blocks assigned to MIDI In CC 20–22. The ported feature in this tree was built and checked offline. It is the same code with the MIDI tick and the debug lines taken out. `tools/hx_devtest.py` knows the screen (`footswitches()`: its black gaps between filled tiles), so `home()` doesn't stop on it, and has a `footswitch_view` case. That check is not yet run on the unit.
 
+The Menu from the Footswitches screen [verified on unit, 2026-12-18; RAM run, screen mirror]: the chord shows the Menu with no tile over it and PAGE▶ scrolls it; VIEW, or the chord again, returns to the Play view. From the Edit view the chord shows the Menu over Edit and VIEW returns to Edit, never to the Footswitches screen.
+
 ## The right-side flicker on a footswitch click
 
 Seen on the unit (2026-12-08): clicking a footswitch with a block or a command tile sometimes flickered the screen's right side; a blank tile's footswitch never did, and the screen mirror (about 31 fps) never caught it.
