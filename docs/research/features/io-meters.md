@@ -1,0 +1,65 @@
+# I/O Meters (`HX_IO_METER`, `tools/features/io_meter.py`, `src/m4/io_meter.s`, `src/sharc/io_meter.asm`, `tools/patch_iometer.py`)
+
+Two peak meters, the input and the Main output, on the Home screen, in the Edit view or both (issue #116). How it works end to end. Status tags as in [conventions.md](../conventions.md).
+
+## What it does
+
+- Global Settings > Displays > **I/O Meters**: Off (the default), Home, Edit, Both. Virtual ID `0xfd`, container 113 bits 16..17 (`tools/setting_ids.py`); bit 0 Home, bit 1 Edit. HX Stomp only: an HX Stomp XL build leaves it out (`STOMP_ONLY`).
+- In every build, with no box on the setup page: its DSP code is always there, and the setting turns the display on.
+- Two meters of 16 segments, input on the left, Main output on the right. Segment k lights from −75 + 5k dBFS up, so the top one is 0 dBFS: a full-scale sample. Green to −20, yellow −15 to −5, red at 0 (`0x00d000`, `0xf0c000`, `0xff0000`); unlit segments `0x303030`.
+- Peak meters: a bar rises at once and falls at 30 dB/s; the highest segment reached stays lit for 1.5 s. With no window from the DSP for 250 ms (a DSP reset, a preset load) both go dark.
+- Samples are floats: the peaks are |x| over each sample, so a meter reads what the DSP carries, before any converter's clipping. Inter-sample peaks are not measured.
+
+## Where the levels are taken [verified offline: the paths in [di-blend.md](di-blend.md), "Where path A's output goes" and "Where the input can be taken"]
+
+- **Input**: the Input block's two meters `0x2390` in the I/O composite `0x600000` (members `[35]` and `[38]`), right after the input reader `0x23a1`: the selected input (jack or USB, by the Input block's `select`), before the Input block's hidden gain and the Input gate. USB out with channel 5 (`0x2aac`, member `[19]`) arms them, as DI Blend does: it runs with nothing plugged in, and the next two `0x2390` calls are those two. Both channels go into one peak.
+- **Output**: the stereo bus reader `0x261a` on bus 2, the Main bus, after the stock reader (and DI Blend's add, when it is built) has left the sum of every path at `I2`: 2 × 16 words. That is what USB 1/2 record: before Global EQ and the Main volume knob, so the output meter does not follow the knob.
+- A window is 64 blocks of 16 samples (1,024 samples, 21.3 ms at 48 kHz), counted at the Main bus reader, so each window holds the same blocks for both meters.
+
+## The DSP side (`src/sharc/io_meter.asm`, 15 data words, 115 instructions)
+
+- Three wrappers in Block 3, entered from the registry rows of `0x2aac`, `0x2390` and `0x261a` (process word 5), each handing on to what the row held: the stock code, or DI Blend's or Gate Sidechain's wrapper. `build.py` runs `tools/patch_iometer.py` after `tools/patch_diblend.py`, and the I/O meters are last in `tools/block3.py` FEATURES, so every other feature keeps its place.
+- `0x2aac` with `DM(0, I0)` = 5 arms two meters. Each armed `0x2390` takes the peak of its 16 samples at `I1` into the input peak. `0x261a` calls on first; then on bus 2 it clears the arm (an arm no meter took must not catch a later meter), takes the peak of its 32 output words into the output peak and counts the block.
+- The peak is integer `MAX` over the samples' bits with bit 31 cleared: positive floats order as their bits do. No float compare, no NaN case.
+- At the 64th block it writes both send buffers, `DM(0xc4cc5) + k × DM(0xc4cc7)` for k = 0 and 1 ([../m4/dsp-link.md](../m4/dsp-link.md)), each only while its word 0 is `0xFACEF00D`: word 220 the input peak, 221 the output peak, 222 the XOR of 219..221, then 219 last, the tag `0x4E` in the top byte over a window count. The count wraps under the tag (`BCLR` bit 24). Then the window starts again from silence.
+- Word 0 is checked in the form the DSP writes. The GR meter checks its marker on the M4 as `0xf00d600d`, which is the DSP's `0x600df00d` with its halfwords swapped, so the buffers hold the DSP's form [verified on unit for the GR meter].
+
+## The M4 side (`src/m4/io_meter.s`)
+
+- **Frame handler** `io_frame`, before the DSP stream's receive callback (`chain_ptr` on `0x28da6134`, as the GR meter's): XORs words 219..222 as they arrive (XOR commutes with the halfword swap, so no swap is needed for the check), then swaps word 219 and checks the tag `0x4E` and that the count is new (frames repeat a window's words until the next). A good window's two peaks go into an 8-entry ring, the write index stored after the data. One writer and one reader, so no lock.
+- **Tick** `io_tick`, after the LED task's 1 ms sleep (`chain_bl(0x28db7f44, 0x28e24c58)`, beside BPM's, the breathing line's and the EXP display's): counts ms. Every 25 ms it reads the setting, takes every window in the ring since the last look (the loudest of each meter), updates the bars and holds, and works out what a paint would draw in the view showing. If that differs from what was drawn, it asks for a repaint `0x28db8509(0, 1)`. It does not ask while Footswitch View's screen shows (`HELD`, set by Footswitch View's `hold_animators`; the next Home paint clears it), or while neither Home nor the Edit view shows.
+- **Views**: list A's first active node `0x281f35b8` showing the Home view `0x2812a05c` is Home. List A showing the Edit view's bottom half `0x28128270` with list B `0x281f3d2c` showing its top half `0x281282f8` is Edit. The node walk is `gr.s`'s.
+- **Paints**: after the Home paint (`chain_ptr` on `0x28d96e28`), after the Edit view top half's paint (`0x28d96da0`), and after the generic list A paint (`0x28d96e38`) when its view is the Edit bottom half. Each draws the 32 segments straight into the framebuffer: column-major, bottom-up, pixel (x, y) at fb + 2 × (240x + y).
+- **Drawing without a wipe**: per segment, the colour it was last drawn in (0: not drawn) and the pixels under it. A segment drawn for the first time saves every pixel it covers. One drawn again saves only the pixels a stock paint changed since. A segment taken away puts back only pixels still in its colour, so anything a stock paint drew over it stays. A change of view drops the saved pixels without putting them back: the stock paints the whole screen then.
+- **Places** (`io_meter.py`): segments 6 px wide at a 7 px pitch, input from x 43 (43..153), output from x 166 (166..276).
+  - Home: rows 110..112, between the footswitch labels' first line (up to row 109) and the divider (rows 117..118).
+  - Edit: rows 128..132, over the GR meter's Middle band at XL (up to row 127) and under the second path's blocks (from row 137).
+  - Clear of the GR meter's dB readouts (x 2..41 and 280..319), the EXP display's bars (x 0..5, 314..319) and readouts (rows 124 and up, Home only), the breathing line (Home rows 117..118, Edit rows 118..119) and the BPM dot.
+- **Beside the GR meter**: on Home, when the GR meter shows at Middle with Mtr Size L or XL, its band (rows 111..125 or 108..127) covers the meters' rows, so the meters give way there (`YIELD_FROM`, from the GR meter's `SHOWN` and `LAYOUT` words). The Edit view never gives way.
+
+## Why Block 3 and not dead stock code [verified offline, disassembly of the stock Entry 2, 2026-12-18]
+
+A first plan put the DSP code into stock process code no live primitive runs, as the GR meter and Gate Sidechain do ([../sharc/registry.md](../sharc/registry.md)). None of the larger pieces of the other 16 primitives is free:
+
+- `0x45e`'s process (`0x8d434..0x8d485`, 81 instructions) is also live primitive `0x216`'s (row `0x2001c8`).
+- `0x838` (`0x8d014..0x8d042`), `0x2392` (`0x8d1d3..0x8d206`) and `0xe`/`0x205` (`0x8d3f7..0x8d434`) are entered from the live code just before them: `0x8d012` `CALL 0x8d017` (in `0x814`), `0x8d1d0` `JUMP 0x8d1d5 (DB)` (in `0x23aa`), `0x8d3f4` `JUMP 0x8d3fa (DB)` (in `0x228`).
+
+The two dead ranges of any size are the GR meter's and Gate Sidechain's. So the code goes into Block 3, in every build.
+
+## Cost [verified offline, `tools/block3.py` and `tools/patch_iometer.py` on the stock file]
+
+- Block 3: 189 words (58 instruction pairs, 15 data words). Beside 3 NAM slots (512 words) DI Blend (306) still fits, USB monitoring (375) no longer does.
+- Entry 2: 912 B. The worst case that fits stays the FX Loop gate, USB monitoring and Hold Sustain beside 1 NAM slot, 28 B left (they leave no room for the I/O meters, so that selection is no longer offered).
+- The setup page's selections (NAM slots × ticked DSP boxes) go from 1,049 to 1,019. The 30 lost:
+  - 3 slots (7): USB monitoring alone; Distortion Mix with DI Blend, the FX Loop gate, Gate Sidechain or the Metronome; the Metronome with the FX Loop gate or Gate Sidechain.
+  - 2 slots (10): six boxes each, all with the GR meter and the MIDI block.
+  - 1 slot (13): Hold Sustain with two of the smaller boxes (12 pairs), and every box but Hold Sustain. The page default (2 slots, GR, FX Loop gate, Gate Sidechain, Metronome, USB monitoring) takes 2,049 of 2,528 words.
+
+## Frame words
+
+219..222, beside the GR meter's 200, 216..218 and 250..253 ([../m4/dsp-link.md](../m4/dsp-link.md)).
+
+## Open
+
+- The whole path on the unit: that the windows arrive (the frame words, the send buffers' marker form), the levels against a known signal, the look of the decay and hold, CPU on the M4 at 40 paints a second. [hypothesis]
+- Whether the Edit rows stay clear of every block layout in the Edit view (single path, split, the model browser). [hypothesis]
