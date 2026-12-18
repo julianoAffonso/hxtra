@@ -11,8 +11,8 @@
 @ draw the same lights straight into the framebuffer while the selected block is a compressor the meter measures (gr.inc).
 @ Global Settings > GR Meter (HX Stomp only: an XL build assembles the lights alone): Segment Size Small draws 24 segments of 1 dB
 @ instead of the lights, on Home and in the Edit view, straight into the framebuffer after each paint; Show dB adds a -NNdb readout.
-@ Segment Size Number draws the reduction alone in tenths (-18.1dB) in the knob values' font, a text box at the end the bar fills toward.
-@ Small and Number at Middle take the view's middle line off while they show (band), as Large's lights take the divider's place.
+@ Segment Size Number draws the reduction alone in tenths (-18.1dB) in the knob values' font, a text box at the middle line's right end
+@ (left in Reverse) at every Position. Small at Middle and Number take the view's middle line off while they show (band).
 @ On Home the widgets draw only Large at Middle; every other meter goes into the framebuffer, which gives back what it covered.
 @ Position independent, assembled by tools/m4asm.py at build time.
 @ Integer maths only: the thread has no FPU context of its own.
@@ -22,8 +22,10 @@
 .include "gr_profile.inc"
 .include "hxtra.inc"
 .equ READOUT_SLOTS, 5 * 15          @ Show dB's readout: five characters of 3 x 5 pixels
-.equ BAND_ROW, 116                  @ the band's rows 116..122 hold the middle lines (rows 117..119)
-.equ BAND_BYTES, 7 * 320 / 8        @ a bit for each band pixel taken off
+.equ BAND_ROW, 112                  @ rows 112..122: the middle lines (117..119) and the breathing line's thicker strips under them
+.equ BAND_ROWS, 11
+.equ BAND_THICK, 4                   @ the breathing line's Size adds up to 4 rows under a segment
+.equ BAND_BYTES, BAND_ROWS * 320 / 8 @ a bit for each band pixel taken off
 .equ EPREV_SPACE, 2 * (24 + READOUT_SLOTS) + 2              @ a multiple of 4
 .equ TAKEN, EPREV_SPACE + 46 * (0x1c + 0x28)                @ the band's bits, after nodes: from eprev, beyond an adr's reach
 .equ ESAVE_SPACE, 10 * 1200 + READOUT_SLOTS * 8
@@ -175,6 +177,7 @@ lit:                                @ the paint lays the lights out (layout): a 
 .if !GR_XL
 number:                             @ Small's places, the readout alone (bit 5) in tenths (bit 6), which take the lights' bits 0..3
     bic r5, r5, #15
+    bic r5, r5, #0xff00             @ always Middle, so the breathing line and the EXP bars yield as to a meter there
     orr r5, r5, #0x20000
     orr r5, r5, #0x70
     movw r1, #15413                 @ the reduction in tenths of a dB, rounded, 60.206 / 256 in Q16
@@ -775,7 +778,7 @@ cforget:
 
 band:                               @ r4 a layout, r10 data, r11 the framebuffer: Small or Number at Middle takes the view's middle line
     push {r4-r9, lr}                @ off, pixel by pixel within its widgets, and gives those pixels back in their colour once it doesn't
-    sub sp, #8
+    sub sp, #12
     movs r9, #0
     cbz r4, bwant
     tst r4, #0x20000
@@ -819,10 +822,12 @@ bwidget:
     str r0, [sp, #0]
     ldr r1, [r6, #0x10]
     subs r5, r0, r1                 @ a rectangle fills rows y - h .. y - 1 (gr.py middle_rows)
+    str r5, [sp, #8]
+    subs r5, #BAND_THICK            @ the take reaches the breathing line's strips, from y - h - 4 to y
 brow:
     cmp r5, #BAND_ROW
     blt bnextrow
-    cmp r5, #BAND_ROW + 6
+    cmp r5, #BAND_ROW + BAND_ROWS - 1
     bgt bnextrow
     ldr r4, [r6, #4]
     ldr r0, [r6, #0xc]
@@ -858,9 +863,15 @@ bpix:
     movs r1, #0
     strh r1, [r0]
     b bstep
-brestore:                           @ only what is still ours, in the widget's colour now
+brestore:                           @ only what is still ours, in the widget's colour now, on its own rows
     tst r1, r3
     beq bstep
+    ldr r1, [sp, #8]
+    cmp r5, r1
+    blt bstep
+    ldr r1, [sp, #0]
+    cmp r5, r1
+    bge bstep
     cmp.w r12, #0
     it eq
     strheq r8, [r0]
@@ -871,14 +882,14 @@ bnextrow:
     adds r5, #1
     ldr r0, [sp, #0]
     cmp r5, r0
-    blt brow
+    ble brow
 bnext:
     adds r6, #0x1c
     subs r7, #1
     bne bwidget
     str.w r9, [r10, #68]
 bout:
-    add sp, #8
+    add sp, #12
     pop {r4-r9, pc}
 
 nplace:                             @ r4 a Number layout -> r0 the box's x, r1 its bottom row, r2 the text's x, r3 its top row, r12 its anchor
@@ -1308,26 +1319,13 @@ eseg:                               @ Small: slots 0..23 the 1 dB segments; ever
     ubfx r1, r7, #24, #7            @ Thickness
     cmp r9, #24
     bhs eglyph
-    movs r2, #0                     @ a wider gap after 3, 6, 12 and 18 dB
-    cmp r9, #3
-    it hs
-    addhs r2, #2
-    cmp r9, #6
-    it hs
-    addhs r2, #2
-    cmp r9, #12
-    it hs
-    addhs r2, #2
-    cmp r9, #18
-    it hs
-    addhs r2, #2
     cmp r0, #2
     beq ebarup
     cmp r0, #4
     beq ebarup
     movs r3, #10
-    mla r4, r9, r3, r2
-    adds r4, #8                     @ 8 px wide, x 8..253 left to right
+    mul r4, r9, r3
+    adds r4, #8                     @ 8 px wide, x 8..245 left to right, every gap 2 px
     tst r7, #0x10000
     it ne
     rsbne r4, r4, #312              @ Reverse: right to left
@@ -1337,8 +1335,8 @@ eseg:                               @ Small: slots 0..23 the 1 dB segments; ever
     b ebarlit
 ebarup:
     movs r3, #9
-    mla r3, r9, r3, r2
-    adds r3, #2                     @ 7 px high, rows 2..223 down from the top
+    mul r3, r9, r3
+    adds r3, #2                     @ 7 px high, rows 2..215 down from the top, every gap 2 px
     tst r7, #0x10000
     it eq
     rsbeq r3, r3, #233              @ Normal: top to bottom

@@ -1378,7 +1378,7 @@ def segment_rects(pos, t, dir_):
     """Small's 24 segments, 1 dB first: (x, bottom row, w, h)."""
     out = []
     for j in range(24):
-        gaps = 2 * sum(j >= i for i in (3, 6, 12, 18))
+        gaps = 0                                        # every gap 2 px, none wider
         if pos in (2, 4):
             a = 2 + 9 * j + gaps
             out.append((0 if pos == 2 else 320 - t, a if dir_ else 233 - a, t, 7))
@@ -1730,11 +1730,9 @@ def number(tenths):
 
 
 def text_at(pos, dir_):
-    """Where Number's text goes: (x, top row, anchor), at the end the bar fills toward: anchor 8 at the right edge, 6 at the left;
-    the digits centred on the middle line at Middle, else at the screen's edge."""
-    right = pos == 4 or (pos != 2 and not dir_)
-    top = {0: 127, 1: 239, 3: 22}.get(pos, 239 if dir_ else 22)
-    return (320, top, 8) if right else (2, top, 6)
+    """Where Number's text goes: (x, top row, anchor), at every Position the middle line's end, the digits centred on it: anchor 8
+    at the right edge, or 6 at the left in Reverse."""
+    return (2, 127, 6) if dir_ else (320, 127, 8)
 
 
 def box_rect(pos, dir_):
@@ -1815,8 +1813,7 @@ def test_number_box_fits_the_screen_and_holds_the_widest_text(pos, dir_):
     assert 0 < x and x + w <= 320 and 0 < y and y + h <= 240
     tx, ty, tw, th = text_rect(*text_at(pos, dir_), '-88.8dB')
     assert x <= tx and tx + tw + 3 <= x + w + 1 and y <= ty and ty + th <= y + h
-    if pos == 0:
-        assert ty + th // 2 in (118, 119), 'the digits centred on the middle line, rows 118..119'
+    assert ty + th // 2 in (118, 119), 'the digits centred on the middle line, rows 118..119'
 
 
 @pytest.mark.parametrize('show', [0, 1])
@@ -1827,7 +1824,7 @@ def test_number_packs_the_reduction_in_tenths(m4emu, show):
     for k, db in enumerate((0.04, 0.26, 1.0, 5.3, 9.96, 18.1, 25.0, 35.0)):
         e.frame(1.0, 10 ** (-db / 20), window=k + 1, pos=1, thk=2)
         w, g = e.word('data', 10), e.word('data') >> 16
-        assert w & 0x300f0 == NUMBER and w & 15 < 10
+        assert w & 0x300f0 == NUMBER and w & 15 < 10 and not w & 0xff00
         assert tenths(e) == round(g * DB * 10) or abs(g * DB * 10 % 1 - 0.5) < 0.01
 
 
@@ -1849,9 +1846,9 @@ def test_number_text(m4emu, n, text):
     assert number(n) == text
     e = numbered(m4emu)
     e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=3)
-    e.m.u32(MODULE + e.sym['data'] + 40, 0x80000000 | 15 << 24 | 1 << 8 | NUMBER | n // 10 << 18 | n % 10)
+    e.m.u32(MODULE + e.sym['data'] + 40, 0x80000000 | 15 << 24 | NUMBER | n // 10 << 18 | n % 10)
     e.paint()
-    shows_text(e, 1, 0, text)
+    shows_text(e, 0, 0, text)
 
 
 @pytest.mark.parametrize('pos', range(5))
@@ -1875,11 +1872,8 @@ def test_home_number_draws_the_text_into_the_framebuffer(m4emu, pos, dir_):
     e = numbered(m4emu)
     for window in (1, 2):
         e.frame(1.0, 10 ** (-12 / 20), window=window, pos=pos, dir_=dir_, thk=3)
-    if pos:
-        assert not any(e.colours(pos)), 'Number leaves the Home widgets parked'
-    else:
-        divider = e.colours(0)
-        assert set(divider[:4]) <= {0x666666, 0xffffff} and not any(divider[4:]), 'at Middle the divider widgets stay stock'
+    divider = e.colours(0)
+    assert set(divider[:4]) <= {0x666666, 0xffffff} and not any(divider[4:]), 'the divider widgets stay stock at every Position'
     home(e)
     shows_text(e, pos, dir_, number(tenths(e)))
     untouched(e, box_rect(pos, dir_), step=1)
@@ -1948,7 +1942,7 @@ def test_number_box_forgets_what_covered_it_for_a_while(m4emu, under):
             e.m.write(FB + 2 * (240 * (x + dx) + y), struct.pack('<H', fill) * h)
         e.paint()
     shows_text(e, 1, 0, number(tenths(e)))
-    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=3, thk=3)
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=3, dir_=1, thk=3)
     e.paint()
     assert all(e.px(x + dx, y + dy) == under for dx in range(w) for dy in range(h)), 'no ghost of the cover'
 
@@ -2051,7 +2045,10 @@ def test_edit_small_and_number_at_middle_take_the_middle_line_off(m4emu, seg, sh
     e.pattern = stock
     e.frame(1.0, 10 ** (-12 / 20), window=2, pos=3, thk=3)
     e.paint()
-    assert on_screen(e, px) == px
+    if seg == 2:
+        assert set(on_screen(e, outside(px, cover)).values()) == {0}, 'Number stays at Middle at Bottom: the line stays off'
+    else:
+        assert on_screen(e, px) == px
     e.frame(1.0, 10 ** (-12 / 20), window=3, pos=3, thk=0)
     e.paint()
     assert e.screen() == stock
@@ -2067,7 +2064,7 @@ def test_edit_middle_line_comes_back_when_the_meter_hides(m4emu):
     assert e.screen() == e.pattern
 
 
-@pytest.mark.parametrize('seg, pos', [(0, 0), (1, 1), (2, 3), (1, 4)])
+@pytest.mark.parametrize('seg, pos', [(0, 0), (1, 1), (1, 3), (1, 4)])
 def test_middle_line_stays_for_large_and_off_middle(m4emu, seg, pos):
     e = with_text(meter(m4emu, small=seg, show=1))
     px = middle_line(e)
@@ -2088,6 +2085,55 @@ def test_a_hidden_middle_line_is_left_alone(m4emu):
     assert on_screen(e, outside(px, segment_rects(0, 15, 0))) == outside(px, segment_rects(0, 15, 0))
 
 
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+def test_number_packs_middle_at_every_position(m4emu, pos, dir_):
+    """Number goes to the middle line whatever Mtr Pos says, so its layout reads Middle: the breathing line holds still and the EXP
+    bars stay put for it as for any meter at Middle; Reverse still puts it at the left end."""
+    e = meter(m4emu, small=2)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=pos, dir_=dir_, thk=3)
+    w = e.word('data', 10)
+    assert w & 0x40 and not w & 0xff00 and bool(w & 0x10000) == bool(dir_)
+
+
+def thick_strips(e, rows, colour=0x1234):
+    """The breathing line's strips at Size S..XL, rows under the line the stock never paints: in the framebuffer only."""
+    for x in range(320):
+        for y in rows:
+            e.m.write(FB + 2 * (240 * x + y), struct.pack('<H', colour))
+
+
+@pytest.mark.parametrize('seg', [1, 2])
+@pytest.mark.parametrize('hide', ['off', 'seg'])
+def test_breathing_lines_thick_strips_go_with_the_line_and_never_come_back(m4emu, seg, hide):
+    """Strips the breathing line drew under the middle line before the meter showed are taken off with it, so the box never keeps
+    them; once the meter goes (Mtr Size Off, or another Segment Size off Middle) the line comes back as stock and the strips' rows
+    black, for the breathing line to draw again."""
+    e = with_text(meter(m4emu, small=seg))
+    px = middle_line(e)
+    stock = e.pattern
+    thick_strips(e, range(114, 118))
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=0, thk=3)
+    e.paint()
+    cover = box_rect(0, 0) if seg == 2 else segment_rects(0, 15, 0)
+    for x in range(320):
+        for y in range(114, 118):
+            if not any(cx <= x < cx + cw and cy <= y < cy + ch for cx, cy, cw, ch in cover):
+                assert e.px(x, y) == 0, (x, y)
+    assert set(on_screen(e, outside(px, cover)).values()) == {0}
+    if hide == 'off':
+        e.frame(1.0, 10 ** (-12 / 20), window=2, pos=0, thk=0)
+    else:
+        e.values[SEG] = 1 if seg == 2 else 0
+        e.paint()
+        e.frame(1.0, 10 ** (-12 / 20), window=2, pos=3, thk=3)
+    e.paint()
+    assert on_screen(e, px) == px
+    assert all(e.px(x, y) == 0 for x in range(320) for y in range(114, 118)
+               if not (hide == 'seg' and any(cx <= x < cx + cw and cy <= y < cy + ch for cx, cy, cw, ch in
+                                             (segment_rects(3, 15, 0) if seg == 2 else rects(3, 15)))))
+
+
 @pytest.mark.parametrize('seg', [1, 2])
 def test_home_small_and_number_at_middle_take_the_divider_off(m4emu, seg):
     """On Home the four divider segments stay stock widgets; their pixels go while Small or Number shows at Middle, and come back
@@ -2104,6 +2150,6 @@ def test_home_small_and_number_at_middle_take_the_divider_off(m4emu, seg):
     untouched(e, cover, step=1)
     e.pattern = stock
     for window in (3, 4):
-        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=3, thk=3)
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=3, thk=0 if seg == 2 else 3)
     home(e)
     assert on_screen(e, px) == px
