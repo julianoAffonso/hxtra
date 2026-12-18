@@ -2,8 +2,8 @@
 Time (1 s by default) opens the tuner, presses FS4/FS5, presses a virtual footswitch FS6..FS10 or runs PresetUp, PresetDn,
 SnpshtUp, SnpshtDn, FS Mode> or GlobalEQ itself; a tap still toggles its blocks, on release (src/m4/long_press.s). FS6..FS10
 Function give each virtual footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24,
-and GlobalEQ opens Global EQ. Hold Time sets when every footswitch hold fires, stock ones too; a hold action that lands blinks
-the held switch's lit ring twice (src/m4/hold_blink.inc)."""
+and GlobalEQ opens Global EQ. A MIDI CC 20..24 message presses FS6..FS10 once, whatever its value. Hold Time sets when every
+footswitch hold fires, stock ones too; a hold action that lands blinks the held switch's lit ring twice (src/m4/hold_blink.inc)."""
 from dataclasses import replace
 
 from features import Setting, more_snapshots
@@ -53,6 +53,9 @@ ITOA, CC_TEXT_CALLS = 0x28daaf6c, (0x28dbb6b2, 0x28dbbcd6, 0x28d8ff4c)
 # hooks other features put in it hold: its switch on the function byte, and TogglEXP's body past its press check.
 SWITCH, SWITCH_STOCK = 0x28dd14d2, bytes.fromhex('00eb4400 6500 0379 013b 0d2b f4d8 dfe8 13f0 b000 2e00 bb00 3b00 6500 7c00 9300 ed00 0701 2201 3101 4201')
 TOGGLE_EXP, TOGGLE_EXP_STOCK = 0x28dd17fc, bytes.fromhex('c5f7 4cf8 0228 40d0')
+# The MIDI receive 0x28d9b89c drives CC 4..31's assignments by the value / 127.0 here; lp_midi_cc counts CC 20..24 as presses of
+# FS6..FS10 for the UI task, as CC 49..53 are counted for FS1..FS5, and drives them only when their function is not Stomp or TogglEXP.
+MIDI_DRIVE_CALL, CONTROL = 0x28d9b91a, 0x28dde408
 # Bypass Assign's redraw and knob refresh label the MIDI In knob "MIDI In" just after its text; on FS6..FS10 the label reads FootswIn.
 LABEL = 0x28dc63d0
 LABEL_CALLS = ((0x28dbb6c2, 'lp_label_redraw'), (0x28dbbce6, 'lp_label_refresh'))
@@ -154,6 +157,7 @@ def apply(p):
     for site, stock, what in BLINK_CHECKS:
         p.expect(site, bytes.fromhex(stock), what)
     p.chain_entry(POST, POST_STOCK, after=m['lp_blink_post'])
+    p.own_call(MIDI_DRIVE_CALL, CONTROL, 'the MIDI receive\'s drive of a CC\'s assignments', m['lp_midi_cc'])
     a = pm.Asm(p.next())
     a.movw_movt(2, hook.stock | 1)
     a.bw(m['lp_event'])
