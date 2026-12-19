@@ -425,18 +425,21 @@ def test_a_kept_looper_on_row_b_moves_with_its_slots_binding(patched, was_serial
                          ('send', GRAPH + 4, 0x777, new[k][1], 1, 0, new[k][0])], 'the old disable sent before the slot is bound'
 
 
-@pytest.mark.parametrize('was_serial, now_serial', [(1, 0), (0, 1)])
+@pytest.mark.parametrize('was_serial, now_serial', [(1, 0), (0, 1), (2, 0), (0, 2)])
 @pytest.mark.parametrize('fail', [0, 1, 2])
 def test_a_refused_step_while_a_preset_loads_still_binds_row_b_for_it(patched, was_serial, now_serial, fail):
     """A kept looper's move refused at its old disable (0), its attach (1) or its new disable (2) stops the move where stock's move
     stops, but row B is bound for the preset all the same: its blocks go where its routing asks, and bound, which the title and
-    mb_param read, agrees with serial, which a save writes. The looper stays where the refused send left it."""
+    mb_param read, agrees with serial, which a save writes. The looper stays where the refused send left it. A tail preset (2,
+    the Merge after column 4) the same: the looper on its tail, row B's tail bound to post.4..7; no stock splitToLower and
+    joinToLower seen yet for the new preset."""
     e0, m = patched
     emu = fresh(e0, m)
     lower = [(0x100 + k, 0x200 + k) for k in range(8)]
     post = [(0x300 + k, 0x400 + k) for k in range(8)]
     root_p, root_q, looper, k = 0x28f30000, 0x28f30100, 0x28f31000, 5
-    old, new = (post, lower) if was_serial else (lower, post)
+    rows = {0: lower, 1: post, 2: [post[i] if i >= 4 else lower[i] for i in range(8)]}
+    old, new = rows[was_serial], rows[now_serial]
     for i in range(8):
         emu.w32(m['lower_set'] + 8 * i, lower[i][0])
         emu.w32(m['lower_set'] + 8 * i + 4, lower[i][1])
@@ -452,6 +455,8 @@ def test_a_refused_step_while_a_preset_loads_still_binds_row_b_for_it(patched, w
     emu.w32(looper + 0x30, 0xd5)
     emu.w8(m['serial'], now_serial)
     emu.w8(m['bound'], was_serial)
+    emu.w8(m['tail_m'], 4)
+    emu.w8(m['want_ok'], 1)
     emu.w8(PATH + 0x69c, 1)
     emu.w8(PATH + 0x7f4, 0)
     calls = []
@@ -472,6 +477,7 @@ def test_a_refused_step_while_a_preset_loads_still_binds_row_b_for_it(patched, w
     assert tables(emu) == new
     assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (now_serial, now_serial)
     assert emu.r8(PATH + 0x69c) == 2 and emu.r8(PATH + 0x7f4) == 2, 'the next split and join values go out'
+    assert emu.r8(m['want_ok']) == 0
 
 
 @pytest.mark.parametrize('bound, which, forced', [(1, 0xae8, True), (1, 0xaec, True), (1, 0xadc, False), (0, 0xae8, False)])
