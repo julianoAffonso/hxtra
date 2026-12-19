@@ -3,6 +3,7 @@
 .syntax unified
 .thumb
 .include "io.inc"
+.include "numbox.inc"                @ numbox.s: the boxes the numbers draw into
 .include "hxtra.inc"
 .equ REDRAW, 0x28db8509
 .equ LIST_A, 0x281f35b8
@@ -613,6 +614,13 @@ boxes:                              @ r6 the view, r7 what the bars drew, r10 io
     str r8, [r5, #NB_ROW]
     add r0, r8, #NUM_H - 1
     str r0, [r5, #NB_TOP]
+    adr.w r0, nplace
+    movs r1, #12
+    mla r0, r4, r1, r0
+    ldm r0, {r1, r2, r3}
+    str r1, [r5, #NB_X]
+    str r2, [r5, #NB_TX]
+    str r3, [r5, #NB_ANCHOR]
 2:  adr.w r2, ntext
     add.w r2, r2, r4, lsl #3
     movs r3, #0
@@ -650,9 +658,13 @@ boxat:                              @ r4 0 input, 1 output -> r0 its box
     adr.w r0, ntext
     ldr r1, =nbox - ntext
     add r0, r1
-    movw r1, #NB_SIZE
+    movw r1, #NUM_SIZE
     mla r0, r4, r1, r0
     bx lr
+
+.balign 4
+nplace:                             @ each box's x, text x and anchor: input, output
+    .word NUM_X_IN, NUM_TX_IN, NUM_AN_IN, NUM_X_OUT, NUM_TX_OUT, NUM_AN_OUT
 .endif
 
 HXTRA_SETTING_GET
@@ -681,8 +693,6 @@ eprev:                              @ the colour each segment is drawn in
 esave:                              @ the pixels under each segment
     .space 2 * SEGS * SAVE
 .balign 4
-nbox:                               @ numbox.s's boxes, input's then output's: drawn, x, bottom row, w, h, text x, text top row, anchor,
-    .word 0, NUM_X_IN, 0, NUM_W, NUM_H, NUM_TX_IN, 0, NUM_AN_IN, NUM_FONT, NUM_COLOUR, 0   @ font, colour, made; the widget,
-    .space NB_SIZE - 44                                                                   @ its node, what it covered and drew
-    .word 0, NUM_X_OUT, 0, NUM_W, NUM_H, NUM_TX_OUT, 0, NUM_AN_OUT, NUM_FONT, NUM_COLOUR, 0
-    .space NB_SIZE - 44
+nbox:                               @ numbox.s's boxes, input's then output's
+    NUMBOX NUM_W, NUM_H
+    NUMBOX NUM_W, NUM_H

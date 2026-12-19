@@ -10,6 +10,7 @@ import struct
 import pytest
 
 import features
+import numbox
 import patch_menu as pm
 import setting_ids
 from features import gr, io_meter as io
@@ -51,7 +52,7 @@ def bars(peak):
 class IO:
     def __init__(self, m4emu, mode=BOTH, number=OFF):
         if 'io' not in _code:
-            _code['io'] = m4emu.assemble(io.MODULE, MODS, IDS, inc=io.inc({'data': GRDATA}, True, {'give': GIVE | 1, 'draw': DRAW | 1}))
+            _code['io'] = m4emu.assemble(io.MODULE, MODS, IDS, inc=io.inc({'data': GRDATA}, True, {'numbox_give': GIVE, 'numbox_draw': DRAW}))
         code, self.sym = _code['io']
         self.m = m4emu.M4(code, MODULE)
         self.mode, self.number, self.seq, self.preset, self.exp = mode, number, 0, (0, 2), [0, 0]
@@ -137,7 +138,7 @@ class IO:
         return raw[:raw.index(0)].decode()
 
     def box(self, side):
-        return MODULE + self.sym['nbox'] + side * (io.NB['HEAD'] + 4 * io.NUM_BOX[0] * io.NUM_BOX[1])
+        return MODULE + self.sym['nbox'] + side * numbox.size(*io.NUM_BOX)
 
     def boxes(self):
         """Since the last clear: ('give', side) and ('draw', side, text) as the paint called numbox.s."""
@@ -603,8 +604,7 @@ def test_turning_the_number_on_redraws_edit_from_its_own_paint(m4emu):
 # The number boxes (numbox.s)
 
 def test_the_box_headers_are_numbox_s():
-    assert io.NB['HEAD'] == 0x84 and (io.NB['HEAD'] + 4 * io.NUM_BOX[0] * io.NUM_BOX[1]) % 4 == 0
-    assert io.NUM_TEXT == ((0, 6), (320, 8)) and io.NUM_FONT == 1
+    assert numbox.size(*io.NUM_BOX) % 4 == 0 and io.NUM_TEXT == ((0, 6), (320, 8))
 
 
 def test_the_numbers_draw_into_their_boxes_on_home(m4emu):
@@ -617,7 +617,7 @@ def test_the_numbers_draw_into_their_boxes_on_home(m4emu):
     for side, x in enumerate(io.NUM_X):
         head = struct.unpack('<11I', u.m.read(u.box(side), 44))
         assert head[1:] == (x, io.NUM_ROWS[0], *io.NUM_BOX, io.NUM_TEXT[side][0], io.NUM_ROWS[0] + io.NUM_BOX[1] - 1,
-                            io.NUM_TEXT[side][1], io.NUM_FONT, io.NUM_COLOUR, 0)
+                            io.NUM_TEXT[side][1], numbox.FONT, numbox.TEXT, 0), 'the off-white text of every number box'
     u.paint(V_HOME)
     assert u.boxes() == [('draw', 0, u.text(0)), ('draw', 1, u.text(1))], 'every paint draws, in place'
 
@@ -634,7 +634,7 @@ def test_edit_moves_the_boxes_onto_the_bars_rows(m4emu):
     u.paint(V_EDIT)
     assert u.m.u32(u.box(0)) == 0 and u.m.u32(u.box(1)) == 0, 'a change of view forgets what they covered'
     assert u.boxes() == [('give', 0), ('draw', 0, u.text(0)), ('give', 1), ('draw', 1, u.text(1))]
-    assert [u.m.u32(u.box(k) + io.NB['ROW']) for k in (0, 1)] == [io.NUM_ROWS[1]] * 2
+    assert [u.m.u32(u.box(k) + numbox.FIELDS['ROW']) for k in (0, 1)] == [io.NUM_ROWS[1]] * 2
 
 
 @pytest.mark.parametrize('number, mode, view', [(OFF, BOTH, V_HOME), (LIVE_N, V_EDIT, V_HOME), (MAX_N, V_HOME, V_EDIT)],
