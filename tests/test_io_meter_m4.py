@@ -456,7 +456,7 @@ def test_home_gives_way_to_a_gr_middle_band_over_its_rows(u, shown, layout, yiel
     assert home == (u.background if yields else drawn(u.background, V_HOME, [bars(0.5)] * 2))
     u.views(EDIT_A)
     u.paint(V_EDIT)
-    assert u.screen() == drawn(home, V_EDIT, [bars(0.5)] * 2), 'the Edit view never gives way'
+    assert u.screen() == drawn(home, V_EDIT, [bars(0.5)] * 2), 'Edit goes by what GR drew there, here nothing'
 
 
 # I/O Number
@@ -523,13 +523,39 @@ def test_max_10s_keeps_the_loudest_100_ms_for_10_s(m4emu):
 
 
 def test_max_10s_starts_again_on_a_preset_change(m4emu):
+    """The paint after the change drops the old preset's last 400 ms too, so none of it reaches the new 10 s."""
     u = IO(m4emu, number=MAX_N)
     windows(u, (4.0, 4.0), 16)
     loud = shown(u)
     u.preset = (0, 3)
-    windows(u, (0.01, 0.01), 16)
-    got = shown(u)
-    assert got != loud and got == (fmt(io.loudness(16 * 0.01, 16 * 0.01)[0]),) * 2
+    assert shown(u) == ('--.-', '--.-')
+    quiet = (fmt(io.loudness(16 * 0.01, 16 * 0.01)[0]),) * 2
+    for _ in range(4):                      # a paint each 100 ms, as the tick asks
+        windows(u, (0.01, 0.01), 4)
+        got = shown(u)
+        assert got != loud
+    assert got == quiet
+
+
+def test_live_after_a_gap_leaves_out_the_windows_before_it(m4emu):
+    u = IO(m4emu, number=LIVE_N)
+    windows(u, (4.0, 4.0), 16)
+    shown(u)
+    u.data(MS, u.data(HEARD) + io.STALE_MS)
+    u.data(LASTREQ, u.data(MS))
+    u.paint(V_HOME)
+    windows(u, (0.01, 0.01), 4)
+    assert shown(u) == (fmt(io.loudness(4 * 0.01, 4 * 0.01)[0]),) * 2, '4 new windows, none from before the gap'
+
+
+def test_a_window_between_the_two_loads_is_not_stale(m4emu):
+    """MS read, then a frame stores HEARD = MS + 1 from the next tick: MS - HEARD is -1, which is not 250 ms or more."""
+    u = IO(m4emu, number=LIVE_N)
+    windows(u, (4.0, 4.0), 16)
+    want = shown(u)
+    u.data(HEARD, u.data(MS) + 1)
+    u.paint(V_HOME)
+    assert (u.text(0), u.text(1)) == want
 
 
 def test_no_window_for_250_ms_reads_dashes_and_starts_the_max_again(m4emu):
@@ -537,6 +563,7 @@ def test_no_window_for_250_ms_reads_dashes_and_starts_the_max_again(m4emu):
     windows(u, (4.0, 4.0), 16)
     shown(u)
     u.data(MS, u.data(HEARD) + io.STALE_MS)
+    u.data(LASTREQ, u.data(MS))             # the tick's clock goes on from there
     u.paint(V_HOME)
     assert (u.text(0), u.text(1)) == ('--.-', '--.-')
     windows(u, (0.01, 0.01), 16)
@@ -676,3 +703,49 @@ def test_the_edit_view_shows_both_numbers_whatever_the_exp_readouts(m4emu):
     u.request()
     u.paint(V_EDIT)
     assert [c[:2] for c in u.boxes() if c[0] == 'draw'] == [('draw', 0), ('draw', 1)]
+
+
+# GR Meter's lights and box (gr.s's data + 48, the layout it drew on this screen this paint)
+
+def gr_drew(u, position=0, box=False, size=15):
+    u.m.u32(GRDATA + io.GR_DRAWN_AT, 1 << 31 | size << 24 | position << 8 | (0x10 if box else 0) | 5)
+
+
+@pytest.mark.parametrize('view, position, box, yields', [
+    (V_HOME, 0, True, True), (V_HOME, 1, True, True), (V_HOME, 2, True, True), (V_EDIT, 0, True, True), (V_EDIT, 4, True, True),
+    (V_EDIT, 0, False, True), (V_EDIT, 1, False, False), (V_EDIT, 3, False, False), (V_HOME, 1, False, False)],
+    ids=['home-box-middle', 'home-box-top', 'home-box-left', 'edit-box-middle', 'edit-box-right', 'edit-middle-lights',
+         'edit-top-lights', 'edit-bottom-lights', 'home-top-lights'])
+def test_the_io_display_gives_way_to_grs_box_and_edits_middle_lights(m4emu, view, position, box, yields):
+    u = IO(m4emu, number=LIVE_N)
+    if view == V_EDIT:
+        u.views(EDIT_A)
+    gr_drew(u, position, box)
+    windows(u, (4.0, 0.5), 16)
+    u.request()
+    u.m.log.clear()
+    u.paint(view)
+    if yields:
+        assert u.screen() == u.background and u.boxes() == [('give', 0), ('give', 1)]
+    else:
+        assert u.screen() == drawn(u.background, view, [bars(0.5)] * 2, narrow=view == V_EDIT)
+        assert [c[:2] for c in u.boxes() if c[0] == 'draw'] == [('draw', 0), ('draw', 1)]
+
+
+@pytest.mark.parametrize('view', [V_HOME, V_EDIT])
+@pytest.mark.parametrize('position, side', [(2, 0), (4, 1)], ids=['left-input', 'right-output'])
+def test_a_number_gives_way_to_grs_lights_up_its_edge(m4emu, view, position, side):
+    u = IO(m4emu, number=LIVE_N)
+    if view == V_EDIT:
+        u.views(EDIT_A)
+    gr_drew(u, position, size=20)
+    windows(u, (4.0, 0.5), 16)
+    u.request()
+    u.m.log.clear()
+    u.paint(view)
+    calls = u.boxes()
+    assert ('give', side) in calls and ('draw', 1 - side, u.text(1 - side)) in calls
+    assert u.screen() == drawn(u.background, view, [bars(0.5)] * 2, narrow=view == V_EDIT), 'the bars stay: the lights are x < 20, x >= 300'
+    gr_drew(u, 1)
+    u.paint(view)
+    assert ('draw', side, u.text(side)) in u.boxes(), 'back once GR moves away'

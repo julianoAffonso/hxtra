@@ -22,6 +22,7 @@ from features import gr, io_meter as io
 NEXT_A, NEXT_M, BUS_RD = 0x90100, 0x90200, 0x90300       # stand-ins: what 0x2aac / 0x2390 / 0x261a hand on to
 HITS = 0x6f00                       # the stand-ins count their calls at HITS + 0 (0x2aac), + 1 (0x2390), + 2 (the bus reader)
 CTX, IN_L, IN_R, OUT = 0x6100, 0x6200, 0x6220, 0x6300
+IN_B = 0x6240                       # path B's Input block: L then R, 0.9 then -0.95, louder than path A's
 TX_BASE, TX_STRIDE = 0xc4cc5, 0xc4cc7
 BUF, STRIDE = 0x7000, 0x400         # the two send buffers: BUF and BUF + STRIDE
 MAGIC = 0xFACEF00D
@@ -62,6 +63,8 @@ def build():
     for k in range(16):
         s.wr(IN_L + k, f2u(X_L[k]))
         s.wr(IN_R + k, f2u(X_R[k]))
+        s.wr(IN_B + k, f2u(0.9))
+        s.wr(IN_B + 16 + k, f2u(-0.95))
     set_bus(s, BUS)
     s.wr(TX_BASE, BUF)
     s.wr(TX_STRIDE, STRIDE)
@@ -109,8 +112,16 @@ def bus(s, syms, idx):
     call(s, syms, 'ENTRY_261A', i0=CTX + 30 + idx, i2=OUT)
 
 
+def path_b(s, syms):
+    """Path B's Input composite, which runs before path A's: its USB out channel 5 and its meters, on a loud input of its own."""
+    usb_out(s, syms, 5)
+    call(s, syms, 'ENTRY_2390', i0=CTX + 23, i1=IN_B)
+    call(s, syms, 'ENTRY_2390', i0=CTX + 24, i1=IN_B + 16)
+
+
 def block(s, syms):
-    """One audio block: the I/O composite's USB out with channel 5, the Input block's meters, then the Main bus."""
+    """One audio block: path B's Input composite, path A's (USB out channel 5, its meters), then the phones' and Main buses."""
+    path_b(s, syms)
     usb_out(s, syms, 5)
     meters(s, syms)
     bus(s, syms, 1)
@@ -188,6 +199,7 @@ def test_only_the_armed_meters_count(dsp):
         call(s, syms, 'ENTRY_2390', i0=CTX + 22, i1=loud)              # unarmed
         usb_out(s, syms, 4)
         call(s, syms, 'ENTRY_2390', i0=CTX + 22, i1=loud)              # another channel arms nothing
+        path_b(s, syms)                                                 # path B's Input block: left out
         usb_out(s, syms, 5)
         meters(s, syms)
         call(s, syms, 'ENTRY_2390', i0=CTX + 22, i1=loud)              # a third
@@ -201,6 +213,7 @@ def test_an_arm_no_meter_took_ends_at_the_main_bus(dsp):
     for k in range(16):
         s.wr(loud + k, f2u(0.99))
     for _ in range(WIN):
+        path_b(s, syms)
         usb_out(s, syms, 5)
         bus(s, syms, 2)
         call(s, syms, 'ENTRY_2390', i0=CTX + 22, i1=loud)
@@ -211,6 +224,7 @@ def test_the_phones_bus_neither_counts_nor_ends_a_window(dsp):
     s, syms = dsp
     set_bus(s, [0.99] * 32)
     for _ in range(WIN):
+        path_b(s, syms)
         usb_out(s, syms, 5)
         meters(s, syms)
         bus(s, syms, 1)
@@ -234,7 +248,7 @@ def test_every_call_is_handed_on(dsp):
     s, syms = dsp
     for _ in range(WIN):
         block(s, syms)
-    assert [s.rd(HITS + k) for k in range(3)] == [WIN, 2 * WIN, 2 * WIN]
+    assert [s.rd(HITS + k) for k in range(3)] == [2 * WIN, 4 * WIN, 2 * WIN]
 
 
 def test_the_count_wraps_under_the_tag(dsp):
@@ -274,7 +288,7 @@ def test_frame_words_are_not_the_gr_meters():
 
 
 def test_size_and_cost():
-    assert pi.dsp_size() == (46, 209)
+    assert pi.dsp_size() == (46, 210)
     assert block3.cost(io.FLAG) == 3 * 105 + 3 * 16 == 363
     assert block3.ENTRY2[io.FLAG] == 1600
 
@@ -381,11 +395,13 @@ def test_the_colours():
     assert 0 not in [io.rgb565(io.colour(k)) for k in range(16)] + [io.rgb565(io.UNLIT)], '0 is "not drawn"'
 
 
-def test_the_meters_keep_clear_of_the_gr_readouts_and_each_other():
-    """GR's dB readouts take x 2..41 and 280..319 (src/m4/gr.s)."""
+def test_the_meters_keep_clear_of_grs_edge_lights_and_each_other():
+    """GR's Left and Right lights take at most max(gr.SIZES) px at each edge (src/m4/gr.s), so the bars stay beside them."""
     spans = [(x, x + 15 * io.PITCH + io.SEG_W - 1) for x in io.X]
+    narrow = [(x, x + 15 * io.NARROW[1] + io.NARROW[0] - 1) for x in io.NARROW[2]]
     assert spans == [(43, 153), (166, 276)]
-    assert spans[0][0] > 41 and spans[1][1] < 280 and spans[0][1] < spans[1][0]
+    for a, b in (spans, narrow):
+        assert a[0] >= max(gr.SIZES) and b[1] < 320 - max(gr.SIZES) and a[1] < b[0]
     assert io.PITCH > io.SEG_W, 'a gap between segments'
 
 
@@ -505,3 +521,40 @@ def test_the_number_boxes_sit_beside_the_narrow_bars_and_over_the_divider():
     assert home > 118, "Home's boxes clear the divider (rows 117..118)"
     row, rh = io.EDIT_ROWS
     assert edit <= row and row + rh <= edit + h, "Edit's boxes span the bars' rows"
+
+
+def test_edits_number_boxes_keep_off_the_block_title_and_the_second_path():
+    """Edit's boxes sit between the selected block's icon and title (to row 114) and path B's blocks (from row 137), so a split
+    preset's first and last block keep every row."""
+    edit, h = io.NUM_ROWS[1], io.NUM_BOX[1]
+    assert edit > io.EDIT_TITLE_TO and edit + h - 1 < io.PATH_B_FROM
+    row, rh = io.EDIT_ROWS
+    assert row + rh - 1 < io.PATH_B_FROM
+
+
+def test_homes_number_boxes_clear_grs_middle_band_wherever_the_bars_do():
+    """Below Mtr Size L the band (rows middle_rows(t)) stays under the boxes; from L the whole display gives way anyway."""
+    home = io.NUM_ROWS[0]
+    assert all(gr.middle_rows(t)[1] < home for t in gr.SIZES if t < io.yield_from())
+
+
+def test_only_path_as_input_block_feeds_the_meters(dsp):
+    """Path B's Input composite runs first in every block, with its own channel 5 and meters: its loud input reaches neither the
+    input peak nor the K filter, whatever it is set to."""
+    s, syms = dsp
+    for _ in range(WIN):
+        block(s, syms)
+    assert sent(s)[1] == f2u(peak(X_L + X_R))
+    s2, syms2 = build()
+    for _ in range(WIN):                    # the same blocks with path B's Input block on silence
+        for k in range(32):
+            s2.wr(IN_B + k, 0)
+        block(s2, syms2)
+    assert sums(s) == sums(s2)
+
+
+def test_path_bs_meters_take_nothing_before_the_first_main_bus(dsp):
+    """No reset has run yet: IO_ARM starts where the Main bus leaves it."""
+    s, syms = dsp
+    path_b(s, syms)
+    assert s.rd(syms['IO_IN']) == 0, "path B's meters take nothing in the very first block too"

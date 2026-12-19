@@ -7,6 +7,7 @@
 .equ NEXT_2390, 0x8da6a                 // the meter's
 .equ NEXT_261A, 0x8d88a                 // the stereo bus reader's
 .equ DRY_CH,  5                         // USB out's channel 5 runs only in the I/O composite, right before the Input block's meters
+.equ UNARMED, -8                        // IO_ARM at the Main bus: path B's channel 5 (first) leaves it -3, path A's makes it 2
 .equ MAIN_BUS, 2
 .equ BLOCK,   16
 .equ WINDOW,  75                        // blocks a window: 1200 samples, 25 ms, so 16 make the 400 ms of momentary loudness
@@ -16,7 +17,7 @@
 .equ TAG,     0x4E000000                // bit 24 clear: BCLR keeps it the tag when the count wraps
 
 .section dm IO_DM_BASE
-IO_ARM:   .space 1                      // the Input block's meters still to come
+IO_ARM:   .word UNARMED                  // path A's Input block meters still to come (none at 0 or below)
 IO_IN:    .space 1                      // the window's peaks as |x| float bits
 IO_OUT:   .space 1
 IO_N:     .space 1                      // blocks into the window
@@ -37,7 +38,8 @@ ENTRY_2AAC:                             // I0 the instance, DM(0, I0) its channe
     R1 = DRY_CH;
     COMP(R0, R1);
     IF NE JUMP a_out;
-    R0 = 2;
+    R0 = DM(IO_ARM);
+    R0 = R0 + R1;                       // + DRY_CH: path B's Input composite runs first and must not feed the meters
     DM(IO_ARM) = R0;
 a_out:
     R0 = DM(IO_SAVE + 1);
@@ -53,7 +55,7 @@ ENTRY_2390:                             // I1 the meter's 16 samples
     DM(IO_SAVE + 1) = R0;
     R0 = DM(IO_ARM);
     R0 = PASS R0;
-    IF EQ JUMP m_none;
+    IF LE JUMP m_none;
     R0 = R0 - 1;
     DM(IO_ARM) = R0;
     DM(IO_SAVE + 2) = R1;
@@ -105,7 +107,7 @@ ENTRY_261A:                             // I0 the instance (DM(0, I0) its bus), 
     R1 = MAIN_BUS;
     COMP(R0, R1);
     IF NE JUMP b_out;
-    R0 = 0;
+    R0 = UNARMED;
     DM(IO_ARM) = R0;                    // an arm no meter took must not catch a later meter
     L4 = 0;
     I4 = DM(IO_I2);

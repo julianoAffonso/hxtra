@@ -154,7 +154,7 @@ meter:                              @ r0 a peak, r1 0 input or 4 output, r4 io_d
     push {r5, r6, lr}
     add r5, r4, r1
     cmp r7, #STALE_MS
-    bhs 8f
+    bge 8f
     adr.w r3, thresholds
     movs r6, #0
 1:  ldr.w r2, [r3, r6, lsl #2]
@@ -222,7 +222,16 @@ target:                             @ r0 a view -> r0 what a paint draws there: 
     tst r1, r0
     beq 0f
 .if GR_SHOWN
-    cmp r0, #V_HOME
+    ldr r1, =GR_DRAWN
+    ldr r1, [r1]
+    cbz r1, 2f
+    tst r1, #0x10
+    bne 0f                          @ GR's Number or Show dB box at the middle line's end: the I/O display gives way
+    cmp r0, #V_EDIT
+    bne 2f
+    tst r1, #0xff00
+    beq 0f                          @ Edit: GR's lights on the middle line reach the numbers' rows
+2:  cmp r0, #V_HOME
     bne 1f
     ldr r1, =GR_SHOWN
     ldr r1, [r1]
@@ -316,7 +325,7 @@ paint:                              @ r0 the framebuffer, r1 the view
     pop {r4-r11, pc}
 
 draw:                               @ r7 the state (0: nothing), r6 the view, r11 the framebuffer
-    push {lr}
+    push {r6, lr}                   @ r6 is the pixel below; the boxes need the view after
     mov r8, #HOME_ROW
     mov r9, #HOME_H
     cmp r6, #V_HOME
@@ -390,7 +399,7 @@ next:
     adds r4, #1
     cmp r4, #2 * SEGS
     bne seg
-    pop {pc}
+    pop {r6, pc}
 
 number:                             @ r10 io_data, from the paint: the loudness each new window, the 10 s max, the texts
     push {r4-r8, lr}
@@ -402,7 +411,7 @@ number:                             @ r10 io_data, from the paint: the loudness 
     ldr r1, [r10, #HEARD]
     subs r0, r0, r1
     cmp r0, #STALE_MS
-    bhs 7f                          @ no window lately: nothing to show, and the max starts again
+    bge 7f                          @ no window lately (signed: a window may land between the loads): nothing shows, the max starts again
     mov r0, sp
     ldr r3, =CUR_REF
     blx r3
@@ -477,7 +486,9 @@ number:                             @ r10 io_data, from the paint: the loudness 
     bl clear
     b 6b
 
-clear:                              @ r10 io_data, r4 W: every max slot to nothing; the current 100 ms is the next one taken
+clear:                              @ r10 io_data, r4 W: the windows and every max slot to nothing; the current 100 ms is taken next
+    mvns r0, r4
+    str r0, [r10, #KW]              @ and the loudness worked out again from the emptied windows
     lsrs r0, r4, #2
     subs r0, #1
     str r0, [r10, #LASTQ]
@@ -490,6 +501,12 @@ clear:                              @ r10 io_data, r4 W: every max slot to nothi
 1:  str r0, [r1], #4
     subs r2, #1
     bne 1b
+    adr.w r1, ksum                  @ the last 400 ms are the old preset's or from before a gap
+    movs r0, #0
+    movs r2, #32
+2:  str r0, [r1], #4
+    subs r2, #1
+    bne 2b
     bx lr
 
 loud:                               @ r0 0 input, 1 output -> r0 the last 16 windows' (400 ms) loudness in tenths of a LU, or NONE
@@ -599,6 +616,17 @@ boxes:                              @ r6 the view, r7 what the bars drew, r10 io
     cmp r0, #0
     bne 4f                          @ that side's EXP readout shows on Home: the number gives way
 6:
+.endif
+.if GR_SHOWN
+    ldr r0, =GR_DRAWN
+    ldr r0, [r0]
+    ubfx r0, r0, #8, #8
+    cmp r4, #0
+    ite eq
+    moveq r1, #2
+    movne r1, #4
+    cmp r0, r1
+    beq 4f                          @ GR's lights run up this side's edge (Left: input, Right: output): the number gives way
 .endif
     cmp r6, #V_HOME
     ite eq

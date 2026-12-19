@@ -274,11 +274,11 @@ def test_resource_limits_states_entry2s_room():
 
 # each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), every feature but
 # Distortion Mix, DI Blend and the I/O meters beside 2 slots, every one but the I/O meters beside 1, the I/O meters beside every
-# other but Distortion Mix at 1, and the worst case
+# other but the Phones block at 1 (with it they need 584 B more Entry 2 than 1 slot leaves), and the worst case
 ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
                  + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER"))}']
-                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER"))}']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK"))}']
                  + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
 
 
