@@ -1757,6 +1757,7 @@ tail_draw:                          @ (fb, view, the tail chain's rectangles, de
     mov r5, r1
     mov r6, r2
     mov r7, r3
+    sub sp, #4
     ldr r0, [r6, #-4]
     cmp r0, #0
     beq 9f
@@ -1798,7 +1799,8 @@ tail_draw:                          @ (fb, view, the tail chain's rectangles, de
 8:  ldrh r0, [r7, #Z_OUTPUT]
     add r0, r5
     bl redraw
-9:  pop {r4-r9, pc}
+9:  add sp, #4
+    pop {r4-r9, pc}
 
 redraw:                             @ (image widget) with r4 the fb: drawn again, its node marked dirty first
     ldr r1, [r0, #IMG_NODE]
@@ -1816,6 +1818,7 @@ place_tail:                         @ (the tail chain's rectangles, desc): its f
     push {r4-r11, lr}               @ (the serial chain's), back along the gap, the left turn 2 or 3 px past the Merge's picture
     mov r4, r0                      @ and row B's tail on to the Output's place
     mov r5, r1
+    sub sp, #4
     adr r0, tail_m
     ldrb r6, [r0]
     strb r6, [r4, #T_STATE]
@@ -1855,6 +1858,7 @@ place_tail:                         @ (the tail chain's rectangles, desc): its f
     bl set_rect
     movs r0, #1
     strb r0, [r4, #T_STATE + 2]
+    add sp, #4
     pop {r4-r11, pc}
 
 set_rect:                           @ (rectangle, x, top, w; r12 h): placed, then sized (no damage from where it was: it has no
@@ -2715,7 +2719,7 @@ mb_output_guard:                    @ the start of the output setter 0x28e0a2fc 
     ldrb r12, [r12]
     cmp r12, #0
     beq 9f
-    cmp r2, #6                      @ path B's output to Send: the Merge moved down, which a serial preset cannot have
+    cmp r2, #6                      @ path B's output to Send: the Merge moved down, which a serial or tail preset cannot have
     bne 9f
     ldr r3, [r1, #4]
     tst r3, #1
