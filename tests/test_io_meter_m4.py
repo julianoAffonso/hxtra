@@ -474,6 +474,11 @@ def windows(u, sums, n=1):
         u.frame(0.5, 0.5, sums=sums)
 
 
+def first(u):
+    """The first paint: it takes the preset in, so it starts from empty windows and an empty 10 s."""
+    assert shown(u) == ('--.-', '--.-')
+
+
 def shown(u, view=V_HOME):
     u.request()
     u.paint(view)
@@ -483,6 +488,7 @@ def shown(u, view=V_HOME):
 def test_live_is_the_last_16_windows(m4emu):
     """400 ms: the 16 latest windows' sums, each side's, as BS.1770's momentary loudness."""
     u = IO(m4emu, number=LIVE_N)
+    first(u)
     windows(u, (50.0, 5.0), 4)              # older than 16 windows: left out
     for k in range(16):
         windows(u, (1.0 + k, 0.25 * k))
@@ -495,6 +501,7 @@ def test_live_is_the_last_16_windows(m4emu):
 @pytest.mark.parametrize('total, text', [(0.0, '--.-'), (1e-9, '--.-')])
 def test_silence_and_below_minus_70_read_dashes(m4emu, total, text):
     u = IO(m4emu, number=LIVE_N)
+    first(u)
     windows(u, (total / 16, total / 16), 16)
     assert shown(u) == (text, text)
 
@@ -503,6 +510,7 @@ def test_silence_and_below_minus_70_read_dashes(m4emu, total, text):
 def test_the_text(m4emu, lufs):
     """A sum that reads lufs: the M4's log2 is within 0.004 dB, so the text is BS.1770's to the tenth."""
     u = IO(m4emu, number=LIVE_N)
+    first(u)
     total = 10 ** ((lufs + 0.691) / 10) * 16 * io.WINDOW / io.SHELF[0] ** 2
     windows(u, (total / 16, total / 16), 16)
     assert shown(u) == (fmt(round(lufs * 10)),) * 2
@@ -510,6 +518,7 @@ def test_the_text(m4emu, lufs):
 
 def test_max_10s_keeps_the_loudest_100_ms_for_10_s(m4emu):
     u = IO(m4emu, number=MAX_N)
+    first(u)
     loud, quiet = (4.0, 4.0), (0.01, 0.01)
     windows(u, loud, 16)
     top = shown(u)
@@ -525,6 +534,7 @@ def test_max_10s_keeps_the_loudest_100_ms_for_10_s(m4emu):
 def test_max_10s_starts_again_on_a_preset_change(m4emu):
     """The paint after the change drops the old preset's last 400 ms too, so none of it reaches the new 10 s."""
     u = IO(m4emu, number=MAX_N)
+    first(u)
     windows(u, (4.0, 4.0), 16)
     loud = shown(u)
     u.preset = (0, 3)
@@ -539,6 +549,7 @@ def test_max_10s_starts_again_on_a_preset_change(m4emu):
 
 def test_live_after_a_gap_leaves_out_the_windows_before_it(m4emu):
     u = IO(m4emu, number=LIVE_N)
+    first(u)
     windows(u, (4.0, 4.0), 16)
     shown(u)
     u.data(MS, u.data(HEARD) + io.STALE_MS)
@@ -551,6 +562,7 @@ def test_live_after_a_gap_leaves_out_the_windows_before_it(m4emu):
 def test_a_window_between_the_two_loads_is_not_stale(m4emu):
     """MS read, then a frame stores HEARD = MS + 1 from the next tick: MS - HEARD is -1, which is not 250 ms or more."""
     u = IO(m4emu, number=LIVE_N)
+    first(u)
     windows(u, (4.0, 4.0), 16)
     want = shown(u)
     u.data(HEARD, u.data(MS) + 1)
@@ -560,6 +572,7 @@ def test_a_window_between_the_two_loads_is_not_stale(m4emu):
 
 def test_no_window_for_250_ms_reads_dashes_and_starts_the_max_again(m4emu):
     u = IO(m4emu, number=MAX_N)
+    first(u)
     windows(u, (4.0, 4.0), 16)
     shown(u)
     u.data(MS, u.data(HEARD) + io.STALE_MS)

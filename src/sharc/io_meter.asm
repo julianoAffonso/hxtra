@@ -54,9 +54,8 @@ ENTRY_2390:                             // I1 the meter's 16 samples
     NOP;
     DM(IO_SAVE + 1) = R0;
     R0 = DM(IO_ARM);
-    R0 = PASS R0;
-    IF LE JUMP m_none;
     R0 = R0 - 1;
+    IF LT JUMP m_none;                  // nothing armed (0 or below): path B's meters, or any other block's
     DM(IO_ARM) = R0;
     DM(IO_SAVE + 2) = R1;
     DM(IO_SAVE + 3) = R2;
@@ -71,7 +70,8 @@ ENTRY_2390:                             // I1 the meter's 16 samples
 m_peak: R1 = MAX(R1, R2);
     DM(IO_IN) = R1;
     I4 = I1;
-    R1 = R0 + R0;                       // R0 1 for L, 0 for R: its state at IO_K + 5 * (1 - R0)
+    R0 = FEXT R0 BY 0:1;                // 1 for L, 0 for R even had no Main bus reset the arm: its state at IO_K + 5 * (1 - R0)
+    R1 = R0 + R0;
     R1 = R1 + R1;
     R1 = R1 + R0;
     R2 = IO_K + 5;
