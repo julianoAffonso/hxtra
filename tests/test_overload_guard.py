@@ -57,7 +57,7 @@ def image():
     return visa_dis.parse_entry2(entry2(stock()))
 
 
-def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 10), free=7, most=8, link=LINK, probe=0):
+def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 10), free=7, most=8, link=LINK):
     """(sim, symbols) after ay_wait called with the semaphore's count at 1: stopped where the audio task runs, or sleeps.
     free: the link's free receive buffers now; most: the most the guard has seen. By default one holds a message."""
     secs, syms = po.assembled(DM_AT, PM_AT)
@@ -79,7 +79,7 @@ def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 1
         s.wr(F0 + k * STEP + 1, 0x12340000 | n)
         s.wr(F0 + k * STEP + po.WORD, 0)
     s.wr(RX_ARG, link), s.wr(LINK + RX_FREE, free)
-    s.wr(syms['AY_M'], most), s.wr(syms['AY_P'], probe)
+    s.wr(syms['AY_M'], most)
     s.u[I7], s.u[I6] = 0xc8000, 0xc8010
     s.wr(0xc8010, 0xc8020)
     s.u[2] = s.u[I6]                    # the audio task's CJUMP: its frame and return
@@ -134,15 +134,15 @@ def test_all_receive_buffers_free_runs_the_block_and_leaves_no_debt(image):
     assert s.pc == RUN
     assert (s.u[I7], s.u[I6], s.u[MODE1]) == (0xc8000, 0xc8010, IRPTEN)
     assert [k for k in KEEP if s.u[k] != 0x9000 + k] == []
-    assert (s.rd(syms['AY_N']), s.rd(syms['AY_B']), s.rd(syms['AY_P']), s.rd(syms['AY_M'])) == (0, 0, 1, 8)
+    assert (s.rd(syms['AY_N']), s.rd(syms['AY_B']), s.rd(syms['AY_M'])) == (0, 0, 8)
     assert not [a for a, _, _ in s.log if F0 <= a < F0 + 2 * STEP]
 
 
 @pytest.mark.parametrize('free', [7, 1, 0])
 def test_a_held_receive_buffer_drops_the_block(image, free):
-    s, syms = wait(image, 5, free=free, probe=7)
+    s, syms = wait(image, 5, free=free)
     assert s.pc == SLEEP
-    assert (s.rd(syms['AY_N']), s.rd(syms['AY_M']), s.rd(syms['AY_P'])) == (1, 8, 7)
+    assert (s.rd(syms['AY_N']), s.rd(syms['AY_M'])) == (1, 8)
 
 
 def test_the_most_free_buffers_seen_is_learned(image):
@@ -150,14 +150,6 @@ def test_the_most_free_buffers_seen_is_learned(image):
     assert s.pc == RUN and s.rd(syms['AY_M']) == 8
     s, syms = wait(image, 5, free=9, most=8)
     assert s.pc == RUN and s.rd(syms['AY_M']) == 9
-
-
-def test_one_block_in_probe_is_dropped_with_all_buffers_free(image):
-    s, syms = wait(image, 5, free=8, probe=4094)
-    assert s.pc == RUN and s.rd(syms['AY_P']) == 4095
-    s, syms = wait(image, 5, free=8, probe=4095)
-    assert s.pc == SLEEP
-    assert (s.rd(syms['AY_N']), s.rd(syms['AY_P'])) == (1, 0)
 
 
 def test_no_link_yet_drops_as_before(image):
@@ -199,7 +191,7 @@ def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):
 
 
 def test_its_size_is_what_block3_counts():
-    assert block3.size(po.FLAG) == po.dsp_size() == (7, 81)
+    assert block3.size(po.FLAG) == po.dsp_size() == (6, 75)
 
 
 def test_the_notice_goes_before_the_receive_callback_and_the_post(monkeypatch):
