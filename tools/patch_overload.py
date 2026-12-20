@@ -16,7 +16,9 @@ import nam_multi
 import patch_amp as pa
 import visa_dis
 
-ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'overload_guard.asm')
+# HX_LOAD_PROBE=1: a measuring build, with load_probe.asm at the wait in the guard's place (no block is given away)
+ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc',
+                   'load_probe.asm' if os.environ.get('HX_LOAD_PROBE') else 'overload_guard.asm')
 FLAG = 'HX_OVERLOAD_GUARD'
 HOOK = 0x1763a8                         # the audio task's CJUMP 0x8eaf4 (DB) at VISA 0x1763a7: its target's two parcels
 HOOK_STOCK = (0x0008, 0xeaf4)
