@@ -38,4 +38,11 @@ A prototype of both sides, run from RAM on top of the DSP meter build, two runs 
 | about 112% | 4.4–4.7% | 7.4–7.6% | dropouts | none (still over) |
 | back to a light preset | 0 | 0 | clean | none |
 
-At about 112% giving blocks away is not enough, and the audio task still misses some, but the link keeps running. The notice showed in the first mirror frame after each write that started an overload; the mirror's next frame, 0.3 s later, showed the screen from before it. That was before the 2 s hold above, which is checked in unicorn only.
+At about 112% giving blocks away is not enough, and the audio task still misses some, but the link keeps running. The notice showed in the first mirror frame after each write that started an overload; the mirror's next frame, 0.3 s later, showed the screen from before it. That was before the 2 s hold above.
+
+The final code, built with the daily all-in's other features, run from RAM after power-on (2026-12-20, two boots, 15 writes): every write returned in 2.54–2.62 s and the unit answered after each. Blocks given away, at 3,000 blocks a second (16 samples at 48 kHz): 3.8% at the step the meter build read as about 102%, and 4.8% at about 112%. A diagnostic build of the same code also drew the notice's state as dots on the screen:
+
+- The count reached the M4 in every frame, about 2,350 a second, and stayed flat while the load was under 100%.
+- A notice was shown at each start of an overload, while the write was still going on.
+- The first mirror frame after the write returned, 0.15 s later, showed the notice 1.80 s after it was shown. It closed at 2.0 s, ended by the hold's SysTick count (2.005 s).
+- The key loop's ticks never paused for more than 63 ms during the write, so the notice is drawn while the preset loads.
