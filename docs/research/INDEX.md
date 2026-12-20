@@ -98,6 +98,7 @@ Before writing anything, read [conventions.md](conventions.md): the status tags,
 | [features/screen-mirror.md](features/screen-mirror.md) | the screen on a computer: the command, the frame coding, the Mac viewer and recorder | working on the screen mirror, or recording a demo |
 | [features/usb-input.md](features/usb-input.md) | footswitches, knobs and buttons pressed from a computer: the command, the key queue, `tools/hx_input.py` | driving the unit from a script or a test |
 | [features/hang-guard.md](features/hang-guard.md) | Hang Guard: the key queue's put stops at a `bkpt` (0x28db89ac) when 1000 events fill, for ever; the `nop` that drops the event instead, the XL's stop, the unit check | working on a unit that stops answering, the key queue, or anything that can hold the key task for seconds |
+| [features/overload-guard.md](features/overload-guard.md) | Overload Guard: why a preset write over 100% DSP load stops the unit, the audio task's wait that gives blocks away (`overload_guard.asm`, VISA 0x1763a7), the count in frame word 252, the "DSP Overload!" notice and its 2 s hold, the unit runs | working on DSP load past 100%, the audio task, the DSP link, or the Alert view |
 | [features/save-fix.md](features/save-fix.md) | Save Fix: the stock save's snapshot capture (0x28de3924), its two reads that can fail without writing, the value writer that drops an unknown type, the two before-handlers | working on saving presets, snapshots, or a preset that comes back one byte short |
 
 ## Other docs
