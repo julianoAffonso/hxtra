@@ -23,6 +23,7 @@ IRPTEN = 0x1000
 SEM, READY, WORKER_Q = 0xc5b3c, 0xc75ed, 0xc4d18
 FRAME0, FRAME_STEP = 0xc4cc5, 0xc4cc7
 F0, STEP = 0xc3eb6, 0x100
+RX_ARG, RX_FREE, LINK = 0xc4cc9, 24, 0xc3c00
 TAG = po.TAG << 16
 RUN, SLEEP = 0xd0001, 0x8ebf0           # the audio task's code after its wait; the RTOS's reschedule
 KEEP = (3, 5, 6, 7, 9, 10, 11, 13, 14, 15, 0x10, 0x11, 0x12, 0x13, 0x15, 0x18, 0x19)
@@ -56,8 +57,9 @@ def image():
     return visa_dis.parse_entry2(entry2(stock()))
 
 
-def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 10)):
-    """(sim, symbols) after ay_wait called with the semaphore's count at 1: stopped where the audio task runs, or sleeps."""
+def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 10), free=7, most=8, link=LINK, probe=0):
+    """(sim, symbols) after ay_wait called with the semaphore's count at 1: stopped where the audio task runs, or sleeps.
+    free: the link's free receive buffers now; most: the most the guard has seen. By default one holds a message."""
     secs, syms = po.assembled(DM_AT, PM_AT)
     s = Clock(hle={RUN: lambda c: False, SLEEP: lambda c: False})
     s.load(secs)
@@ -76,6 +78,8 @@ def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 1
     for k, n in enumerate(lengths):
         s.wr(F0 + k * STEP + 1, 0x12340000 | n)
         s.wr(F0 + k * STEP + po.WORD, 0)
+    s.wr(RX_ARG, link), s.wr(LINK + RX_FREE, free)
+    s.wr(syms['AY_M'], most), s.wr(syms['AY_P'], probe)
     s.u[I7], s.u[I6] = 0xc8000, 0xc8010
     s.wr(0xc8010, 0xc8020)
     s.u[2] = s.u[I6]                    # the audio task's CJUMP: its frame and return
@@ -125,6 +129,43 @@ def test_no_link_no_write(image):
     assert not [a for a, _, _ in s.log if a < 0x100]
 
 
+def test_all_receive_buffers_free_runs_the_block_and_leaves_no_debt(image):
+    s, syms = wait(image, 5, free=8)
+    assert s.pc == RUN
+    assert (s.u[I7], s.u[I6], s.u[MODE1]) == (0xc8000, 0xc8010, IRPTEN)
+    assert [k for k in KEEP if s.u[k] != 0x9000 + k] == []
+    assert (s.rd(syms['AY_N']), s.rd(syms['AY_B']), s.rd(syms['AY_P']), s.rd(syms['AY_M'])) == (0, 0, 1, 8)
+    assert not [a for a, _, _ in s.log if F0 <= a < F0 + 2 * STEP]
+
+
+@pytest.mark.parametrize('free', [7, 1, 0])
+def test_a_held_receive_buffer_drops_the_block(image, free):
+    s, syms = wait(image, 5, free=free, probe=7)
+    assert s.pc == SLEEP
+    assert (s.rd(syms['AY_N']), s.rd(syms['AY_M']), s.rd(syms['AY_P'])) == (1, 8, 7)
+
+
+def test_the_most_free_buffers_seen_is_learned(image):
+    s, syms = wait(image, 5, free=8, most=0)                    # first look: nothing known yet, so nothing held
+    assert s.pc == RUN and s.rd(syms['AY_M']) == 8
+    s, syms = wait(image, 5, free=9, most=8)
+    assert s.pc == RUN and s.rd(syms['AY_M']) == 9
+
+
+def test_one_block_in_probe_is_dropped_with_all_buffers_free(image):
+    s, syms = wait(image, 5, free=8, probe=4094)
+    assert s.pc == RUN and s.rd(syms['AY_P']) == 4095
+    s, syms = wait(image, 5, free=8, probe=4095)
+    assert s.pc == SLEEP
+    assert (s.rd(syms['AY_N']), s.rd(syms['AY_P'])) == (1, 0)
+
+
+def test_no_link_yet_drops_as_before(image):
+    s, syms = wait(image, 5, free=8, link=0)
+    assert s.pc == SLEEP and s.rd(syms['AY_N']) == 1
+    assert not [a for a, _, _ in s.log if a < 0x100]
+
+
 def test_long_payload_keeps_its_words(image):
     s, _ = wait(image, 5, lengths=(251, 250))
     assert s.rd(F0 + po.WORD) == 0
@@ -158,7 +199,7 @@ def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):
 
 
 def test_its_size_is_what_block3_counts():
-    assert block3.size(po.FLAG) == po.dsp_size() == (5, 63)
+    assert block3.size(po.FLAG) == po.dsp_size() == (7, 81)
 
 
 def test_the_notice_goes_before_the_receive_callback_and_the_post(monkeypatch):

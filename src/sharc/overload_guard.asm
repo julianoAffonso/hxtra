@@ -4,6 +4,10 @@
 // AY_B is a bucket of cycles: what the lower tasks got while this task slept, less 1/16 of the time it was busy. At 0 or less,
 // with a third task ready (audio and idle always are), the release just taken is dropped and the task sleeps again. Each drop
 // is counted, and the count goes to the M4 (src/m4/overload_guard.s) in word WORD of both outgoing SPI frames.
+// A block is dropped only while the link task has messages from the M4 that it has not taken: the link's receive callback
+// counts its free receive buffers, and fewer than the most ever seen means some are held. With all of them free the block runs
+// and the bucket stays at 0, so a load just past 100% sounds as stock does until the M4 sends something. As a net under that
+// reading of the count, one block in PROBE is dropped whatever it says.
 .equ SEM,        0xc5b3c                // the audio task's semaphore
 .equ READY,      0xc75ed                // the RTOS's ready list: head {first, last}; a node is TCB + 2
 .equ WAIT,       0x8eaf4                // the stock wait
@@ -15,6 +19,10 @@
 .equ FRAME0,     0xc4cc5                // the first outgoing SPI frame, 0 until the link is set up
 .equ FRAME_STEP, 0xc4cc7                // the second's distance from the first
 .equ WORD,       252                    // the frame word the count goes in, under the trailer's 255
+.equ RX_ARG,     0xc4cc9                // the receive callback's argument: the link's state, 0 until the link is set up
+.equ RX_FREE,    24                     // there: the count the callback takes 1 off for each message it queues (0x173c6a)
+.equ PROBE_BIT,  12                     // PROBE is 4096: the blocks run with the bucket empty before one is dropped anyway
+                                        // (about 1.4 s at 3,000 blocks a second)
 .equ TAG,        0x0F5A0000             // word WORD: TAG | the count's low 16 bits
 .equ IRPTEN,     0x1000                 // MODE1: interrupts on
 
@@ -24,6 +32,8 @@ AY_L:   .space 1                        // and when the last one ended
 AY_F:   .space 1                        // DM(WORKER_Q) when the wait began
 AY_B:   .space 1                        // needs no boot value: clamped above, and reset whenever nobody waits
 AY_N:   .space 1                        // blocks dropped
+AY_M:   .space 1                        // the most free receive buffers seen
+AY_P:   .space 1                        // the blocks run with the bucket empty since the last one PROBE dropped
 
 .section pm AY_PM_BASE
 ay_wait:
@@ -62,6 +72,25 @@ ay_wait:
     DM(AY_B) = R0;
     R0 = PASS R0;
     IF GT JUMP WAIT_RET;                // run this block
+    R1 = DM(RX_ARG);                    // the bucket is empty and somebody waits: has the link task messages to take?
+    R1 = PASS R1;
+    IF EQ JUMP ay_drop;                 // no link yet: nothing to read
+    I4 = R1;
+    R0 = DM(RX_FREE, I4);               // the receive buffers the link's callback has left
+    R2 = DM(AY_M);
+    R2 = MAX(R0, R2);
+    DM(AY_M) = R2;                      // the most ever seen: all of them
+    COMP(R0, R2);
+    IF LT JUMP ay_drop;                 // some hold messages from the M4 that the link task has not taken
+    R0 = DM(AY_P);
+    R0 = R0 + 1;
+    BTST R0 BY PROBE_BIT;               // none held: run the block, but for one in PROBE
+    IF NOT SZ R0 = R0 - R0;
+    DM(AY_P) = R0;
+    IF NOT SZ JUMP ay_drop;
+    DM(AY_B) = M5;                      // 0: no debt builds up while nothing is dropped
+    JUMP WAIT_RET;
+ay_drop:
     R0 = DM(AY_N);                      // drop it
     R0 = R0 + 1;
     DM(AY_N) = R0;

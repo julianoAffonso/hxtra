@@ -17,7 +17,45 @@ The audio task's wait is the `CJUMP 0x8eaf4 (DB)` at VISA `0x1763a7`. A tag-3 LD
 - With the bucket at 0 or less and a third task ready (audio and idle always are), the block is given away: the task sleeps again, with the semaphore set to 0, so a release already counted goes too. With nobody else ready the bucket is set to at least 16 blocks' worth.
 - Each block given away adds one to `AY_N`. Its low 16 bits go to the M4 in word 252 of both outgoing SPI frames, high half `0x0F5A`, unless the frame's payload reaches that word. Interrupts are off for the two writes.
 
-Below 100% the tasks under the audio task get far more than 1/16, so the bucket stays full and nothing is given away. 63 instructions and 5 data words in Block 3 (`tools/block3.py`: 102 words; Entry 2: 424 bytes).
+Below 100% the tasks under the audio task get far more than 1/16, so the bucket stays full and nothing is given away. 81 instructions and 7 data words in Block 3 (`tools/block3.py`: 132 words; Entry 2: 532 bytes).
+
+## Only while the link task has messages to take [on unit, 2026-12-20; offline: disassembly, tests/test_overload_guard.py]
+
+Just past 100% stock still plays clean and still answers (the table under "The fault": 103% for 120 s); only a write needs the link. Giving 1/16 away all the time costs that player dropouts stock does not have (3.8% of blocks at about 102%, below). So with the bucket at 0 or less and a third task ready, a block is given away only while the link task has messages from the M4 that it has not taken:
+
+- **The count** [verified offline: disassembly]. The link's receive callback takes a buffer for each incoming message (`0x1742f9`), takes 1 off the count at `+24` of the link's state (`0x173c6a`: `DM(19, I3)`, `I3` the state + 5), copies the payload in and queues it for the link task (`0x17493e`); where it gives the buffer back at once it puts the 1 back (`0x173cb2..0x173cbb`). The state is the callback's argument, kept at `DM(0xc4cc9)`.
+- `ay_wait` keeps the most that count has ever been (`AY_M`): all the buffers free. A count under it means the link task holds messages it has not taken, and the block is given away.
+- With the count at its most, the block runs and the bucket is put back to 0, so no debt builds up for the first write to pay.
+- With no link yet (`DM(0xc4cc9)` 0), the block is given away as before.
+- One block in 4,096 run this way is given away whatever the count says (about one every 1.4 s): a net under the one thing not read from the code, that the count comes back to its most once the link task has taken everything [hypothesis; the unit runs below fit it]. If buffers stayed held, every block the bucket asks for would be given away, as before this change.
+
+What this does not serve: anything the DSP's lower tasks send of their own accord while the load is over 100% and the M4 sends nothing. Stock does not serve it either.
+
+### What did not work [on unit, 2026-12-20]
+
+Reading the M4's incoming frames instead: a block given away when a frame's header (word 1, the payload's length in its low half) had a length, first for 64 more blocks, then latched until nobody else was ready. Both stopped answering in the recipe below where the code before this change did not (the first at the 8-block write, the second at the 7-block one). The incoming frames do arrive with no task running (the set-up at `0x175ec1..0x175f92` chains two TCBs each way in a ring), but no payload was seen in their headers while a write waited.
+
+### On a unit [2026-12-20, HX Stomp, RAM run, with the DSP meter]
+
+Presets written to the edit buffer over USB (`hx_ctl.py load-preset`, and `set_preset_blob` for the timed runs), all blocks on path A: 2x Spring, 2x '63 Spring (4 blocks), + 10 Band Graphic, + Kinky Boost stereo (6), + Kinky Boost stereo (7), + Hard Gate (8). The loads are the ones the note above measured for the same steps: about 91%, 93%, 103%, 109% and 115%. No load or audio was measured in these runs.
+
+| Build | Writes at 4 to 6 blocks | 7 blocks over the 6 | 8 blocks over the 7, three times | Back to 4 |
+|--|--|--|--|--|
+| before this change (control) | return, unit answers | returns, answers | return, answers 18 of 18 | fine |
+| incoming frames' headers, 64 blocks | return, answers | returns, answers 8 of 8 | first never returned (40 s); 0 of 9 answers | not reached |
+| incoming frames' headers, latched | return, answers | never returned (40 s); 0 of 5 answers | not reached | not reached |
+| this change (the count) | return, answers | returns, answers | return, answers 18 of 18 | fine |
+
+Timed in one process with the screen mirror, a frame grabbed as soon as each write returned: every write returned in 2.52 to 2.63 s in both the control and this change.
+
+The notice tells the two apart. It shows at an overloaded half second (5 or more blocks given away) and is armed again only after 10 half seconds in a row without one:
+
+| Build | 6 blocks | 7 | 8 | 8 again | 8 again |
+|--|--|--|--|--|--|
+| control | notice | none | none | none | none |
+| this change | notice | none | none | none | notice |
+
+The writes were 12 to 14 s apart. In the control the notice never came back: blocks were given away all the while. With this change it came back, so there were at least 5 s in a row with fewer than 5 blocks given away each half second while the load stayed over 100% and nothing was written. Why it did not show at each write is not known: a write served quickly may give away fewer than 5 blocks in a half second.
 
 ## The M4 side: the notice
 
@@ -28,6 +66,8 @@ Below 100% the tasks under the audio task get far more than 1/16, so the bucket 
 - The Alert view counts its time down by one at each tick it is handed (the class-3 listener `0x28dcf764`; `0x28dcf7ec` sets ms / 10 at `+0x128`). Ticks queued while the key task was held up by a preset write come all at once and would close it at once. So while the alert's line 1 is the notice's and it was shown less than 2 s ago, each tick sets the count to the time left by the SysTick count (`0x10081008`, 10 µs).
 
 ## On a unit [2026-12-19 and 20, HX Stomp, RAM run]
+
+These runs are of the code before "Only while the link task has messages to take": every block the bucket asked for was given away.
 
 A prototype of both sides, run from RAM on top of the DSP meter build, two runs of 11 steps. The unit never stopped. Every write made while over 100% returned in 2.5–2.6 s and read back correctly, and HX Edit's link answered after every step.
 
