@@ -441,6 +441,23 @@ def test_a_call_that_is_not_its_own_costs_a_test_and_a_jump(dsp):
     assert s.rd(syms['IO_IN']) == 0 and s.rd(syms['IO_N']) == 0
 
 
+def test_the_peaks_take_two_instructions_a_sample(dsp):
+    """With no number showing, the meters' own calls: each of path A's two Input meters 46 instructions over the stock meter's
+    (16 samples), the Main bus 87 over the stock reader's (32 samples; the one block of 75 that ends a window takes about 80 more,
+    1 a block). Each loop's last MAX loads one word past its samples, which is in no peak. Counted in ssim, not measured on a unit."""
+    s, syms = dsp
+    stand_in = [s.call(a) for a in (NEXT_A, NEXT_M, BUS_RD)]
+    for at in (IN_L + 16, IN_R + 16, OUT + 32):
+        s.wr(at, f2u(0.999))                                # the word past each buffer
+    set_bus(s, BUS)
+    path_b(s, syms)
+    usb_out(s, syms, 5)
+    assert [call(s, syms, 'ENTRY_2390', i0=CTX + 20, i1=IN_L) - stand_in[1],
+            call(s, syms, 'ENTRY_2390', i0=CTX + 21, i1=IN_R) - stand_in[1]] == [46, 46]
+    assert bus(s, syms, 2) - stand_in[2] == 87
+    assert (s.rd(syms['IO_IN']), s.rd(syms['IO_OUT'])) == (f2u(peak(X_L + X_R)), f2u(0.6))
+
+
 def test_the_arm_is_two_only_after_path_as_channel_5(dsp):
     """IO_ARM: 0 at boot and after the Main bus, -1 after the first channel 5 (path B's), 2 after the second (path A's), down by
     one a meter."""

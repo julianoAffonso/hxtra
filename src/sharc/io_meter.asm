@@ -62,10 +62,10 @@ ENTRY_2390:                             // I1 the meter's 16 samples
     L4 = 0;
     I4 = I1;
     R1 = DM(IO_IN);
-    LCNTR = BLOCK, DO m_peak UNTIL LCE;
-      R3 = DM(I4, 1);
+    R3 = DM(I4, 1);
+    LCNTR = BLOCK, DO m_peak UNTIL LCE; // two instructions a sample: the MAX loads the next one (and one word past the last)
       R3 = BCLR R3 BY 31;
-m_peak: R1 = MAX(R1, R3);
+m_peak: R1 = MAX(R1, R3), R3 = DM(I4, 1);
     DM(IO_IN) = R1;
     R1 = DM(IO_WANT);
     R1 = PASS R1;
@@ -92,10 +92,10 @@ ENTRY_261A:                             // I0 the instance (DM(0, I0) its bus), 
     L4 = 0;
     I4 = DM(IO_I2);
     R1 = DM(IO_OUT);
+    R2 = DM(I4, 1);
     LCNTR = 2 * BLOCK, DO b_peak UNTIL LCE;
-      R2 = DM(I4, 1);
       R2 = BCLR R2 BY 31;
-b_peak: R1 = MAX(R1, R2);
+b_peak: R1 = MAX(R1, R2), R2 = DM(I4, 1);
     DM(IO_OUT) = R1;
     R0 = DM(IO_WANT);
     R0 = PASS R0;
