@@ -36,9 +36,10 @@ class Clock(ssim.Sim):
 
     def __init__(self, **kw):
         super().__init__(**kw)
-        self.log = []
+        self.log, self.own = [], 0
 
     def step(self):
+        self.own += PM_AT <= self.pc < PM_AT + 0x100
         r = super().step()
         self.u[EMU] = (self.u[EMU] + 1) & 0xFFFFFFFF
         return r
@@ -214,11 +215,34 @@ def test_load_meter_still_drops_blocks(image, monkeypatch):
     assert s.rd(F0 + po.WORD) == TAG | 1
 
 
+def test_one_routine_writes_both_words(image, monkeypatch):
+    """ay_put takes the word's index in M4: the count's word and the load's go through the same check and write, each frame
+    on its own, with interrupts off."""
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    src = po.asm_src(DM_AT, PM_AT)
+    assert src.count('CALL ay_put;') == 2 and 'ay_load' not in src and src.count('DM(M4, I4) = R0;') == 1
+    s, _ = wait(image, -500_000, idle=3.0, left=1, lengths=(LWORD - 1, 10))
+    assert load_words(s) == [0, LTAG | 3] and [s.rd(F0 + k * STEP + po.WORD) for k in range(2)] == [TAG | 1, TAG | 1]
+    s, _ = wait(image, -500_000, idle=3.0, left=1, lengths=(po.WORD - 1, po.WORD - 2))
+    assert load_words(s) == [0, 0] and [s.rd(F0 + k * STEP + po.WORD) for k in range(2)] == [0, TAG | 1]
+    assert all(not m & IRPTEN for a, _, m in s.log if F0 <= a < F0 + 2 * STEP)
+
+
+def test_a_block_that_runs_takes_few_instructions(image, monkeypatch):
+    """overload_guard.asm's own instructions in a block that runs, the bucket full (counted in ssim, not measured on a unit): 35
+    without the load meter, 39 with it in the 63 blocks of 64 that write nothing, 77 in the one that does."""
+    monkeypatch.delenv('HX_LOAD_METER', raising=False)
+    assert wait(image, 1_280_000)[0].own == 35
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    assert wait(image, 1_280_000, idle=61.0, left=5)[0].own == 39
+    assert wait(image, 1_280_000, idle=61.0, left=1)[0].own == 77
+
+
 def test_load_meter_is_left_out_without_its_flag(monkeypatch):
     monkeypatch.delenv('HX_LOAD_METER', raising=False)
-    assert po.dsp_size() == (6, 75) and 'AY_C' not in po.assembled(DM_AT, PM_AT)[1]
+    assert po.dsp_size() == (6, 78) and 'AY_C' not in po.assembled(DM_AT, PM_AT)[1]
     monkeypatch.setenv('HX_LOAD_METER', '1')
-    assert po.dsp_size() == (8, 107)
+    assert po.dsp_size() == (8, 97)
 
 
 def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):
@@ -235,7 +259,7 @@ def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):
 
 
 def test_its_size_is_what_block3_counts():
-    assert block3.size(po.FLAG) == po.dsp_size() == (6, 75)
+    assert block3.size(po.FLAG) == po.dsp_size() == (6, 78)
 
 
 def test_the_notice_goes_before_the_receive_callback_and_the_post(monkeypatch):

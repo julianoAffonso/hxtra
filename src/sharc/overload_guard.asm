@@ -38,7 +38,7 @@ AY_N:   .space 1                        // blocks dropped
 AY_M:   .space 1                        // the most free receive buffers seen
 //{LM
 AY_C:   .space 1                        // blocks until the load is written again
-AY_S:   .space 1                        // R4 while ay_load uses it
+AY_S:   .space 1                        // R4 while ay_put uses it
 //}LM
 
 .section pm AY_PM_BASE
@@ -67,14 +67,9 @@ ay_wait:
     R2 = LTAG;
     R0 = R0 OR R2;
     DM(AY_S) = R4;
-    R8 = MODE1;
-    BIT CLR MODE1 IRPTEN;               // no refill between the length check and the write
-    NOP;
-    CALL ay_load;
-    R2 = DM(FRAME_STEP);
-    R1 = R1 + R2;
-    CALL ay_load;
-    MODE1 = R8;
+    M4 = LWORD;
+    R4 = LWORD - 2;
+    CALL ay_put;
     R4 = DM(AY_S);
 ay_go:
 //}LM
@@ -127,7 +122,16 @@ ay_drop:
     R0 = FEXT R0 BY 0:16;
     R2 = TAG;
     R0 = R0 OR R2;
-    R8 = MODE1;
+    M4 = WORD;
+    R4 = WORD - 2;
+    CALL ay_put;
+ay_sleep:
+    JUMP ay_wait (DB);
+    R0 = 0;
+    DM(SEM) = R0;                       // a later release already counted is dropped too: sleep to the next one
+
+ay_put:                                 // word M4 of both frames = R0, each unless its payload (word 1's low half, from word 2)
+    R8 = MODE1;                         // reaches it: R4 is M4 - 2, R1 the first frame (DM(FRAME0), not 0); uses R1, R2, R8, I4
     BIT CLR MODE1 IRPTEN;               // no refill between the length check and the write
     NOP;
     CALL ay_frame;
@@ -135,29 +139,13 @@ ay_drop:
     R1 = R1 + R2;
     CALL ay_frame;
     MODE1 = R8;
-ay_sleep:
-    JUMP ay_wait (DB);
-    R0 = 0;
-    DM(SEM) = R0;                       // a later release already counted is dropped too: sleep to the next one
-
-ay_frame:                               // the frame at R1: word WORD = R0, unless its payload (word 1's low half, from word 2)
-    I4 = R1;                            // reaches it; uses R2, R4, I4
-    R2 = DM(1, I4);
-    R2 = FEXT R2 BY 0:16;
-    R4 = WORD - 2;
-    COMP(R2, R4);
-    IF GT RTS;
-    DM(WORD, I4) = R0;
     RTS;
-//{LM
 
-ay_load:                                // the frame at R1: word LWORD = R0, unless its payload reaches it; uses R2, R4, I4
+ay_frame:
     I4 = R1;
     R2 = DM(1, I4);
     R2 = FEXT R2 BY 0:16;
-    R4 = LWORD - 2;
     COMP(R2, R4);
     IF GT RTS;
-    DM(LWORD, I4) = R0;
+    DM(M4, I4) = R0;
     RTS;
-//}LM
