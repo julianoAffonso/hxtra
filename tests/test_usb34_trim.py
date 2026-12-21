@@ -17,6 +17,7 @@ import block3
 import patch_amp as pa
 import patch_autogain as pg
 import patch_diblend as pd
+import patch_iometer as pio
 import patch_phones as pp
 import patch_sidechain as psc
 import patch_usbmon as pu
@@ -910,6 +911,14 @@ def test_a_build_s_level_gain_reads_k_30_through_its_registry_row(every_dsp_feat
         for sec in (s for s in dsecs if s.kind == 'pm'):
             assert [built.pm.get(sec.addr + i) for i in range(len(sec.words))] == sec.words, 'DI Blend chained as the build has it'
         level[0] = di['CTRL_80']
+    io = None
+    if env.get(pio.FLAG):
+        # the I/O meters' control function is outermost of all: it keeps its own K 50/51 and hands every other word on
+        isecs, io = sasm.assemble(pio.dsp_asm(*block3.place(pio.FLAG, env), None, level[0]), 'io_meter.asm')
+        code = next(s for s in isecs if s.kind == 'pm')
+        at = io['CTRL_80'] - code.addr
+        assert [built.pm.get(io['CTRL_80'] + i) for i in range(len(code.words) - at)] == code.words[at:], 'chained as the build has it'
+        level[0] = io['CTRL_80']
     assert row[4:6] == level
     seen = []
     s = ssim.Sim(hle={pu.GAIN_CTRL: lambda s: seen.append((s.u[4], s.u[8], s.rd(s.u[8]))) or c_return(s)})
@@ -921,6 +930,11 @@ def test_a_build_s_level_gain_reads_k_30_through_its_registry_row(every_dsp_feat
         stock_c_call(s, row[4], 1, VALUE, 0x6000)
     assert seen == [(1, VALUE, f2u(-12.5)), (1, VALUE, f2u(-6.0))], 'the K 30 word and no field\'s stopped, the trims went on'
     assert s.rd(syms['USB_MODE']) == 1 and (ph is None or s.rd(ph['PH_MODE']) == 1)
+    if io:
+        for on in (1, 0):                   # the I/O meters' K 51 and 50 stop at their wrapper, before any reader of K 30
+            s.wr(VALUE, f2u(-6.0 + 1000 * (50 + on)))
+            stock_c_call(s, row[4], 1, VALUE, 0x6000)
+            assert s.rd(io['IO_WANT']) == on and len(seen) == 2
     want = stock_c_call(s, POWF, f2u(10.0), f2u(f32(decode(word(-20.0))[1] * u2f(0x3D4CCCCD))))
     assert s.rd(syms['T_TGT']) == f2u(f32(u2f(want) - 1.0)) != 0
 
