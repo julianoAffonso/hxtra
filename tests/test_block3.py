@@ -64,7 +64,7 @@ def test_room_ends_at_an_even_instruction():
 
 
 def test_costs_are_whole_instruction_pairs():
-    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 237, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
+    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 282, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
                                                         'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 120}
@@ -108,8 +108,8 @@ def test_features_pack_down_from_the_top_in_order():
 def test_a_feature_keeps_its_place_whatever_comes_after_it():
     # the Metronome's kernel and the gate where #105 put them: under NAM's cold code, beside three slots
     env = env_of(['HX_CLICK', 'HX_FX_GATE'], 3)
-    assert block3.place('HX_CLICK', env)[1] == 0xe5386 and block3.place('HX_FX_GATE', env) == (0xe7c5d, 0xe530e)
-    assert block3.place('HX_FX_GATE', env | {'HX_GR': '1', block3.VAR: '2'}) == (0xe7c5d, 0xe530e)
+    assert block3.place('HX_CLICK', env)[1] == 0xe5386 and block3.place('HX_FX_GATE', env) == (0xe7c30, 0xe52f8)
+    assert block3.place('HX_FX_GATE', env | {'HX_GR': '1', block3.VAR: '2'}) == (0xe7c30, 0xe52f8)
 
 
 def test_slots_unset_is_the_most_that_fit():
@@ -118,13 +118,13 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots(env_of(['HX_GR'])) == 2
     boxes = [f for f in EVERY if f not in ('HX_IO_METER', 'HX_OVERLOAD_GUARD')]
     assert block3.slots(env_of([f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 2
-    assert block3.slots(env_of([f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND')])) == 2     # with Auto-Gain's 147 words
+    assert block3.slots(env_of([f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND')])) == 1
     assert block3.slots(env_of([f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER')])) == 1   # DI Blend's 306 more
     assert block3.slots(env_of([f for f in boxes if f != 'HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_IO_METER', 'HX_OVERLOAD_GUARD'])) == 3
     two = [f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')]
     assert block3.slots(env_of(two + ['HX_IO_METER'])) == 1                     # the I/O meters' 306 more
-    assert block3.slots(env_of(two + ['HX_OVERLOAD_GUARD'])) == 2
+    assert block3.slots(env_of(two + ['HX_OVERLOAD_GUARD'])) == 1
     assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 0
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0
@@ -191,11 +191,11 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '6cb2b628c48d318ae61cbfa859a8e67a',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'd41406dc21c86035bdda023203678ad4',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'eaf01b480badaf03bcd72c065cfbadca',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': 'e6b3d026ef9e86329ccd8e52e57efa2c',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'bf6331dd2e58d1096b4169f1bcc61aa7',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '8cc36f27e69287e6472181444a3cbeff',               # no add-model before patch_comp: its strings grow at the tail
     'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'b84dcc0e896a5b9553579d0b5976f49d',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '5e3442a30b484378272dec624da6a4bd',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '8cc3ad6b55c9037cbfa1fe24e3928007',      # patch_sidechain.py's strings, after patch_gate.py's
 }
 
 
@@ -240,8 +240,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 0             # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_FX_GATE', 'HX_GATE_SC', 'HX_HOLD_SUSTAIN', 'HX_OVERLOAD_GUARD'])
+ENTRY2_LEFT = 4             # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_CLICK', 'HX_GR', 'HX_USB_MONITOR', 'HX_GATE_SC', 'HX_MIDI_BLOCK', 'HX_PHONES_BLOCK', 'HX_DIST_XOVER', 'HX_IO_METER', 'HX_DI_BLEND'])
 
 
 def test_entry2_has_every_features_bytes():

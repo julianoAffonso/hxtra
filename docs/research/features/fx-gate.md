@@ -21,14 +21,16 @@ Issue #69: a noise gate built into the FX Loop and Return blocks. Status tags as
   | reader | before | now |
   |---|---|---|
   | the root's two Send readers (mono buses 0 and 1, root members 85 and 86: in every block of every preset) | 86 each | 3 each |
-  | a block's reader, Gate Off (its entry first in the table; each entry further adds 2, before 4) | 43 | 15 |
-  | a block's reader, Gate On | 264 | 221 |
+  | a block's reader, Gate Off (its entry first in the table; each entry further adds 2, before 4) | 43 | 19 |
+  | a block's reader, Gate On | 264 | 225 |
 
   - The wrapper reads the reader's bus (`DM(0, I0)`) first and hands buses 0 and 1 straight to the stock code: only the root list reads them, and no blob writes those readers a knob. Before, each went through 12 register saves, the search of all 8 entries and 12 restores.
   - A block's reader (Return L and R are buses 4 and 5) runs the stock code, then looks its entry up with a sentinel after the table (2 instructions an entry) and returns at once with Gate Off.
   - No register is saved: the loop that runs the members keeps nothing in a data register, I4 or M4 across a call, and the stock reader loads R0 and R1 before it reads them ([../sharc/app-graph.md](../sharc/app-graph.md), "The member loop"; `tests/test_wrapped_entries.py`).
   - The gate's loop reads each sample once: 12 instructions a sample (13 before), the same operations in the same order, so the gated samples are the same bits.
-  - Block 3: 237 words (56 data, 120 instructions; 291 before). Entry 2: 788 bytes (980 before).
+  - Each call of a block's reader stamps its entry with a count of such calls (4 of the instructions above), for the table below.
+  - Block 3: 282 words (68 data, 141 instructions; 291 before). Entry 2: 920 bytes (980 before).
+- **A full table** [verified offline: ssim, `tests/test_gate.py`]. The table has 8 entries, one a reader, and an entry stays after its preset is gone. Before, a reader new to a full table took entry 0 whoever held it: a stereo FX Loop's right reader took its left reader's entry, so the left side ran ungated (−45 dB of hiss against −105 dB on the right, in ssim), and the reader that had held entry 0 lost its gate. Now the new reader takes a free entry, else the entry whose reader was called longest ago, as Input Sidechain's table does. A reader running with Gate Off counts as called. The entry starts from the defaults (Gate Off, threshold 0 dB, gain 1).
 - The knobs [verified on unit, same run]: the Edit view's second page shows Gate, Thresh and Decay, and the third Trails. Gate On, Threshold −37 dB and Decay 300 ms written with `hx_ctl.py`, saved on the unit (VIEW + ACTION, Save), then preset 120 and back: read back the same.
 - HX Edit 3.82 with the extra knobs [verified on unit, same run, the same build's Input Sidechain beside it; the edit buffer read with `hx_ctl.py` after HX Edit was closed]: HX Edit lists the blocks by its own models, so FX Loop L shows Send, Return, Mix and Trails and the Noise Gate Threshold, Decay and Level: no Gate, Thresh, Decay or Input SC.
   - Opening and closing it, turning Trails on in it, and dragging the Noise Gate from slot 1 to slot 2 kept every value: Gate On, −37 dB, 300 ms, and Input SC On.
