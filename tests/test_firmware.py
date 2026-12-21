@@ -33,12 +33,12 @@ BUILT_MD5 = {
 STOMP_FEATURE_ENTRY0_MD5 = {
     "HX_BPM": "17086c2b7dc25f87dc6e94c064cf95a5",
     "HX_BREATHING_LINE": "445fb78b7f5057c8373b8d6c5fa964ea",
-    "HX_DSP_METER": "a6b05de72cff3cec99ebab25b736f4bb",
+    "HX_DSP_METER": "f0c85e81ce654e013623182a82376786",
     "HX_LONG_PRESS": "ae9cbdbf991f5a9567cf7d0b9eaa1a24",
     "HX_MORE_SNAPSHOTS": "3abe1dc9b7fe712036bf253e76f0ad59",
     "HX_CC_TAP": "ab08d1b42522696e7251229786eacf3a",
     "HX_CC_SNAP_LIT": "ccf1a21f85cb503bb24239ee96ced1bd",
-    "all": "a95b216711194257dc5bc9fc679ae8fb",
+    "all": "f54477d6bf3af82500e8bbda1e50d391",
 }
 
 
