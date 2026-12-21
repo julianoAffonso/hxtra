@@ -124,6 +124,10 @@ def main():
 
     sys.path.insert(0, os.path.join(HERE, "tools"))
     import block3
+    import patch_overload
+    dsp_wait = patch_overload.check_build()     # refuses a load probe whose two sides the flags do not both build
+    if dsp_wait:
+        print(f"the audio task's wait: src/sharc/{dsp_wait}")
     slots = block3.slots()
     print(f"NAM slots: {slots}")
     if slots:

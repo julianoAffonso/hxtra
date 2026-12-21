@@ -71,6 +71,16 @@ A 751 Hz sine into USB 5/6 (the Input block on USB 5/6), USB 1 recorded at 48 kH
 
 Just past 100% the sound is far cleaner than before this change, and not as clean as under 100%: a few steps a second remain, more in the take nearer the write. From about 109% the two are alike: the audio task misses blocks whoever gives them away. The step count is a relative measure, not a count of blocks (at about 103% the earlier runs had 3.8% of 3,000 blocks a second given away). Stock was not recorded here.
 
+## The load probe in its place (`HX_LOAD_PROBE=1 HX_DSP_PROBE=1`) [verified offline: `tests/test_dsp_probe.py`]
+
+A measuring build puts `src/sharc/dsp_probe.asm` at the audio task's wait instead of `overload_guard.asm` (`tools/patch_overload.py` `source`): it sums the audio task's busy cycles into frame words 240..244 and gives no block away, so such a build has no overload guard. `src/m4/dsp_probe.s` (`HX_DSP_PROBE=1`, editor command `0x4f`, `tools/hx_probe.py`) is the only reader. The build refuses the combinations whose two sides do not meet, in `build.py` before any step (`check_build`), in the step and in `tools/features/dsp_probe.py`:
+
+- `HX_LOAD_PROBE` without `HX_DSP_PROBE`: the guard would be gone with nothing reading the probe;
+- `HX_DSP_PROBE` without `HX_LOAD_PROBE`, or without `HX_OVERLOAD_GUARD` (whose step installs the DSP code): a probe that never reads;
+- `HX_LOAD_PROBE` with `HX_LOAD_METER`: the load meter's lines are the guard's source's.
+
+`build.py` prints `the audio task's wait: src/sharc/<file>` first, and the step's log names the source again.
+
 ## The M4 side: the notice
 
 `notice_frame` runs before the DSP stream's receive callback (`0x28da6134`) and keeps the last count from a frame with word 0's magic, word 252's tag and a payload short of it. `notice_post` runs before the UI events' post (`0x28db8830`) and counts the key loop's 100 Hz tick (class 3). Every 50 ticks it reads the count's rise: 5 or more is an overloaded half second.
