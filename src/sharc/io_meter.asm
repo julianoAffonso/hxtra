@@ -7,7 +7,6 @@
 .equ NEXT_2390, 0x8da6a                 // the meter's
 .equ NEXT_261A, 0x8d88a                 // the stereo bus reader's
 .equ DRY_CH,  5                         // USB out's channel 5 runs only in the I/O composite, right before the Input block's meters
-.equ UNARMED, -8                        // IO_ARM at the Main bus: path B's channel 5 (first) leaves it -3, path A's makes it 2
 .equ MAIN_BUS, 2
 .equ BLOCK,   16
 .equ WINDOW,  75                        // blocks a window: 1200 samples, 25 ms, so 16 make the 400 ms of momentary loudness
@@ -17,81 +16,75 @@
 .equ TAG,     0x4E000000                // bit 24 clear: BCLR keeps it the tag when the count wraps
 
 .section dm IO_DM_BASE
-IO_ARM:   .word UNARMED                  // path A's Input block meters still to come (none at 0 or below)
+IO_ARM:   .space 1                      // path A's Input block meters still to come: 2, 1; 0 at the Main bus (and at boot), -1 after
+//                                         path B's channel 5, which runs first
 IO_IN:    .space 1                      // the window's peaks as |x| float bits
 IO_OUT:   .space 1
 IO_N:     .space 1                      // blocks into the window
 IO_SEQ:   .word TAG                     // TAG over the window count: word 219
-IO_I0:    .space 1
 IO_I2:    .space 1
 IO_SAVE:  .space 19                     // the wrappers' 0..7, kw's 8..18 (R0..R2 the wrappers keep)
 IO_K:     .space 20                     // per channel (input L, R, output L, R): w1, w2, s1, s2, the window's sum of squares
 
+// Each wrapper first tells whether the call is one of its own, with registers the stock code it hands on to loads before it reads
+// them (so does any other feature's wrapper in between: none reads a data register it did not load), and hands every other call on
+// at once. The stock code runs its first, scalar instructions in the MODE1 it is called in, so these do too.
 .section pm IO_PM_BASE
-ENTRY_2AAC:                             // I0 the instance, DM(0, I0) its channel
-    DM(IO_SAVE + 0) = MODE1;
-    BIT CLR MODE1 PEYEN | BDCST9;
-    NOP;
-    DM(IO_SAVE + 1) = R0;
-    DM(IO_SAVE + 2) = R1;
+ENTRY_2AAC:                             // I0 the instance, DM(0, I0) its channel; stock loads R5, R6, R4, R2 and R0 first (0x8ce11..0x8ce15)
     R0 = DM(0, I0);
-    R1 = DRY_CH;
-    COMP(R0, R1);
-    IF NE JUMP a_out;
+    R2 = DRY_CH;
+    COMP(R0, R2);
+    IF NE JUMP NEXT_2AAC;
+    R4 = -1;                            // path B's Input composite runs first and must not feed the meters: the first channel 5
+    R5 = 2;                             // after the Main bus leaves -1, the next one 2
     R0 = DM(IO_ARM);
-    R0 = R0 + R1;                       // + DRY_CH: path B's Input composite runs first and must not feed the meters
-    DM(IO_ARM) = R0;
-a_out:
-    R0 = DM(IO_SAVE + 1);
-    R1 = DM(IO_SAVE + 2);
-    MODE1 = DM(IO_SAVE + 0);
-    NOP;
+    R0 = PASS R0;
+    IF NE R4 = PASS R5;
+    DM(IO_ARM) = R4;
     JUMP NEXT_2AAC;
 
-ENTRY_2390:                             // I1 the meter's 16 samples
+ENTRY_2390:                             // I1 the meter's 16 samples; stock loads R2, R3, R1 and R4 first (0x8da6b..0x8da77)
+    R2 = DM(IO_ARM);
+    R2 = PASS R2;
+    IF LE JUMP NEXT_2390;               // nothing armed: path B's meters, or any other block's
+    R2 = R2 - 1;                        // 1 for L, 0 for R: its state at IO_K + 5 * (1 - R2)
+    DM(IO_ARM) = R2;
     DM(IO_SAVE + 0) = MODE1;
     BIT CLR MODE1 PEYEN | BDCST9;
     NOP;
     DM(IO_SAVE + 1) = R0;
-    R0 = DM(IO_ARM);
-    R0 = R0 - 1;
-    IF LT JUMP m_none;                  // nothing armed (0 or below): path B's meters, or any other block's
-    DM(IO_ARM) = R0;
-    DM(IO_SAVE + 2) = R1;
-    DM(IO_SAVE + 3) = R2;
     DM(IO_SAVE + 4) = I4;
     DM(IO_SAVE + 5) = L4;
     L4 = 0;
     I4 = I1;
     R1 = DM(IO_IN);
     LCNTR = BLOCK, DO m_peak UNTIL LCE;
-      R2 = DM(I4, 1);
-      R2 = BCLR R2 BY 31;
-m_peak: R1 = MAX(R1, R2);
+      R3 = DM(I4, 1);
+      R3 = BCLR R3 BY 31;
+m_peak: R1 = MAX(R1, R3);
     DM(IO_IN) = R1;
     I4 = I1;
-    R0 = FEXT R0 BY 0:1;                // 1 for L, 0 for R even had no Main bus reset the arm: its state at IO_K + 5 * (1 - R0)
-    R1 = R0 + R0;
+    R1 = R2 + R2;
     R1 = R1 + R1;
-    R1 = R1 + R0;
-    R2 = IO_K + 5;
-    R2 = R2 - R1;
+    R1 = R1 + R2;
+    R3 = IO_K + 5;
+    R3 = R3 - R1;
     DM(IO_SAVE + 6) = I5;
-    I5 = R2;
+    I5 = R3;
     CALL kw;
     I5 = DM(IO_SAVE + 6);
-    R1 = DM(IO_SAVE + 2);
-    R2 = DM(IO_SAVE + 3);
     I4 = DM(IO_SAVE + 4);
     L4 = DM(IO_SAVE + 5);
-m_none:
     R0 = DM(IO_SAVE + 1);
     MODE1 = DM(IO_SAVE + 0);
     NOP;
     JUMP NEXT_2390;
 
-ENTRY_261A:                             // I0 the instance (DM(0, I0) its bus), I2 its 2 x 16 output words
-    DM(IO_I0) = I0;
+ENTRY_261A:                             // I0 the instance (DM(0, I0) its bus), I2 its 2 x 16 output words; stock loads R0 and R1
+    R0 = DM(0, I0);                     // first (0x8d88a, 0x8d88b)
+    R1 = MAIN_BUS;
+    COMP(R0, R1);
+    IF NE JUMP NEXT_261A;               // the phones' bus
     DM(IO_I2) = I2;
     CALL NEXT_261A;
     DM(IO_SAVE + 0) = MODE1;
@@ -102,12 +95,7 @@ ENTRY_261A:                             // I0 the instance (DM(0, I0) its bus), 
     DM(IO_SAVE + 3) = R2;
     DM(IO_SAVE + 4) = I4;
     DM(IO_SAVE + 5) = L4;
-    I4 = DM(IO_I0);
-    R0 = DM(0, I4);
-    R1 = MAIN_BUS;
-    COMP(R0, R1);
-    IF NE JUMP b_out;
-    R0 = UNARMED;
+    R0 = 0;
     DM(IO_ARM) = R0;                    // an arm no meter took must not catch a later meter
     L4 = 0;
     I4 = DM(IO_I2);

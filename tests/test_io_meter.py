@@ -32,6 +32,9 @@ X_L = [0.5 * ((-1) ** k) * (k + 1) / 16 for k in range(16)]
 X_L[3] = -0.75
 X_R = [0.25 * (k % 4) for k in range(16)]
 SAVED = tuple(range(15)) + (0x10, 0x11, 0x12, 0x14, 0x15)  # R0..R14, I0, I1, I2, I4, I5: the stand-ins use R15
+# the data registers each one's stock code loads before it reads them (tests/test_wrapped_entries.py runs the stock code): a
+# wrapper may use these before it hands on, and no others
+LOADS = {'ENTRY_2AAC': (0, 2, 4, 5, 6), 'ENTRY_2390': (1, 2, 3, 4), 'ENTRY_261A': (0, 1)}
 WIN = 75                            # blocks a window
 
 
@@ -43,12 +46,13 @@ def u2f(u):
     return struct.unpack('<f', struct.pack('<I', u))[0]
 
 
-def counter(addr, k, body=''):
+def counter(addr, k, loads, body=''):
+    """A stand-in for the stock code: it counts its calls, and loads the registers the stock code loads."""
     return f"""
 .section pm {addr:#x}
     R15 = DM({HITS + k:#x});
     R15 = R15 + 1;
-    DM({HITS + k:#x}) = R15;{body}
+    DM({HITS + k:#x}) = R15;{body}""" + ''.join(f'\n    R{r} = {0x700 + r:#x};' for r in loads) + """
     RTS;
 """
 
@@ -56,7 +60,8 @@ def counter(addr, k, body=''):
 def build():
     src = pi.dsp_asm(0xe7a00, 0xe5000, {pi.USB_OUT: NEXT_A, pi.METER: NEXT_M, pi.BUS: BUS_RD})
     fill = ''.join(f'\n    R15 = DM({OUT + 0x100 + k:#x});\n    DM({k}, I2) = R15;' for k in range(32))
-    src += counter(NEXT_A, 0) + counter(NEXT_M, 1) + counter(BUS_RD, 2, fill)
+    src += (counter(NEXT_A, 0, LOADS['ENTRY_2AAC']) + counter(NEXT_M, 1, LOADS['ENTRY_2390'])
+            + counter(BUS_RD, 2, LOADS['ENTRY_261A'], fill))
     secs, syms = sasm.assemble(src, 'io_meter_test')
     s = ssim.Sim()
     s.load(secs)
@@ -85,21 +90,23 @@ def dsp():
 
 
 def call(s, syms, entry, i0=None, i1=None, i2=None):
-    """One instance as the graph calls it; checks that the registers it uses come back."""
+    """One instance as the graph calls it -> the instructions it took. Every register comes back but the ones the stock code
+    loads, which hold what the stock code (here its stand-in) left in them."""
     for r, v in ((0x10, i0), (0x11, i1), (0x12, i2)):
         if v is not None:
             s.u[r] = v
     for r in SAVED:
         if r not in (0x10, 0x11, 0x12):
             s.u[r] = 0x200 + r
-    kept = {r: s.u[r] for r in SAVED}
-    s.call(syms[entry])
+    kept = {r: 0x700 + r if r in LOADS[entry] else s.u[r] for r in SAVED}
+    n = s.call(syms[entry])
     assert {r: s.u[r] for r in SAVED} == kept, 'registers come back'
+    return n
 
 
 def usb_out(s, syms, ch):
     s.wr(CTX + ch, ch)
-    call(s, syms, 'ENTRY_2AAC', i0=CTX + ch, i1=0x6400)
+    return call(s, syms, 'ENTRY_2AAC', i0=CTX + ch, i1=0x6400)
 
 
 def meters(s, syms):
@@ -109,7 +116,7 @@ def meters(s, syms):
 
 def bus(s, syms, idx):
     s.wr(CTX + 30 + idx, idx)
-    call(s, syms, 'ENTRY_261A', i0=CTX + 30 + idx, i2=OUT)
+    return call(s, syms, 'ENTRY_261A', i0=CTX + 30 + idx, i2=OUT)
 
 
 def path_b(s, syms):
@@ -288,9 +295,36 @@ def test_frame_words_are_not_the_gr_meters():
 
 
 def test_size_and_cost():
-    assert pi.dsp_size() == (46, 210)
-    assert block3.cost(io.FLAG) == 3 * 105 + 3 * 16 == 363
-    assert block3.ENTRY2[io.FLAG] == 1600
+    assert pi.dsp_size() == (45, 198)
+    assert block3.cost(io.FLAG) == 3 * 99 + 3 * 15 == 342
+    assert block3.ENTRY2[io.FLAG] == 1524
+
+
+def test_a_call_that_is_not_its_own_costs_a_test_and_a_jump(dsp):
+    """Instructions a call, less the stand-in's: USB out on another channel 4 (it runs 8 times a block beside channel 5's 2),
+    a meter with nothing armed 3 (every block's meters), the phones' bus 4. Before: 14, 11 and 24."""
+    s, syms = dsp
+    stand_in = [s.call(a) for a in (NEXT_A, NEXT_M, BUS_RD)]
+    for ch in (0, 1, 2, 3, 4, 6, 7):
+        assert usb_out(s, syms, ch) - stand_in[0] == 4
+    assert call(s, syms, 'ENTRY_2390', i0=CTX + 22, i1=IN_L) - stand_in[1] == 3
+    assert bus(s, syms, 1) - stand_in[2] == 4
+    assert usb_out(s, syms, 5) - stand_in[0] == 11 and call(s, syms, 'ENTRY_2390', i0=CTX + 23, i1=IN_B) - stand_in[1] == 3, \
+        "path B's channel 5, and its meters"
+    assert s.rd(syms['IO_IN']) == 0 and s.rd(syms['IO_N']) == 0
+
+
+def test_the_arm_is_two_only_after_path_as_channel_5(dsp):
+    """IO_ARM: 0 at boot and after the Main bus, -1 after the first channel 5 (path B's), 2 after the second (path A's), down by
+    one a meter."""
+    s, syms = dsp
+    arm = lambda: s.rd(syms['IO_ARM']) - ((s.rd(syms['IO_ARM']) >> 31) << 32)
+    seen = [arm()]
+    for step in (lambda: usb_out(s, syms, 5), lambda: usb_out(s, syms, 5), lambda: meters(s, syms), lambda: bus(s, syms, 1),
+                 lambda: usb_out(s, syms, 5), lambda: usb_out(s, syms, 5), lambda: bus(s, syms, 2)):
+        step()
+        seen.append(arm())
+    assert seen == [0, -1, 2, 0, 0, -1, 2, 0]
 
 
 # The K-weighted sums
