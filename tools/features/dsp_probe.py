@@ -1,4 +1,4 @@
-"""DSP probe: a measuring build's readout of the audio task's real load. src/sharc/load_probe.asm (HX_LOAD_PROBE=1, in place of
+"""DSP probe: a measuring build's readout of the audio task's real load. src/sharc/dsp_probe.asm (HX_LOAD_PROBE=1, in place of
 the overload guard's DSP code) writes the audio task's block count, busy cycles, EMUCLK and the stock load word into the DSP's
 frames; src/m4/dsp_probe.s keeps them and one more editor command hands them to the host (tools/hx_probe.py). Never on the web
 page or in a release. HX Stomp only."""

@@ -1,4 +1,4 @@
-"""The measuring build: src/sharc/load_probe.asm in ssim on the stock wait it calls (the audio task's busy cycles summed, the
+"""The measuring build: src/sharc/dsp_probe.asm in ssim on the stock wait it calls (the audio task's busy cycles summed, the
 counts written into both frames), src/m4/dsp_probe.s in unicorn (the frame's words kept and handed to the host), and
 tools/hx_probe.py's sum over two reads."""
 import os
@@ -34,9 +34,9 @@ def image():
 
 
 def probe(image, last=1_850_000, blocks=41, busy=1000, frame0=F0, lengths=(10, 10), idle=61.5):
-    """(sim, symbols) after load_probe.asm's wait called with the semaphore's count at 1, stopped where the audio task runs."""
-    src = open(os.path.join(ROOT, 'src', 'sharc', 'load_probe.asm')).read()
-    secs, syms = pa.sasm.assemble(src.replace('AY_DM_BASE', f'{DM_AT:#x}').replace('AY_PM_BASE', f'{PM_AT:#x}'), 'load_probe.asm')
+    """(sim, symbols) after dsp_probe.asm's wait called with the semaphore's count at 1, stopped where the audio task runs."""
+    src = open(os.path.join(ROOT, 'src', 'sharc', 'dsp_probe.asm')).read()
+    secs, syms = pa.sasm.assemble(src.replace('AY_DM_BASE', f'{DM_AT:#x}').replace('AY_PM_BASE', f'{PM_AT:#x}'), 'dsp_probe.asm')
     s = Clock(hle={RUN: lambda c: False, SLEEP: lambda c: False})
     s.load(secs)
     for lo, hi in ((0x8eaf4, 0x8eb15), (0x8eb67, 0x8eb7e), (0x8ecd0, 0x8ecd8)):
@@ -96,7 +96,7 @@ def test_a_long_payload_keeps_its_words_and_no_link_writes_nothing(image):
 
 
 def test_the_probe_stands_in_the_guards_place_only_with_its_flag():
-    assert po.ASM.endswith('load_probe.asm' if os.environ.get('HX_LOAD_PROBE') else 'overload_guard.asm')
+    assert po.ASM.endswith('dsp_probe.asm' if os.environ.get('HX_LOAD_PROBE') else 'overload_guard.asm')
 
 
 # The M4 side

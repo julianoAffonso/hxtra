@@ -1,4 +1,4 @@
-// load_probe.asm - a measuring build's stand-in for overload_guard.asm at the audio task's wait (HX_LOAD_PROBE=1 with
+// dsp_probe.asm - a measuring build's stand-in for overload_guard.asm at the audio task's wait (HX_LOAD_PROBE=1 with
 // HX_OVERLOAD_GUARD=1; tools/patch_overload.py). It gives no block away. Each block it adds the cycles the audio task was busy
 // (EMUCLK from the last wait's end to this wait's start) to a sum, counts the block, and writes the count, the sum, EMUCLK and
 // the stock load word into words WORD.. of both outgoing SPI frames, for src/m4/dsp_probe.s to hand to the host.

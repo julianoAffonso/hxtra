@@ -1,4 +1,4 @@
-@ dsp_probe.s - a measuring build's reader of what src/sharc/load_probe.asm writes into the DSP's frames, and one more editor
+@ dsp_probe.s - a measuring build's reader of what src/sharc/dsp_probe.asm writes into the DSP's frames, and one more editor
 @ command, CMD, that hands it to the host (tools/hx_probe.py).
 @ probe_frame, before the DSP stream's receive callback (in the link task): a whole frame (the magic in word 0) whose messages
 @ stop before word WORD and whose word WORD reads TAG in its high half carries four words after it: the audio task's count of
@@ -9,7 +9,7 @@
 .thumb
 .include "usb.inc"                  @ CMD, REGISTER, NO_PARAMS, SEND
 
-.equ TAG, 0x10ad                    @ word WORD's high half (load_probe.asm's TAG)
+.equ TAG, 0x10ad                    @ word WORD's high half (dsp_probe.asm's TAG)
 .equ MAGIC, 0xf00dface              @ word 0, 0xFACEF00D halfword-swapped
 .equ WORD, 240
 .equ REPLY, 21                      @ 0x94, then four of 0xce and a big-endian uint32

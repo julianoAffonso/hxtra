@@ -28,7 +28,7 @@ def load(ctl, seconds=1.0):
     t1, (n1, b1, e1, idle) = read(ctl)
     cycles, busy, blocks = (e1 - e0) % M, (b1 - b0) % M, (n1 - n0) % M
     if not cycles or not blocks:
-        raise hx_ctl.HxError('probe: the count did not move (no load_probe.asm in the build?)')
+        raise hx_ctl.HxError('probe: the count did not move (no dsp_probe.asm in the build?)')
     return busy / cycles, blocks / (t1 - t0), idle, cycles / blocks
 
 
