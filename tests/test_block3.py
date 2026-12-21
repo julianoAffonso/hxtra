@@ -188,6 +188,32 @@ def test_build_py_kernel_takes_the_slot_count():
     assert block3.kernel('HX_Stomp', 1)[-2:] == ['--slots', '1']
 
 
+def build_py():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('hxtra_build', ROOT / 'build.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.parametrize('flag', ['HX_OVERLOAD_GUARD', 'HX_DIST_XOVER'])
+def test_build_py_refuses_what_the_xl_has_not_before_any_step(flag, capsys, monkeypatch):
+    """The overload guard on an HX Stomp XL stopped the build at its own step, after the kernel and every step before it."""
+    build = build_py()
+    ran = []
+    monkeypatch.setattr(build, 'run', lambda *a: ran.append(a))
+    env = {flag: '1', 'HX_IO_METER': '1', 'HX_GR': '1'}
+    with pytest.raises(SystemExit, match=f'build.py: {flag} is not ported to the HX Stomp XL'):
+        build.unit_flags('HX_Stomp_XL', env)
+    assert not ran and 'HX_IO_METER' not in env and 'the I/O meters are HX Stomp only, left out' in capsys.readouterr().out
+    env = {flag: '1', 'HX_IO_METER': '1'}
+    build.unit_flags('HX_Stomp', env)
+    assert env == {flag: '1', 'HX_IO_METER': '1'} and capsys.readouterr().out == ''
+    source = (ROOT / 'build.py').read_text()
+    main = source.split('def main():')[1]
+    assert main.index('unit_flags(unit, os.environ)') < main.index('run(py') and source.count('is not ported to the HX Stomp XL') == 1
+
+
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
