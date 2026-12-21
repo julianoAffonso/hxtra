@@ -54,6 +54,13 @@ def entry2(l6):
     return l6[e['payload_off']:e['payload_off'] + e['payload_len']]
 
 
+@pytest.fixture(autouse=True)
+def no_load_flags(monkeypatch):
+    """Each test starts with neither load input set, whatever the shell exports; the load meter's tests set theirs."""
+    for var in ('HX_LOAD_METER', 'HX_LOAD_PROBE'):
+        monkeypatch.delenv(var, raising=False)
+
+
 @pytest.fixture(scope='module')
 def image():
     return visa_dis.parse_entry2(entry2(stock()))
@@ -234,8 +241,12 @@ def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):
         po.patch_dsp(out, log=lambda *a: None)
 
 
-def test_its_size_is_what_block3_counts():
+def test_its_size_is_what_block3_counts(monkeypatch):
     assert block3.size(po.FLAG) == po.dsp_size() == (6, 75)
+    with_meter = block3.size(po.FLAG, option=True)
+    monkeypatch.setenv('HX_LOAD_METER', '1')            # block3's count does not follow the environment of whoever asks
+    assert block3.size(po.FLAG) == (6, 75) and with_meter == po.dsp_size() == block3.size(po.FLAG, option=True)
+    assert block3.options({'HX_LOAD_METER': '1'}) == ('HX_LOAD_METER',) and block3.options({}) == ()
 
 
 def test_the_notice_goes_before_the_receive_callback_and_the_post(monkeypatch):

@@ -20,7 +20,7 @@ def env_of(flags, slots=None):
 
 def ranges(flag, env):
     """[start, end) normal words of the feature's data and code."""
-    n_dm, n_pm = block3.size(flag, block3.BESIDE.get(flag) in block3.on(env))
+    n_dm, n_pm = block3.size(flag, block3.BESIDE.get(flag) in block3.on(env), block3.OPTION.get(flag) in block3.options(env))
     dm, pm = block3.place(flag, env)
     return (dm, dm + n_dm), (block3.nw(pm), block3.nw(pm + n_pm + (n_pm & 1)))
 
@@ -221,7 +221,8 @@ def entry2_of(hxf, flags):
     import patch_amp as pa
     ent = pa.l6ia.parse(pa.load_l6ia_from_any(str(hxf))[0])[2]
     on = flags.split()
-    return ent['payload_len'], block3.entry2(int(on[0].split('=')[1]), [f for f in on[1:] if f in block3.ENTRY2])
+    return ent['payload_len'], block3.entry2(int(on[0].split('=')[1]), [f for f in on[1:] if f in block3.ENTRY2],
+                                            block3.options(env_of(on[1:])))
 
 
 @pytest.mark.firmware
@@ -303,18 +304,29 @@ def test_entry2_build(tmp_path, flags):
     assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update {fix}'
 
 
-def test_the_load_meter_counts_beside_the_guard(monkeypatch):
+@pytest.mark.parametrize('exported', [None, '1'])
+def test_the_load_meter_counts_beside_the_guard_by_the_build_not_the_environment(monkeypatch, exported):
+    """HX_LOAD_METER is the build's (the env slots() and place() are given, or opts), never this process's environment."""
     monkeypatch.delenv('HX_LOAD_METER', raising=False)
-    off = block3.entry2(2, ['HX_OVERLOAD_GUARD'])
-    monkeypatch.setenv('HX_LOAD_METER', '1')
-    assert block3.entry2(2, ['HX_OVERLOAD_GUARD']) == off + block3.ENTRY2_LOAD_METER
-    assert block3.entry2(2, ['HX_FX_GATE']) == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_FX_GATE'], 'nothing without the guard'
+    if exported:
+        monkeypatch.setenv('HX_LOAD_METER', exported)
+    guard, opts = ['HX_OVERLOAD_GUARD'], ('HX_LOAD_METER',)
+    off = block3.entry2(2, guard)
+    assert off == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_OVERLOAD_GUARD']
+    assert block3.entry2(2, guard, opts) == off + block3.ENTRY2_LOAD_METER
+    assert block3.entry2(2, ['HX_FX_GATE'], opts) == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_FX_GATE'], 'nothing without the guard'
+    assert block3.cost('HX_OVERLOAD_GUARD') == 120 < block3.cost('HX_OVERLOAD_GUARD', guard, opts)
+    assert block3.cost('HX_FX_GATE', guard, opts) == block3.cost('HX_FX_GATE')
+    plain, metered = env_of(guard + ['HX_FX_GATE'], 2), env_of(guard + ['HX_FX_GATE', 'HX_LOAD_METER'], 2)
+    assert block3.place('HX_OVERLOAD_GUARD', plain)[1] - block3.place('HX_OVERLOAD_GUARD', metered)[1] == \
+        sum(n + (n & 1) for n in [block3.size('HX_OVERLOAD_GUARD', option=True)[1]]) - \
+        sum(n + (n & 1) for n in [block3.size('HX_OVERLOAD_GUARD')[1]])      # each loads as an even count
+    assert block3.place('HX_FX_GATE', plain) == block3.place('HX_FX_GATE', metered), 'above the guard: where it was'
 
 
 @pytest.mark.firmware
 def test_entry2_build_with_the_load_meter(tmp_path, monkeypatch):
     flags = 'HX_NAM_SLOTS=0 HX_OVERLOAD_GUARD HX_DSP_METER HX_LOAD_METER'
     _, out = build(tmp_path, flags)
-    monkeypatch.setenv('HX_LOAD_METER', '1')
     got, want = entry2_of(out, flags)
     assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update block3.ENTRY2_LOAD_METER'

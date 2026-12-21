@@ -414,7 +414,7 @@ def user_build():
     mp.setattr(pm.Patch, 'finish_chains', finish)
     mp.setattr(pm.Patch, 'module', module)
     for flag in USER:
-        mp.setenv(flag, '1')            # the DSP meter reads HX_OVERLOAD_GUARD and HX_LOAD_METER from the environment
+        mp.delenv(flag, raising=False)  # the build goes by the env it is given, whatever the shell exports
     try:
         e0, on = menu_entry0(stock, None, {flag: '1' for flag in USER})
     finally:

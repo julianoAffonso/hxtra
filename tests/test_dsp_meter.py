@@ -1020,3 +1020,23 @@ def test_the_stock_repaint_request_ors_its_arguments_into_the_flags(m4emu, had_b
         m.u8(FLAG_B, had_b), m.u8(FLAG_A, had_a)
         m.call(REDRAW, b, a)
         assert (m.read(FLAG_B, 1)[0], m.read(FLAG_A, 1)[0]) == (had_b | b, had_a)
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('exported', [False, True])
+def test_the_build_decides_by_the_features_it_has_on_not_by_the_environment(monkeypatch, exported):
+    """HX_LOAD_METER without the overload guard is refused, and the budget is real costs', by the env the build is given:
+    what the shell exports changes neither."""
+    for var in ('HX_OVERLOAD_GUARD', 'HX_LOAD_METER', 'HX_REAL_COSTS'):
+        monkeypatch.delenv(var, raising=False)
+        if exported:
+            monkeypatch.setenv(var, '1')
+    incs = []
+    real = dsp_meter.dsp_meter_inc
+    monkeypatch.setattr(dsp_meter, 'dsp_meter_inc', lambda *a, **kw: incs.append(a) or real(*a, **kw))
+    with pytest.raises(SystemExit, match='HX_LOAD_METER needs HX_OVERLOAD_GUARD=1'):
+        built({'HX_DSP_METER': '1', 'HX_LOAD_METER': '1'})
+    built({'HX_DSP_METER': '1'})
+    built({'HX_DSP_METER': '1', 'HX_LOAD_METER': '1', 'HX_OVERLOAD_GUARD': '1', 'HX_REAL_COSTS': '1'})
+    assert incs == [(dsp_meter.STOMP, False, 75), (dsp_meter.STOMP, True, dsp_meter.real_costs.budget())]
+    assert '.equ DSP_LOAD, 0x0\n' in real() and '.equ DSP_BUDGET, 0x4b\n' in real()

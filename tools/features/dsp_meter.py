@@ -5,7 +5,6 @@ Global Settings > DSP Usage Display: Model Browser and Edit Blocks (On, Off) tur
 the Edit view's blocks; Total (Small, Large, Off) the corner's
 used/75: Small, the default, draws it in the meter's 3x5 digits at 2x, Large in the title's font, as before these settings,
 Off not at all, leaving the corner to the title."""
-import os
 import types
 
 import patch_menu as pm
@@ -54,20 +53,9 @@ XL = types.SimpleNamespace(dsp_ptr=0x2844c5e8, dsp_lock=0x28e0db89, dsp_unlock=0
                                     text_visible=0x28e2ae89, text_erase=0x28e2aef1, text_draw=0x28e2ae39)
 
 
-def load_meter(profile, env=os.environ):
-    """HX_LOAD_METER=1 (HX Stomp, with HX_OVERLOAD_GUARD=1, whose DSP side sends it): the corner's total is the DSP's real load."""
-    return profile is STOMP and bool(env.get(LOAD_FLAG))
-
-
-def budget(profile, env=os.environ):
-    """Per cent of the DSP a preset's blocks may use: stock's 75, or real_costs' with HX_REAL_COSTS=1 (HX Stomp)."""
-    return real_costs.budget() if profile is STOMP and env.get(real_costs.FLAG) else 75
-
-
-def dsp_meter_inc(profile=STOMP, load=None, blocks_budget=None):
-    """dsp_meter.inc; load and blocks_budget as the environment gives them when left out."""
-    load = load_meter(profile) if load is None else load
-    blocks_budget = budget(profile) if blocks_budget is None else blocks_budget
+def dsp_meter_inc(profile=STOMP, load=False, blocks_budget=75):
+    """dsp_meter.inc: load, the corner's total is the DSP's real load; blocks_budget, the per cent of the DSP a preset's blocks
+    may use (stock's 75). apply() gives both from the build; nothing here reads the environment."""
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
         ('DSP_XL', int(profile is XL)),
         ('DSP_LOAD', int(load)), ('REDRAW', gr.STOMP.redraw), ('IMAGE_VISIBLE', profile.image_visible),
@@ -84,9 +72,10 @@ def dsp_meter_inc(profile=STOMP, load=None, blocks_budget=None):
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
     load = profile is STOMP and bool(p.input(LOAD_FLAG))
-    if load and not os.environ.get('HX_OVERLOAD_GUARD'):
+    if load and 'overload_guard' not in p.values:       # the features this build has on, not the environment
         raise SystemExit(f'dsp_meter: {LOAD_FLAG} needs HX_OVERLOAD_GUARD=1, whose DSP code sends the load')
-    m = p.module('src/m4/dsp_meter.s', inc={'dsp_meter.inc': dsp_meter_inc(profile, load=load)})
+    budget = real_costs.budget() if profile is STOMP and 'real_costs' in p.values else 75
+    m = p.module('src/m4/dsp_meter.s', inc={'dsp_meter.inc': dsp_meter_inc(profile, load, budget)})
     if profile is XL:
         p.chain_ptr(XL_EDIT_PAINT_LIT, XL_EDIT_PAINT, after=m['dsp_paint_xl'])
         p.chain_ptr(profile.browser_paint_lit, profile.browser_paint, after=m['dsp_browser'])

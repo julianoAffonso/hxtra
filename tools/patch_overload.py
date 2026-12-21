@@ -30,20 +30,27 @@ WAIT = (0x8eaf4, 33, 'e02dac0bc85d36c7979ff0e97658b5d964a4224ff70f7f52fdebe6e84d
 WORD, TAG = 252, 0x0F5A                 # the frame word it writes, and that word's high half (src/m4/overload_guard.s)
 
 
-def asm_src(dm, pm):
+def load_meter(env=os.environ):
+    """HX_LOAD_METER=1 in the build this step runs in: the one place this tool reads it."""
+    return bool(env.get('HX_LOAD_METER'))
+
+
+def asm_src(dm, pm, meter=None):
+    """meter: with the load meter's lines; left out, as this step's build has it."""
     src = open(ASM).read()
-    if not os.environ.get('HX_LOAD_METER'):         # the load meter's lines, between //{LM and //}LM, are left out
+    if not (load_meter() if meter is None else meter):  # the load meter's lines, between //{LM and //}LM, are left out
         src = re.sub(r'//\{LM\n.*?//\}LM\n', '', src, flags=re.S)
     return src.replace('AY_DM_BASE', f'{dm:#x}').replace('AY_PM_BASE', f'{pm:#x}')
 
 
-def assembled(dm, pm):
-    return pa.sasm.assemble(asm_src(dm, pm), 'overload_guard.asm')
+def assembled(dm, pm, meter=None):
+    return pa.sasm.assemble(asm_src(dm, pm, meter), 'overload_guard.asm')
 
 
-def dsp_size():
-    """(data words, instructions) of overload_guard.asm."""
-    secs, _ = assembled(nam_multi.B3, nam_multi.NW3)
+def dsp_size(meter=None):
+    """(data words, instructions) of overload_guard.asm; tools/block3.py asks with meter given, so its count never follows
+    the environment of whoever asks."""
+    secs, _ = assembled(nam_multi.B3, nam_multi.NW3, meter)
     return tuple(sum(len(s.words) for s in secs if s.kind == k) for k in ('dm', 'pm'))
 
 
