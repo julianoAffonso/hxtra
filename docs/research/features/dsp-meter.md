@@ -16,3 +16,23 @@ Global Settings › DSP Usage Display: **Model Browser** (virtual `0xe5`, contai
 - **Off** never calls the total widget's visibility, erase or draw: a hidden widget erased every paint would black out the title's pixels under its last text, which is the overlap this setting is for. Leaving Large hides and erases the widget once (`large_shown`).
 - **Small** is the 3x5 glyph total of the images before `a759ce1`, at 2x, right-aligned at x 316 with its top at y 232, plus a `/` glyph. It is framebuffer only, so each paint first wipes the widest total's room (46x10 at x 270, y 222) when the last paint drew one (`small_drawn`), and a change to Off or Large wipes it once.
 - Model Browser Off leaves the browser's names at x 60, where the build moves them; the name list's x is set once, by its constructor.
+
+## The total as the DSP's real load (`HX_LOAD_METER=1`) [verified on unit from RAM, 2026-12-20; HX Stomp only, with `HX_OVERLOAD_GUARD=1`]
+
+With `HX_LOAD_METER=1` the corner's total is the DSP's real load in per cent (`39%`) in place of the declared `used/75`. Not a setup page option yet: an environment variable `tools/features/dsp_meter.py` and `tools/patch_overload.py` read.
+
+- **DSP side** (`src/sharc/overload_guard.asm`, the lines between `//{LM` and `//}LM`, left out without the flag): once in 64 blocks (21 ms) the audio task's wait writes the stock load word `DM(0xc2fd5)`, the idle task's share of the DSP's time as a float per cent, as an integer under the tag `0x10AD` into word 251 of both outgoing frames, as the guard writes its count into word 252. The other 63 blocks take four instructions and a jump, about 7 cycles of a block's 150,000 (0.005%, counted, not measured: under what the load probe resolves). 32 instructions and 2 data words: 192 bytes of Entry 2, which `block3.ENTRY2` does not count yet, so a selection near Entry 2's end may fail its build.
+- **M4 side** (`load_frame` in `src/m4/dsp_meter.s`, before the DSP stream's receive callback): 100 less that share is kept, and `used_of_budget` writes it and `%` in place of `used/75` once a reading came. A changed reading asks the UI to repaint (as the GR meter does) when the total on screen was drawn from the old one, at most once in 24 readings (0.5 s).
+- Past 100% the idle task does not run and the word keeps its last value.
+
+On the unit, against the load probe's reading of the same word (`tools/qa/load_sweep.py`, 100 less the load word):
+
+| edit buffer | the corner | the probe |
+|---|---|---|
+| no block | 19% | 18.7 (a volume pedal) |
+| Cali 400 Ch1 | 39% | 39.1 |
+| Cali Bass | 36% | 35.5 |
+| both amps | 57% | |
+| Panama Red | 55% | 53.9 |
+
+The number changed by itself at each write of the edit buffer. Tests: `tests/test_overload_guard.py` (`test_load_meter_*`) for the DSP side; the M4 side has none yet.

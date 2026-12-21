@@ -24,6 +24,67 @@
 .equ TOTAL_RIGHT, 316
 .equ TOTAL_TOP, 228                 @ the title's baseline (its top 0xea less ink row 22) plus this font's ink row 16
 .equ TOTAL_FONT, 1                  @ hx21_regularFont
+.if DSP_LOAD
+.equ LOAD_TAG, 0x10ad               @ word LOAD_WORD's high half (overload_guard.asm's LTAG)
+.equ LOAD_WORD, 251
+.equ LOAD_MAGIC, 0xf00dface         @ word 0, 0xFACEF00D halfword-swapped
+.equ LOAD_HOLD, 24                  @ readings (21 ms each) a redraw asked for holds the next one back: 0.5 s
+
+@ load_frame(link, frame): before the DSP stream's receive callback. A whole frame whose messages stop before word LOAD_WORD and
+@ whose word LOAD_WORD reads LOAD_TAG in its high half carries the DSP's idle share in per cent in its low half
+@ (src/sharc/overload_guard.asm): 100 less that is the DSP's real load, kept with bit 16 set. When it changes and the total was
+@ drawn from the last one, the UI is asked to repaint, at most once in LOAD_HOLD readings.
+.thumb_func
+load_frame:
+    ldr.w r2, [r1, #4 * LOAD_WORD]
+    ror.w r2, r2, #16
+    lsrs r3, r2, #16
+    movw r12, #LOAD_TAG
+    cmp r3, r12
+    it ne
+    bxne lr
+    ldr r3, [r1, #4]
+    lsrs r3, r3, #16                @ word 1's low half: the messages' words, from word 2
+    cmp r3, #LOAD_WORD - 2
+    it hi
+    bxhi lr
+    ldr r3, [r1]
+    ldr r0, =LOAD_MAGIC
+    cmp r3, r0
+    it ne
+    bxne lr
+    uxth r2, r2
+    cmp r2, #100
+    it hi
+    movhi r2, #100                  @ an idle share past 100 (or below 0): no load
+    rsb r2, r2, #100
+    orr r2, r2, #0x10000
+    adr.w r0, load_now
+    ldr r3, [r0, #8]
+    cbz r3, 1f
+    subs r3, #1                     @ held: the reading waits for the next
+    str r3, [r0, #8]
+    bx lr
+1:  ldr r3, [r0]
+    str r2, [r0]
+    cmp r3, r2
+    it eq
+    bxeq lr
+    ldr r3, [r0, #4]
+    cmp r3, #0
+    it eq
+    bxeq lr                         @ no total on screen drawn from the old one
+    movs r3, #0
+    str r3, [r0, #4]
+    movs r3, #LOAD_HOLD
+    str r3, [r0, #8]
+    push {r4, lr}
+    movs r0, #0
+    movs r1, #1
+    ldr r3, =LOAD_REDRAW
+    blx r3
+    pop {r4, pc}
+.endif
 .thumb_func
 dsp_paint:                          @ r0 the framebuffer, r1 the Edit view's top half, after its stock paint
     push {r4-r7, lr}
@@ -494,8 +555,22 @@ widget_show:                        @ r1 visible, r7 the total's widget, r4 the 
     blx r3
     pop {pc}
 
-used_of_budget:                     @ r6 the blocks' sum, r1 where the text goes -> r0 past "sum/75"
+used_of_budget:                     @ r6 the blocks' sum, r1 where the text goes -> r0 past "sum/75", or past the real load and %
     push {lr}
+.if DSP_LOAD
+    adr.w r2, load_now
+    ldr r0, [r2]
+    lsrs r3, r0, #16
+    beq declared                    @ no reading yet
+    movs r3, #1
+    str r3, [r2, #4]
+    uxtb r0, r0
+    bl digits
+    movs r2, #'%'
+    strb r2, [r0], #1
+    pop {pc}
+declared:
+.endif
     mov r0, r6
     bl digits
     movs r2, #'/'
@@ -692,6 +767,11 @@ glyph:
     cmp r0, #'/'
     it eq
     moveq r0, #('0' + 10)           @ the font's eleventh glyph
+.if DSP_LOAD
+    cmp r0, #'%'
+    it eq
+    moveq r0, #('0' + 11)
+.endif
     subs r0, #'0'
     adr.w r1, font
     ldrh.w r9, [r1, r0, lsl #1]
@@ -743,6 +823,9 @@ font:                               @ 3x5 glyphs, bit 14 the top left pixel, row
     .hword 0b111101101101111, 0b010110010010111, 0b111001111100111, 0b111001111001111, 0b101101111001001
     .hword 0b111100111001111, 0b111100111101111, 0b111001001001001, 0b111101111101111, 0b111101111001111
     .hword 0b001001010100100                    @ /
+.if DSP_LOAD
+    .hword 0b101001010100101                    @ %
+.endif
 .balign 4
 total_widget:                       @ the total's text widget
     .space 0x30
@@ -752,3 +835,8 @@ total_text:                         @ 999/75 at most
     .space 8
 total_made:
     .byte 0
+.if DSP_LOAD
+.balign 4
+load_now:                           @ 0 the real load in per cent, bit 16 set once one came; 4 nonzero once a total was drawn from it;
+    .word 0, 0, 0                   @ 8 readings still held back
+.endif

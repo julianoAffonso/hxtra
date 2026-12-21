@@ -10,6 +10,7 @@ calls it in place of the stock wait 0x8eaf4. Nothing else enters it, so it may r
 import argparse
 import hashlib
 import os
+import re
 
 import block3
 import nam_multi
@@ -28,7 +29,10 @@ WORD, TAG = 252, 0x0F5A                 # the frame word it writes, and that wor
 
 
 def asm_src(dm, pm):
-    return open(ASM).read().replace('AY_DM_BASE', f'{dm:#x}').replace('AY_PM_BASE', f'{pm:#x}')
+    src = open(ASM).read()
+    if not os.environ.get('HX_LOAD_METER'):         # the load meter's lines, between //{LM and //}LM, are left out
+        src = re.sub(r'//\{LM\n.*?//\}LM\n', '', src, flags=re.S)
+    return src.replace('AY_DM_BASE', f'{dm:#x}').replace('AY_PM_BASE', f'{pm:#x}')
 
 
 def assembled(dm, pm):

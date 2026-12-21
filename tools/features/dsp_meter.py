@@ -5,10 +5,11 @@ Global Settings > DSP Usage Display: Model Browser and Edit Blocks (On, Off) tur
 the Edit view's blocks; Total (Small, Large, Off) the corner's
 used/75: Small, the default, draws it in the meter's 3x5 digits at 2x, Large in the title's font, as before these settings,
 Off not at all, leaving the corner to the title."""
+import os
 import types
 
 import patch_menu as pm
-from features import Setting
+from features import Setting, gr
 
 FLAG = 'HX_DSP_METER'
 TITLE = 'DSP Usage Display'
@@ -46,9 +47,15 @@ XL = types.SimpleNamespace(dsp_ptr=0x2844c5e8, dsp_lock=0x28e0db89, dsp_unlock=0
                                     text_visible=0x28e2ae89, text_erase=0x28e2aef1, text_draw=0x28e2ae39)
 
 
+def load_meter(profile):
+    """HX_LOAD_METER=1 (HX Stomp, with HX_OVERLOAD_GUARD=1, whose DSP side sends it): the corner's total is the DSP's real load."""
+    return profile is STOMP and bool(os.environ.get('HX_LOAD_METER'))
+
+
 def dsp_meter_inc(profile=STOMP):
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
         ('DSP_XL', int(profile is XL)),
+        ('DSP_LOAD', int(load_meter(profile))), ('LOAD_REDRAW', gr.STOMP.redraw),
         ('DSP_PTR', profile.dsp_ptr), ('DSP_LOCK', profile.dsp_lock), ('DSP_UNLOCK', profile.dsp_unlock),
         ('SLOT_MODEL', profile.slot_model), ('WIDGET_LOCK', profile.widget_lock), ('WIDGET_UNLOCK', profile.widget_unlock),
         ('BROWSER_LEVEL', profile.browser_level), ('BROWSER_COUNT', profile.browser_count),
@@ -68,6 +75,8 @@ def apply(p):
         p.put(profile.names_x, profile.names_x_labelled, 'the XL model browser name list\'s x')
         return
     p.chain_ptr(EDIT_PAINT_LIT, EDIT_PAINT, after=m['dsp_paint'])
+    if load_meter(profile):
+        p.chain_ptr(gr.RX_CB_LIT, gr.RX_CB, before=m['load_frame'])
     p.chain_ptr(BROWSER_PAINT_LIT, BROWSER_PAINT, after=m['dsp_browser'])
     p.expect(NAMES_X, NAMES_X_STOCK, 'the model browser name list\'s x')
     p.put(NAMES_X, NAMES_X_LABELLED, 'the model browser name list\'s x')

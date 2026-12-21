@@ -1,5 +1,6 @@
 """Overload Guard's DSP side: src/sharc/overload_guard.asm in ssim on the stock wait it calls, and tools/patch_overload.py on the stock
 image; its M4 side's hooks in a build (src/m4/overload_guard.s itself: tests/test_overload_notice.py)."""
+import struct
 from types import SimpleNamespace as N
 
 import pytest
@@ -25,6 +26,7 @@ FRAME0, FRAME_STEP = 0xc4cc5, 0xc4cc7
 F0, STEP = 0xc3eb6, 0x100
 RX_ARG, RX_FREE, LINK = 0xc4cc9, 24, 0xc3c00
 TAG = po.TAG << 16
+IDLE, LWORD, LTAG, LEVERY = 0xc2fd5, 251, 0x10AD0000, 64       # HX_LOAD_METER=1: the real load for the DSP meter's total
 RUN, SLEEP = 0xd0001, 0x8ebf0           # the audio task's code after its wait; the RTOS's reschedule
 KEEP = (3, 5, 6, 7, 9, 10, 11, 13, 14, 15, 0x10, 0x11, 0x12, 0x13, 0x15, 0x18, 0x19)
 
@@ -57,7 +59,8 @@ def image():
     return visa_dis.parse_entry2(entry2(stock()))
 
 
-def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 10), free=7, most=8, link=LINK):
+def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 10), free=7, most=8, link=LINK, idle=None,
+         left=0):
     """(sim, symbols) after ay_wait called with the semaphore's count at 1: stopped where the audio task runs, or sleeps.
     free: the link's free receive buffers now; most: the most the guard has seen. By default one holds a message."""
     secs, syms = po.assembled(DM_AT, PM_AT)
@@ -80,6 +83,10 @@ def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 1
         s.wr(F0 + k * STEP + po.WORD, 0)
     s.wr(RX_ARG, link), s.wr(LINK + RX_FREE, free)
     s.wr(syms['AY_M'], most)
+    if idle is not None:                # HX_LOAD_METER=1: the stock load word, and the blocks left until the next write
+        s.wr(IDLE, struct.unpack('<I', struct.pack('<f', idle))[0]), s.wr(syms['AY_C'], left)
+        for k in range(len(lengths)):
+            s.wr(F0 + k * STEP + LWORD, 0)
     s.u[I7], s.u[I6] = 0xc8000, 0xc8010
     s.wr(0xc8010, 0xc8020)
     s.u[2] = s.u[I6]                    # the audio task's CJUMP: its frame and return
@@ -175,6 +182,43 @@ def test_worker_time_is_not_credited(image):
     s, syms = wait(image, 5, worker_busy=True)
     assert s.pc == SLEEP
     assert s.rd(syms['AY_N']) == 1
+
+
+def load_words(s):
+    return [s.rd(F0 + k * STEP + LWORD) for k in range(2)]
+
+
+def test_load_meter_writes_the_idle_share_once_in_64_blocks(image, monkeypatch):
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    s, syms = wait(image, 1_280_000, idle=61.0, left=1)
+    assert s.pc == RUN and load_words(s) == [LTAG | 61] * 2 and s.rd(syms['AY_C']) == LEVERY
+    assert (s.u[I7], s.u[I6], s.u[MODE1]) == (0xc8000, 0xc8010, IRPTEN)
+    assert [k for k in KEEP if s.u[k] != 0x9000 + k] == []
+    assert all(not m & IRPTEN for a, _, m in s.log if a in (F0 + LWORD, F0 + STEP + LWORD))     # written with interrupts off
+    s, syms = wait(image, 1_280_000, idle=61.0, left=5)
+    assert s.pc == RUN and load_words(s) == [0, 0] and s.rd(syms['AY_C']) == 4
+
+
+def test_load_meter_keeps_a_long_payloads_words_and_waits_for_the_link(image, monkeypatch):
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    s, _ = wait(image, 1_280_000, idle=61.0, left=1, lengths=(LWORD - 1, 10))
+    assert load_words(s) == [0, LTAG | 61]
+    s, _ = wait(image, 1_280_000, idle=61.0, left=1, frame0=0)
+    assert s.pc == RUN and load_words(s) == [0, 0]
+
+
+def test_load_meter_still_drops_blocks(image, monkeypatch):
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    s, syms = wait(image, -500_000, idle=3.0, left=1)
+    assert s.pc == SLEEP and s.rd(syms['AY_N']) == 1 and load_words(s) == [LTAG | 3] * 2
+    assert s.rd(F0 + po.WORD) == TAG | 1
+
+
+def test_load_meter_is_left_out_without_its_flag(monkeypatch):
+    monkeypatch.delenv('HX_LOAD_METER', raising=False)
+    assert po.dsp_size() == (6, 75) and 'AY_C' not in po.assembled(DM_AT, PM_AT)[1]
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    assert po.dsp_size() == (8, 107)
 
 
 def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):
