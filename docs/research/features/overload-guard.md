@@ -75,7 +75,7 @@ Just past 100% the sound is far cleaner than before this change, and not as clea
 
 ## The load probe in its place (`HX_LOAD_PROBE=1 HX_DSP_PROBE=1`) [verified offline: `tests/test_dsp_probe.py`]
 
-A measuring build puts `src/sharc/dsp_probe.asm` at the audio task's wait instead of `overload_guard.asm` (`tools/patch_overload.py` `source`): it sums the audio task's busy cycles into frame words 240..244 and gives no block away, so such a build has no overload guard. `src/m4/dsp_probe.s` (`HX_DSP_PROBE=1`, editor command `0x4f`, `tools/hx_probe.py`) is the only reader. The build refuses the combinations whose two sides do not meet, in `build.py` before any step (`check_build`), in the step and in `tools/features/dsp_probe.py`:
+A measuring build puts `src/sharc/dsp_probe.asm` at the audio task's wait instead of `overload_guard.asm` (`tools/patch_overload.py` `source`): it sums the audio task's busy cycles into frame words 240..244 and gives no block away, so such a build has no overload guard. `src/m4/dsp_probe.s` (`HX_DSP_PROBE=1`, editor command `0x4f`, `tools/hx_probe.py`) is the only reader. The build refuses the combinations whose two sides do not meet, in `build.py` before any step (`check_build`) and again in the step (`tools/patch_menu.py` alone, Entry 0 with no step, does not: the tests build it with every feature's flag):
 
 - `HX_LOAD_PROBE` without `HX_DSP_PROBE`: the guard would be gone with nothing reading the probe;
 - `HX_DSP_PROBE` without `HX_LOAD_PROBE`, or without `HX_OVERLOAD_GUARD` (whose step installs the DSP code): a probe that never reads;

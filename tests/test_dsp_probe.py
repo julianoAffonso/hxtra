@@ -142,16 +142,17 @@ def test_the_step_installs_and_names_the_source(monkeypatch, probe):
     assert ("the load probe, in the overload guard's place" in log[0]) == probe
 
 
-def test_the_m4_side_alone_is_refused(monkeypatch):
-    from firmware import built
-    with pytest.raises(SystemExit, match='dsp_probe: HX_DSP_PROBE=1 reads what src/sharc/dsp_probe.asm writes'):
-        built({'HX_DSP_PROBE': '1'})
-    with pytest.raises(SystemExit, match='a probe that never reads'):
-        built({'HX_DSP_PROBE': '1', 'HX_LOAD_PROBE': '1'})
-    with pytest.raises(SystemExit, match='a probe that never reads'):
-        built({'HX_DSP_PROBE': '1', 'HX_OVERLOAD_GUARD': '1'})
-    _, on = built({'HX_DSP_PROBE': '1', 'HX_LOAD_PROBE': '1', 'HX_OVERLOAD_GUARD': '1'})
-    assert {'dsp_probe', 'overload_guard'} <= set(on)
+def test_build_py_refuses_the_m4_side_alone_before_any_step(tmp_path):
+    """The whole build, as its owner runs it: HX_DSP_PROBE=1 alone stops at once, and names what is missing."""
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
+    for flags, why in (({'HX_DSP_PROBE': '1'}, 'need HX_OVERLOAD_GUARD=1'),
+                       ({'HX_DSP_PROBE': '1', 'HX_OVERLOAD_GUARD': '1'}, 'which only HX_LOAD_PROBE=1 builds'),
+                       ({'HX_LOAD_PROBE': '1', 'HX_OVERLOAD_GUARD': '1'}, 'only HX_DSP_PROBE=1 reads it')):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'build.py'), env['HX_STOMP_HXF'], '-o', str(tmp_path / 'o.hxf'),
+                            '--work', str(tmp_path / 'work')], capture_output=True, text=True, cwd=ROOT, env={**env, **flags})
+        assert r.returncode != 0 and why in r.stderr and '$ ' not in r.stdout, 'no step ran'
 
 
 # The M4 side
