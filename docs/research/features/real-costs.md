@@ -4,10 +4,10 @@ The DSP budget counts what each model takes of the DSP on a unit. Status tags as
 
 Stock admits a block while `1500 + the blocks' Static Model Table costs <= 9000`, hundredths of a per cent. With `HX_REAL_COSTS=1`:
 
-- each measured model's cost is its measured load (`tools/model_loads.csv`; the difference to its stock cost is added to its row, so another feature's addition to a row stays);
-- the fixed part is 1900 (`movw r3, #1500` at `0x28dfa330` and `addw r3, r3, #1500` at `0x28dfa334`, in the preset total `0x28dfa31c`);
+- each measured model's cost is its measured load (`tools/model_loads.csv`), written only while the model's row still holds the stock cost its measure names (`priced`). A model another step put on a stock preset ID keeps its own cost, and the build says so: NAM A2 Lite takes preset ID 555, Xenomorph Fuzz Mono's (`build.py` `NAM_EQ`), and keeps its 2275 (`[=] real costs: model 555 costs 2275, not the stock 1000 ...` if that measure were trusted; today it is under `TRUST` and not applied at all). The DSP steps that add to a row (the FX Loop gate, Gate Sidechain) run after `patch_menu.py`, on the measured cost [verified offline: `tests/test_real_costs.py`, `tests/test_block3.py` `test_the_owners_build`];
+- the fixed part is 1900 (`movw r3, #1500` at `0x28dfa330` and `addw r3, r3, #1500` at `0x28dfa334`, in the preset total `0x28dfa31c`): `EMPTY` 1800, the empty preset's measured load, plus `SPREAD` 100, plus `FIXED`'s addition for each feature the build has that loads every preset (below);
 - the limit is 9500 (`movw r0, #9000` at `0x28e01e88`, the limit check);
-- the DSP meter's `used/75` becomes `used/76` (`DSP_BUDGET` in `dsp_meter.inc`).
+- the DSP meter's `used/75` becomes `used/76` (`DSP_BUDGET` in `dsp_meter.inc`): the limit less the fixed part, in whole per cent (`real_costs.of`).
 
 A model measured at rest under 0.7 of its stock cost keeps the stock cost (`TRUST`): its load may follow its input, which the sweeps did not play (the Poly pitch models read 3 to 5% for a declared 36 to 40%).
 
@@ -40,6 +40,19 @@ What that changes, by a simulation over the trusted models (2 to 8 blocks drawn 
 A stock preset at its limit runs anywhere from about 80% to 100% of the DSP; with real costs it runs at 91 to 94 by that sum (up to 2.7% more on the unit, as above), about 5% of the DSP more for the middle preset, and none past 100.
 
 On the unit (`HX_REAL_COSTS` with the overload guard, the DSP meter and its real-load total, RAM run): ten presets written to the edit buffer by their predicted load. Four of 92.7 to 93.7% (stock totals 92.3 to 93.5, which stock refuses) were kept and read 94 to 95% in the corner; four of 96.5 to 98.0% were refused; two of 88.6 and 89.5% were kept (91% in the corner for the second).
+
+## Measuring the fixed part again [the tools verified offline; the numbers are a unit's to give]
+
+The fixed part is counted in every preset, so each 1% it is over the truth is 1% of the DSP no block may use. It was measured (18%, so `EMPTY` 1800) on a build without the I/O meters, in whole per cent.
+
+- **What `FIXED` is for**: a feature that runs in every block whatever the preset holds. `FIXED = {'io_meter': 0}`: with I/O Number Off the meters take the peaks and three wrappers, counted under 0.3% [counted, not measured], so 0 until a unit says otherwise. The K filter (about 0.9%, [io-meters.md](io-meters.md)) is not counted here: it belongs to I/O Number being on.
+- **On the unit**, with the build to be used (`HX_EDITOR_EXTRAS=1 HX_DSP_METER=1 HX_LOAD_METER=1 HX_OVERLOAD_GUARD=1` among its flags), run from RAM ([RAM_RUN.md](../../../RAM_RUN.md)):
+  1. load a preset with no block (an empty one: the Input and Output only), I/O Number Off, I/O Meters as it will be used, no signal;
+  2. close HX Edit and run `python3 tools/hx_load.py 20`. It polls command `0x36` ten times a second and means the loads (key 2) of the polls whose reading count (key 6) moved, and prints `load 18.00% (...)   as an empty preset: HX_REAL_EMPTY=1800`;
+  3. the corner of the Edit view shows the same number, whole.
+- **Where the number goes**: build again with `HX_REAL_EMPTY=<that number>` (hundredths, 1000..3000) beside `HX_REAL_COSTS=1`: the fixed part becomes that plus `SPREAD`, with no `FIXED` on top (it was measured on the very build), in the two instructions above and in the meter's `used/N`. To keep it, write it into `EMPTY` in `tools/features/real_costs.py` (and, measured with and without `HX_IO_METER=1`, the difference into `FIXED['io_meter']`).
+- **What can come off**: `SPREAD` (100) is how far full presets read over `EMPTY` + their blocks' measures, 0.2 under to 1.7 over on six presets. It is not measured by the empty preset. Lowering it lets a preset in whose real load may pass the limit by as much; the limit (95) keeps 5% under 100, and with 9 to 16 blocks the corner read up to 2.7 over the sum.
+- The load the DSP sends is a whole per cent, so one reading is good to 1%: the mean over 20 s tells more only if the reading flickers between two values [hypothesis].
 
 ## With More Blocks [verified on unit from RAM, 2026-12-21, limit 9600 then]
 

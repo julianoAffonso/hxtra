@@ -70,7 +70,7 @@ The reply's result is a MessagePack map of seven, always these 32 bytes' layout 
 | Entry 2 | 514,924 bytes | 516,524 of 524,288 (the I/O meters: 1600; 7764 left) |
 | Entry 0 | 985,292 bytes | 1,001,620 (`io_meter.s` 14,916 with its buffers, `numbox.s` 328, `editor_extras.s` 536) |
 
-- **DSP time**: the I/O meters' K filter is about 1,300 cycles of a block's 150,000 (0.9%), and the peaks a few dozen more ([io-meters.md](io-meters.md)): about 1% of the DSP [counted, not measured]. `HX_REAL_COSTS`' fixed part (19%) was measured without the meters, so a preset's real load would read about 1% over its counted total; the limit is 95% and Overload Guard holds past 100%. The load this command returns is the way to measure it on a unit.
+- **DSP time**: the I/O meters' K filter is about 1,300 cycles of a block's 150,000 (0.9%), and the peaks a few dozen more ([io-meters.md](io-meters.md)): about 1% of the DSP [counted, not measured]. `HX_REAL_COSTS`' fixed part (19%) was measured without the meters; `real_costs.FIXED` holds what the meters add to every preset (0 for now, with I/O Number Off), and `tools/hx_load.py` reads this command's load to measure the fixed part again on a unit ([real-costs.md](real-costs.md), Measuring the fixed part again).
 - The frame words do not meet: the I/O meters use 219..224, the load 251, Overload Guard 252.
 - The build adds I/O Meters and I/O Number to Global Settings > Displays, both Off by default.
 

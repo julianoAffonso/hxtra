@@ -274,6 +274,23 @@ def test_a_build_without_the_meters_or_the_engine_answers_with_no_flags(m4emu):
                                            'readings': 0}
 
 
+def test_hx_load_means_the_fresh_readings(monkeypatch):
+    """tools/hx_load.py, the host side of re-measuring real costs' fixed part: a poll counts when key 6 moved since the last."""
+    import hx_ctl
+    import hx_load
+    from types import SimpleNamespace as N
+    assert (hx_load.CMD, ee.KEYS[hx_load.LOAD], ee.KEYS[hx_load.READINGS], hx_load.F_LOAD) == (ee.CMD, 'load', 'readings', ee.F_LOAD)
+    monkeypatch.setattr(hx_load.time, 'sleep', lambda s: None)
+    replies = iter([{0: 2, 1: 1, 2: 18, 6: 10}, {0: 2, 1: 1, 2: 18, 6: 14}, {0: 2, 1: 1, 2: 18, 6: 14}, {0: 2, 1: 1, 2: 19, 6: 19}])
+    assert hx_load.sample(N(ed=N(request=lambda cmd, timeout: next(replies))), 0.4) == [18, 19]
+    stale = N(ed=N(request=lambda cmd, timeout: {0: 2, 1: 1, 2: 97, 6: 5}))
+    with pytest.raises(hx_ctl.HxError, match='did not move'):
+        hx_load.sample(stale, 0.3)
+    for reply in ({0: 1, 1: 1, 2: 18}, {0: 2, 1: 4, 2: 0, 6: 0}, b''):     # version 1, no load meter, another build
+        with pytest.raises(hx_ctl.HxError, match='no load reading'):
+            hx_load.sample(N(ed=N(request=lambda cmd, timeout: reply)), 0.3)
+
+
 # set Global Setting
 
 @pytest.mark.parametrize('pid', [0, 0x16, 0x9d, 0xcb, 0x100, 0x17d])

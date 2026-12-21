@@ -74,7 +74,7 @@ def apply(p):
     load = profile is STOMP and bool(p.input(LOAD_FLAG))
     if load and 'overload_guard' not in p.values:       # the features this build has on, not the environment
         raise SystemExit(f'dsp_meter: {LOAD_FLAG} needs HX_OVERLOAD_GUARD=1, whose DSP code sends the load')
-    budget = real_costs.budget() if profile is STOMP and 'real_costs' in p.values else 75
+    budget = real_costs.of(p)[1] if profile is STOMP and 'real_costs' in p.values else 75
     m = p.module('src/m4/dsp_meter.s', inc={'dsp_meter.inc': dsp_meter_inc(profile, load, budget)})
     if profile is XL:
         p.chain_ptr(XL_EDIT_PAINT_LIT, XL_EDIT_PAINT, after=m['dsp_paint_xl'])
