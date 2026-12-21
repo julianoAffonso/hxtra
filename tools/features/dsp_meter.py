@@ -23,6 +23,9 @@ SETTINGS = (
 )
 XL_SETTINGS = SETTINGS
 
+# The image widget's setVisible(widget, visible), an app veneer into the ROM's 0x10001e3c: ldr.w pc, [pc]; .word 0x10001e3d.
+# Setting a widget visible marks its node dirty ([node + 0x24] = 1, ROM 0x10003468) even when it already shows
+IMAGE_VISIBLE_STOCK = bytes.fromhex('5ff800f0 3d1e0010')
 EDIT_PAINT_LIT, EDIT_PAINT = 0x28d96da0, 0x28dc27f9     # the Edit view top half's paint function (block slots), as registered
 BROWSER_PAINT_LIT, BROWSER_PAINT = 0x28d96df0, 0x28dc4dd1   # the model browser's paint function, as registered
 XL_EDIT_PAINT_LIT, XL_EDIT_PAINT = 0x28d99a38, 0x28dc5939
@@ -31,6 +34,7 @@ NAMES_X_STOCK, NAMES_X_LABELLED = bytes([44, 0x23]), bytes([60, 0x23])     # roo
 
 STOMP = types.SimpleNamespace(dsp_ptr=0x28449e78, dsp_lock=0x28e07845, dsp_unlock=0x28e0785d,
                                         slot_model=0x2812c590, widget_lock=0x28e24971, widget_unlock=0x28e24ae9,
+                              image_visible=0x28e24a99,
                               browser_level=0x28df0281, browser_count=0x28e0edcd,
                               browser_item=0x28e01205, browser_cost=0x28e01d51,
                               browser_paint_lit=BROWSER_PAINT_LIT, browser_paint=BROWSER_PAINT,
@@ -40,6 +44,7 @@ STOMP = types.SimpleNamespace(dsp_ptr=0x28449e78, dsp_lock=0x28e07845, dsp_unloc
                                         text_visible=0x28e24bc9, text_erase=0x28e24c91, text_draw=0x28e24c31)
 XL = types.SimpleNamespace(dsp_ptr=0x2844c5e8, dsp_lock=0x28e0db89, dsp_unlock=0x28e0dba1,
                                     slot_model=0x2812d3cc, widget_lock=0x28e2ad41, widget_unlock=0x28e2adf1,
+                           image_visible=0,     # not looked up in the XL file: its numbers stay until each icon is next drawn
                            browser_level=0x28df62bd, browser_count=0x28e151f5,
                            browser_item=0x28e07325, browser_cost=0x28e07e71,
                            browser_paint_lit=0x28d99ab4, browser_paint=0x28dc7f11,
@@ -65,7 +70,7 @@ def dsp_meter_inc(profile=STOMP, load=None, blocks_budget=None):
     blocks_budget = budget(profile) if blocks_budget is None else blocks_budget
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
         ('DSP_XL', int(profile is XL)),
-        ('DSP_LOAD', int(load)), ('LOAD_REDRAW', gr.STOMP.redraw),
+        ('DSP_LOAD', int(load)), ('REDRAW', gr.STOMP.redraw), ('IMAGE_VISIBLE', profile.image_visible),
         ('DSP_BUDGET', blocks_budget),
         ('DSP_PTR', profile.dsp_ptr), ('DSP_LOCK', profile.dsp_lock), ('DSP_UNLOCK', profile.dsp_unlock),
         ('SLOT_MODEL', profile.slot_model), ('WIDGET_LOCK', profile.widget_lock), ('WIDGET_UNLOCK', profile.widget_unlock),
@@ -88,6 +93,8 @@ def apply(p):
         p.expect(profile.names_x, profile.names_x_stock, 'the XL model browser name list\'s x')
         p.put(profile.names_x, profile.names_x_labelled, 'the XL model browser name list\'s x')
         return
+    p.expect(profile.image_visible & ~1, IMAGE_VISIBLE_STOCK, "the image widget's setVisible")
+    p.expect(gr.STOMP.redraw & ~1, bytes.fromhex('70b5 0e4e 0546'), 'the repaint request')
     p.chain_ptr(EDIT_PAINT_LIT, EDIT_PAINT, after=m['dsp_paint'])
     if load:
         p.chain_ptr(gr.RX_CB_LIT, gr.RX_CB, before=m['load_frame'])

@@ -72,6 +72,10 @@ class Meter:
         for fn, name in ((profile.widget_lock & ~1, 'widget lock'), (profile.widget_unlock & ~1, 'widget unlock'),
                  (profile.dsp_lock & ~1, 'dsp lock'), (profile.dsp_unlock & ~1, 'dsp unlock')):
             self.m.stub(fn, lambda m, name=name: self.events.append(name))
+        self.dirtied = []                   # the slots whose widget was set visible again, which marks its node dirty
+        if profile is dsp_meter.STOMP:
+            self.m.stub(profile.image_visible, self._image_visible)
+            self.m.stub(gr.STOMP.redraw)
         self.settings = {TOTAL: T_LARGE}    # the tests before these settings drew the total as Large does
         self.m.stub(layout.get, self._get_value)
         self.m.u32(profile.dsp_ptr, DSP)
@@ -86,6 +90,15 @@ class Meter:
         """The settings store: {type, value} for the ID asked, value 0 for an unset one."""
         m.write(m.reg('r1'), struct.pack('<II', 2, self.settings.get(m.reg('r0'), 0)))
         m.reg('r0', 0)
+
+    def _image_visible(self, m):
+        k, rest = divmod(m.reg('r0') - (VIEW + 0x4a4), 0x24)
+        assert rest == 0 and 0 <= k < 8 and m.reg('r1') == 1
+        self.dirtied.append(k)
+        self.events.append('image visible')
+
+    def redraws(self):
+        return [regs[:2] for regs in self.m.calls(gr.STOMP.redraw)]
 
     def _fill(self, m):
         h, colour, anchor = m.stack_args(3)
@@ -775,6 +788,80 @@ def test_edit_blocks_off_hides_the_block_numbers_but_not_the_total(meter):
     assert m.numbers() == [] and m.total() == '23/75'
 
 
+def test_edit_blocks_turned_off_has_the_stock_draw_the_icons_again_once(meter):
+    """The numbers are in the framebuffer only, inside each icon: the first Off paint after one that drew them sets every slot
+    showing visible again, which marks its node dirty, under the widget lock, and asks for a paint of list B, at which the
+    stock erases and draws those icons. A hidden slot stays hidden, and later Off paints do nothing."""
+    meter.block(1, 1200), meter.block(5, 300)
+    meter.slot(1, 0x113), meter.slot(5, 0x113), meter.slot(6, CURSOR)
+    assert meter.paint().numbers() == ['12', '3'] and not meter.dirtied and not meter.redraws()
+    meter.settings[EDIT_BLOCKS] = OFF
+    assert meter.paint().numbers() == [] and meter.dirtied == [1, 5, 6]
+    ev = meter.events
+    assert ev.index('widget lock') < ev.index('image visible') and ev[-1] == 'widget unlock'
+    assert meter.redraws() == [(1, 0)] and meter.m.log[-1][0] == gr.STOMP.redraw & ~1, 'asked after the widget lock is released'
+    meter.paint()
+    assert meter.dirtied == [1, 5, 6] and meter.redraws() == [(1, 0)], 'once'
+    meter.settings[EDIT_BLOCKS] = ON
+    assert meter.paint().numbers() == ['12', '3'] and meter.redraws() == [(1, 0)]
+    meter.settings[EDIT_BLOCKS] = OFF
+    meter.paint()
+    assert meter.dirtied == [1, 5, 6] * 2 and meter.redraws() == [(1, 0)] * 2
+
+
+def test_edit_blocks_off_from_the_start_asks_for_nothing(meter):
+    meter.settings[EDIT_BLOCKS] = OFF
+    one_block(meter, 2345)
+    assert not meter.dirtied and not meter.redraws()
+
+
+def test_edit_blocks_off_with_no_slot_showing_asks_for_no_paint(meter):
+    meter.paint()
+    meter.settings[EDIT_BLOCKS] = OFF
+    meter.paint()
+    assert not meter.dirtied and not meter.redraws()
+
+
+IMAGE_VISIBLE, IMAGE_VISIBLE_ROM, NODE_DIRTY_ROM = dsp_meter.STOMP.image_visible & ~1, 0x10001e3c, 0x10003468
+ROM_LOCK, ROM_UNLOCK = 0x100034bc, 0x100034d0   # the widget lock's take and release, as the ROM's 0x10003478 and 0x10003484 reach them
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('visible, dirty', [(1, 0), (1, 1), (0, 0)])
+def test_the_stock_set_visible_marks_a_showing_image_widgets_node_dirty(m4emu, visible, dirty):
+    """The stock veneer and the ROM's setVisible run in unicorn on an image widget (visible at +0x1d, node at +0x20): visible
+    set again, the node's dirty byte +0x24 is 1; the build asserts the veneer's bytes."""
+    e0 = stock_e0()
+    read = reader(e0)
+    assert read(IMAGE_VISIBLE, 8) == dsp_meter.IMAGE_VISIBLE_STOCK
+    assert struct.unpack('<I', read(IMAGE_VISIBLE + 4, 4))[0] == IMAGE_VISIBLE_ROM | 1
+    m = m4emu.M4(read(IMAGE_VISIBLE, 8), IMAGE_VISIBLE)
+    m.load(IMAGE_VISIBLE_ROM, read(IMAGE_VISIBLE_ROM, 0x22))
+    m.load(NODE_DIRTY_ROM, read(NODE_DIRTY_ROM, 0x22))
+    m.stub(ROM_LOCK), m.stub(ROM_UNLOCK)
+    widget, node = VIEW + 0x4a4, VIEW + 0x1000
+    m.write(node, b'\x55' * 0x24 + bytes([dirty]))
+    m.u8(widget + 0x1d, visible)
+    m.u32(widget + 0x20, node)
+    m.call(IMAGE_VISIBLE, widget, 1)
+    assert m.read(widget + 0x1d, 1) == b'\1' and m.read(node + 0x24, 1) == b'\1'
+    assert [at for at, _ in m.log] == [ROM_LOCK, ROM_UNLOCK]
+
+
+@pytest.mark.firmware
+def test_the_build_checks_the_calls_the_off_transition_makes():
+    read, _ = built({'HX_DSP_METER': '1'})
+    assert read(IMAGE_VISIBLE, 8) == dsp_meter.IMAGE_VISIBLE_STOCK
+    paint = chained_after(read, dsp_meter.EDIT_PAINT_LIT, dsp_meter.EDIT_PAINT)
+    lits = set()                                # the module's literal pool follows its code; the module ends the image
+    for at in range(paint & ~3, (paint & ~3) + 0x1000, 4):
+        try:
+            lits.add(struct.unpack('<I', read(at, 4))[0])
+        except SystemExit:
+            break
+    assert {dsp_meter.STOMP.image_visible, gr.STOMP.redraw} <= lits
+
+
 @pytest.mark.parametrize('total', [T_OFF, T_SMALL, T_LARGE])
 def test_settings_are_read_outside_both_locks(meter, total):
     meter.settings[TOTAL] = total
@@ -833,10 +920,6 @@ def swapped(w):
 
 
 class LoadMeter(Meter):
-    def __init__(self, m4emu):
-        super().__init__(m4emu)
-        self.m.stub(REDRAW)
-
     def frame(self, idle, tag=LOAD_TAG, words=10, magic=MAGIC):
         """A frame from the DSP with the idle share in word 251; True when it asked for a repaint."""
         self.m.log.clear()

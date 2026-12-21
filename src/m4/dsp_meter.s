@@ -80,7 +80,7 @@ load_frame:
     push {r4, lr}
     movs r0, #1                     @ list B: the Edit view's top half and the model browser, where the total is drawn
     movs r1, #0                     @ list A as it is: each argument is ORed into its list's flag (0x28db851a, 0x28db8528)
-    ldr r3, =LOAD_REDRAW
+    ldr r3, =REDRAW
     blx r3
     pop {r4, pc}
 .endif
@@ -130,9 +130,35 @@ costed:
     str r1, [sp, #40]
     ldr r3, =WIDGET_LOCK            @ the widget lock
     blx r3
+    movs r7, #0                     @ whether a repaint is to be asked for
+    adr.w r3, blocks_drawn
     ldr r0, [sp, #36]
     tst r0, #METER_NO_BLOCKS
-    bne slots_done
+    beq slots_on
+.if IMAGE_VISIBLE
+    ldr r0, [r3]                    @ Off: the numbers of the last paint that drew them stay on each icon until the stock
+    cbz r0, slots_done              @ draws it again, which it does only for a widget whose node is dirty. So, once, every
+    str r7, [r3]                    @ slot showing is set visible again, which marks its node dirty (ROM 0x10001e3c ->
+    addw r5, r5, #0x4a4             @ 0x10003468), and the next paint, asked for below, has the stock erase and draw them
+    movs r6, #0
+dirty:
+    ldrb r0, [r5, #0x1d]
+    cbz r0, clean                   @ a hidden slot stays hidden
+    mov r0, r5
+    movs r1, #1
+    ldr r3, =IMAGE_VISIBLE          @ takes the widget lock again, as the total's setVisible does under it
+    blx r3
+    movs r7, #1
+clean:
+    adds r5, #0x24
+    adds r6, #1
+    cmp r6, #8
+    bne dirty
+.endif
+    b slots_done
+slots_on:
+    movs r0, #1
+    str r0, [r3]
     addw r5, r5, #0x4a4
     movs r6, #0
 slot:                               @ all this is in the framebuffer only, so whatever the stock paint redrew or hid has lost it
@@ -160,6 +186,14 @@ slots_done:
     bl total
     ldr r3, =WIDGET_UNLOCK
     blx r3
+.if IMAGE_VISIBLE
+    cbz r7, painted
+    movs r0, #1                     @ list B, the Edit view's top half: outside the widget lock
+    movs r1, #0
+    ldr r3, =REDRAW
+    blx r3
+painted:
+.endif
     movs r0, #0
     add sp, #44
     pop {r4-r7, pc}
@@ -816,6 +850,8 @@ drawn:                              @ nonzero while the browser shows labels
 small_drawn:                        @ nonzero while Small's digits are in the framebuffer
     .word 0
 large_shown:                        @ nonzero while Large may have the widget showing
+    .word 0
+blocks_drawn:                       @ nonzero once a paint drew the blocks' numbers, until the first Edit Blocks Off paint
     .word 0
 font:                               @ 3x5 glyphs, bit 14 the top left pixel, rows of 3 bits: 0..9, then /
     .hword 0b111101101101111, 0b010110010010111, 0b111001111100111, 0b111001111001111, 0b101101111001001
