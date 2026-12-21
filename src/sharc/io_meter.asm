@@ -14,6 +14,8 @@
 .equ TX_STRIDE, 0xc4cc7
 .equ MAGIC,   0xFACEF00D                // a send buffer's first word (the M4 sees its halfwords swapped, as GR's marker)
 .equ TAG,     0x4E000000                // bit 24 clear: BCLR keeps it the tag when the count wraps
+.equ FIRST,   219                       // the first frame word it writes: 219..224
+.equ IRPTEN,  0x1000                    // MODE1: interrupts on
 
 .section dm IO_DM_BASE
 IO_ARM:   .space 1                      // path A's Input block meters still to come: 2, 1; 0 at the Main bus (and at boot), -1 after
@@ -24,7 +26,7 @@ IO_N:     .space 1                      // blocks into the window
 IO_SEQ:   .space 1                      // word 219 as last sent: TAG over the window count (0 at boot: the tag goes on at each send,
 //                                         so the section loads as one zero fill)
 IO_I2:    .space 1
-IO_SAVE:  .space 19                     // the wrappers' 0..7, kw's 8..18 (R0..R2 the wrappers keep)
+IO_SAVE:  .space 19                     // the wrappers' 0..10, kw's 8..18 (never while a wrapper's 8..10 hold anything)
 IO_K:     .space 20                     // per channel (input L, R, output L, R): w1, w2, s1, s2, the window's sum of squares
 
 // Each wrapper first tells whether the call is one of its own, with registers the stock code it hands on to loads before it reads
@@ -137,12 +139,24 @@ b_peak: R1 = MAX(R1, R2);
     DM(IO_SEQ) = R0;
     R1 = DM(IO_IN);
     R2 = DM(IO_OUT);
-    I4 = DM(TX_BASE);
-    LCNTR = 2, DO b_frame UNTIL LCE;    // words 220..222 first, 219 last: a frame sent half written fails the M4's check
+    R4 = DM(TX_BASE);
+    R4 = PASS R4;
+    IF EQ JUMP b_sent;                  // no link yet: address 0 is an IOP register, not a frame
+    I4 = R4;
+    DM(IO_SAVE + 10) = R7;
+    R7 = MODE1;
+    BIT CLR MODE1 IRPTEN;               // no refill between a frame's checks and its words (as overload_guard.asm's ay_frame)
+    NOP;
+    LCNTR = 2, DO b_frame UNTIL LCE;    // words 220..224 first, 219 last: a frame sent half written fails the M4's check
       R4 = DM(0, I4);
       R3 = MAGIC;
       COMP(R4, R3);
       IF NE JUMP b_next;                // not a frame: the pointer is not what dsp-link.md found
+      R4 = DM(1, I4);                   // its payload's length (word 1's low half), from word 2
+      R4 = FEXT R4 BY 0:16;
+      R3 = FIRST - 2;
+      COMP(R4, R3);
+      IF GT JUMP b_next;                // a message reaches word FIRST: the frame keeps it, and the M4 the last window
       DM(220, I4) = R1;
       DM(221, I4) = R2;
       DM(223, I4) = R5;
@@ -158,6 +172,9 @@ b_next:
       R3 = DM(TX_STRIDE);
       R4 = R4 + R3;
 b_frame: I4 = R4;
+    MODE1 = R7;
+    R7 = DM(IO_SAVE + 10);
+b_sent:
     R0 = 0;
     DM(IO_N) = R0;
     DM(IO_IN) = R0;

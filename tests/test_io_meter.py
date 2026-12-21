@@ -57,13 +57,36 @@ def counter(addr, k, loads, body=''):
 """
 
 
+class Watch(ssim.Sim):
+    """Every write logged with MODE1 as it was, and every read or write under 0x100 (IOP registers)."""
+
+    def __init__(self):
+        super().__init__()
+        self.log, self.low = [], []
+
+    def rd(self, a):
+        if a < 0x100:
+            self.low.append(a)
+        return super().rd(a)
+
+    def wr(self, a, v):
+        if a < 0x100:
+            self.low.append(a)
+        self.log.append((a, v, self.u[ssim.U_MODE1]))
+        super().wr(a, v)
+
+
+IRPTEN = 0x1000                     # MODE1: interrupts on
+
+
 def build():
     src = pi.dsp_asm(0xe7a00, 0xe5000, {pi.USB_OUT: NEXT_A, pi.METER: NEXT_M, pi.BUS: BUS_RD})
     fill = ''.join(f'\n    R15 = DM({OUT + 0x100 + k:#x});\n    DM({k}, I2) = R15;' for k in range(32))
     src += (counter(NEXT_A, 0, LOADS['ENTRY_2AAC']) + counter(NEXT_M, 1, LOADS['ENTRY_2390'])
             + counter(BUS_RD, 2, LOADS['ENTRY_261A'], fill))
     secs, syms = sasm.assemble(src, 'io_meter_test')
-    s = ssim.Sim()
+    s = Watch()
+    s.u[ssim.U_MODE1] = IRPTEN
     s.load(secs)
     for k in range(16):
         s.wr(IN_L + k, f2u(X_L[k]))
@@ -75,6 +98,8 @@ def build():
     s.wr(TX_STRIDE, STRIDE)
     for b in (BUF, BUF + STRIDE):
         s.wr(b, MAGIC)
+        s.wr(b + 1, 0x12340000 | 10)    # word 1: a payload of 10 words, from word 2
+    s.log.clear()
     return s, syms
 
 
@@ -251,6 +276,47 @@ def test_a_buffer_without_the_marker_is_left_alone(dsp):
     assert sent(s, BUF + STRIDE) == [0] * 3
 
 
+def test_a_frame_whose_message_reaches_the_words_keeps_it(dsp):
+    """Word 1's low half is the payload's length, from word 2: one of 218 words takes word 219, one of 217 stops short."""
+    s, syms = dsp
+    for k in pi.WORDS:
+        s.wr(BUF + k, 0x5150 + k)
+    s.wr(BUF + 1, 0x12340000 | 218)
+    s.wr(BUF + STRIDE + 1, 0x12340000 | 217)
+    for _ in range(WIN):
+        block(s, syms)
+    assert [s.rd(BUF + k) for k in pi.WORDS] == [0x5150 + k for k in pi.WORDS], 'the message stays whole'
+    assert sent(s, BUF + STRIDE) == window(1, peak(X_L + X_R), 0.6)
+    for _ in range(WIN):
+        block(s, syms)
+    assert sent(s, BUF + STRIDE) == window(2, peak(X_L + X_R), 0.6), 'the window was counted and started again all the same'
+
+
+def test_the_frames_are_checked_and_written_with_interrupts_off(dsp):
+    """The link's interrupt refills a frame: none may land between a frame's checks and its six words. MODE1 comes back."""
+    s, syms = dsp
+    for _ in range(WIN):
+        block(s, syms)
+    frames = [(a, m) for a, _, m in s.log if BUF <= a < BUF + 2 * STRIDE]
+    assert len(frames) == 12 and all(not m & IRPTEN for _, m in frames)
+    assert s.u[ssim.U_MODE1] == IRPTEN
+    assert all(m & IRPTEN for a, _, m in s.log if not BUF <= a < BUF + 2 * STRIDE), 'and only there'
+
+
+def test_no_link_yet_nothing_is_read_or_written_at_address_0(dsp):
+    """DM(TX_BASE) is 0 until the link is set up, and address 0 is an IOP register: the window ends without a send."""
+    s, syms = dsp
+    s.wr(TX_BASE, 0)
+    for _ in range(WIN):
+        block(s, syms)
+    assert not s.low and sent(s) == [0] * 3
+    assert s.rd(syms['IO_N']) == 0 and s.rd(syms['IO_IN']) == 0, 'the window starts again'
+    s.wr(TX_BASE, BUF)
+    for _ in range(WIN):
+        block(s, syms)
+    assert sent(s) == window(2, peak(X_L + X_R), 0.6)
+
+
 def test_every_call_is_handed_on(dsp):
     s, syms = dsp
     for _ in range(WIN):
@@ -295,9 +361,9 @@ def test_frame_words_are_not_the_gr_meters():
 
 
 def test_size_and_cost():
-    assert pi.dsp_size() == (45, 200)
-    assert block3.cost(io.FLAG) == 3 * 100 + 3 * 15 == 345
-    assert block3.ENTRY2[io.FLAG] == 1356
+    assert pi.dsp_size() == (45, 214)
+    assert block3.cost(io.FLAG) == 3 * 107 + 3 * 15 == 366
+    assert block3.ENTRY2[io.FLAG] == 1440
 
 
 def test_the_data_loads_as_one_zero_fill(dsp):
