@@ -295,9 +295,22 @@ def test_frame_words_are_not_the_gr_meters():
 
 
 def test_size_and_cost():
-    assert pi.dsp_size() == (45, 198)
-    assert block3.cost(io.FLAG) == 3 * 99 + 3 * 15 == 342
-    assert block3.ENTRY2[io.FLAG] == 1524
+    assert pi.dsp_size() == (45, 200)
+    assert block3.cost(io.FLAG) == 3 * 100 + 3 * 15 == 345
+    assert block3.ENTRY2[io.FLAG] == 1356
+
+
+def test_the_data_loads_as_one_zero_fill(dsp):
+    """No word of the data section has a boot value, so Entry 2 holds a 12-byte zero fill for it and no 192-byte block of
+    literals: the arm reads 0 as unarmed, and word 219's tag goes on at each send."""
+    secs, _ = sasm.assemble(pi.dsp_asm(0xe7a00, 0xe5000), 'io_meter.asm')
+    data = [w for sec in secs if sec.kind == 'dm' for w in sec.words]
+    assert len(data) == 45 and not any(data)
+    s, syms = dsp
+    assert s.rd(syms['IO_SEQ']) == 0 and s.rd(syms['IO_ARM']) == 0
+    for _ in range(WIN):
+        block(s, syms)
+    assert sent(s)[0] == 0x4E000001 and s.rd(syms['IO_SEQ']) == 0x4E000001
 
 
 def test_a_call_that_is_not_its_own_costs_a_test_and_a_jump(dsp):

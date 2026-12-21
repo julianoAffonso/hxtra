@@ -21,7 +21,8 @@ IO_ARM:   .space 1                      // path A's Input block meters still to 
 IO_IN:    .space 1                      // the window's peaks as |x| float bits
 IO_OUT:   .space 1
 IO_N:     .space 1                      // blocks into the window
-IO_SEQ:   .word TAG                     // TAG over the window count: word 219
+IO_SEQ:   .space 1                      // word 219 as last sent: TAG over the window count (0 at boot: the tag goes on at each send,
+//                                         so the section loads as one zero fill)
 IO_I2:    .space 1
 IO_SAVE:  .space 19                     // the wrappers' 0..7, kw's 8..18 (R0..R2 the wrappers keep)
 IO_K:     .space 20                     // per channel (input L, R, output L, R): w1, w2, s1, s2, the window's sum of squares
@@ -130,6 +131,8 @@ b_peak: R1 = MAX(R1, R2);
     F6 = F6 + F3;
     R0 = DM(IO_SEQ);
     R0 = R0 + 1;
+    R3 = TAG;
+    R0 = R0 OR R3;
     R0 = BCLR R0 BY 24;
     DM(IO_SEQ) = R0;
     R1 = DM(IO_IN);
