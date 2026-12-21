@@ -199,11 +199,15 @@ def pool_fit(pslots):
     return p
 
 
-def plan(firmware, stock_path, writes="ram", pool_sectors=None, hook_bin=None):
+def plan(firmware, stock_path, writes="ram", pool_sectors=None, hook_bin=None, installed=None):
     """Everything to load: regions [(addr, bytes, label)], the stock entries,
     the checks of the eMMC [(first sector, count, crc)] and a summary. pool_sectors None: as many as fit,
-    POOL_MAX at most (a compacted Entry 4 moves every blob, so a full build's overlay takes most of the room)."""
+    POOL_MAX at most (a compacted Entry 4 moves every blob, so a full build's overlay takes most of the room).
+    installed: the image the unit holds when that is not the stock one (a build installed earlier): the sectors the
+    overlay leaves to the card are then that image's, so the overlay and the eMMC check are made against it. The
+    stock file still names the unit and the hook's addresses."""
     stock, new = load(stock_path, stock=True), load(firmware)
+    card_image = load(installed) if installed else stock
     app = app_of(stock[0])
     if app is None:
         fail(f"{stock_path}: not a 3.80 application this tool knows (its hook addresses are 3.80's)")
@@ -226,7 +230,7 @@ def plan(firmware, stock_path, writes="ram", pool_sectors=None, hook_bin=None):
         target = struct.unpack_from("<I", hook, H_READ if name == "read" else H_WRITE)[0]
         seg_patch(segs, fn, bytes.fromhex("dff800f0") + struct.pack("<I", target))
 
-    sectors, notes = overlay(stock, new)
+    sectors, notes = overlay(card_image, new)
     runs = runs_of(sectors)
     table = RB_HOOK_BASE + ((len(hook) + 15) & ~15)
     data = (table + 4 + 12 * len(runs) + 15) & ~15
@@ -278,7 +282,7 @@ def plan(firmware, stock_path, writes="ram", pool_sectors=None, hook_bin=None):
         full = la // SECTOR
         for k in range(0, full, 2048):
             c = min(2048, full - k)
-            checks.append((PAYLOAD[i] + k, c, zlib.crc32(stock[i][k * SECTOR:(k + c) * SECTOR]), i))
+            checks.append((PAYLOAD[i] + k, c, zlib.crc32(card_image[i][k * SECTOR:(k + c) * SECTOR]), i))
     summary = {
         "entry": entry, "segments": [(a, len(b)) for a, b in segs], "changed": notes,
         "overlay_sectors": len(sectors), "runs": len(runs), "table": table, "pool": (pslots, pdata, pool_sectors),
@@ -539,7 +543,7 @@ def cmd_info(args):
 
 
 def cmd_plan(args):
-    regions, checks, summary = plan(args.firmware, args.stock, args.writes, args.pool)
+    regions, checks, summary = plan(args.firmware, args.stock, args.writes, args.pool, installed=args.installed)
     describe(summary, checks)
     total = sum(len(b) for _, b, _ in regions)
     print(f"[+] {total / 1024:.0f} KiB to send in {len(regions)} regions")
@@ -555,7 +559,7 @@ def cmd_plan(args):
 
 
 def cmd_run(args):
-    regions, checks, summary = plan(args.firmware, args.stock, args.writes, args.pool)
+    regions, checks, summary = plan(args.firmware, args.stock, args.writes, args.pool, installed=args.installed)
     describe(summary, checks)
     d = Loader()
     i = d.info
@@ -593,6 +597,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("firmware", help="the .hxf (or L6IA) to run")
         p.add_argument("--stock", required=True, help="the stock 3.80 .hxf the unit holds (HX Stomp or HX Stomp XL)")
+        p.add_argument("--installed", help="the .hxf the unit holds now, when a build was installed over the stock firmware")
         p.add_argument("--writes", choices=("ram", "pass"), default="ram",
                        help="where the application's eMMC writes go (default: SDRAM only)")
         p.add_argument("--pool", type=int, default=None, help="sectors of SDRAM for written sectors (default: as many as fit, 1024..4096)")
