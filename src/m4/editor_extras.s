@@ -178,6 +178,9 @@ ee_virtual:
     ldr r0, [sp, #8 + 28]           @ max
     cmp r1, r0
     bgt 7f                          @ out of range: refused, where the engine's store would clamp it
+    ldr r0, [sp, #8 + 12]           @ the value it has now, as the engine's fill gives it
+    cmp r1, r0
+    beq 3f                          @ the same again: no store, so the Globals file stays saved, no hook and no repaint
     cbz r7, 1f
     blx r7                          @ the feature, in step with the value before
 1:  mov r0, r6
@@ -192,7 +195,7 @@ ee_virtual:
     movs r1, #1
     ldr r12, =REDRAW
     blx r12
-    movs r0, #1
+3:  movs r0, #1
     str r0, [sp]
     mov r0, r4
     ldrh r1, [r5, #0xc]

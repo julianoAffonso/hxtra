@@ -245,6 +245,13 @@ def test_a_virtual_id_with_a_hook_runs_it_before_and_after_the_store(x):
     assert [regs[:2] for regs in x.m.calls(VIRT_SET)] == [(HOOKED, 2)]
 
 
+@pytest.mark.parametrize('pid', [PLAIN, HOOKED])
+def test_the_value_a_setting_already_has_is_answered_and_nothing_else(x, pid):
+    """give_limits says every setting holds 1: no hook, no store (the Globals file stays saved), no repaint request."""
+    assert x.set(pid, 1) == (['limits', 'send'], 0)
+    assert x.sent == [(STREAM, 0x1234, 0, b'\xc0')] and not x.errors
+
+
 @pytest.mark.parametrize('value', [7, 0x80, 0x7fffffff, -1, -0x80000000])
 def test_a_value_out_of_range_is_refused(x, value):
     assert x.set(PLAIN, value) == (['limits', 'error'], 0)
@@ -397,15 +404,34 @@ USER_SETTINGS = [(f'long_press.{s.key}', s) for s in long_press.SETTINGS] + [
 def test_a_write_of_each_setting_changes_its_field_and_reads_back(b, name, setting):
     pid = IDS[name]
     assert b.get(pid) == (0, (INT, setting.default))
+    now = setting.default
     for value in range(setting.max + 1):
         if value in setting.removed:
             continue
         assert b.set(pid, value) == 0, value
         assert b.sent == [(STREAM, 0x1234, 0, b'\xc0')]
         assert b.get(pid) == (0, (INT, value))
-        stored = (value - setting.default) % (setting.max + 1) if setting.from_default else value
-        assert b.field(pid) == (INT, stored)
+        if value != now:                                            # the value it has is not stored again
+            stored = (value - setting.default) % (setting.max + 1) if setting.from_default else value
+            assert b.field(pid) == (INT, stored)
+        now = value
     assert b.m.read(pm.VIRTUAL_ADDRESSES['DIRTY'], 1) == b'\1'      # the stock save worker writes the Globals file
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('name, setting', USER_SETTINGS, ids=[n for n, _ in USER_SETTINGS])
+def test_a_write_of_the_value_a_setting_has_stores_and_repaints_nothing(b, name, setting):
+    """An app writing back what it read: the container's record, the store's unsaved flag and the screen are left alone, on a
+    unit no build wrote yet (the default) and after a stored value."""
+    pid, dirty = IDS[name], pm.VIRTUAL_ADDRESSES['DIRTY']
+    cid = setting_ids.packing()[pid][0]
+    for value in (setting.default, next(v for v in range(setting.max, -1, -1) if v not in setting.removed and v != setting.default)):
+        b.set(pid, value)
+        b.m.write(dirty, b'\0')
+        before = b.m.read(RECORDS + 40 * cid, 40)
+        assert b.set(pid, value) == 0 and b.sent == [(STREAM, 0x1234, 0, b'\xc0')]
+        assert b.m.read(RECORDS + 40 * cid, 40) == before and b.m.read(dirty, 1) == b'\0'
+        assert not b.m.calls(REDRAW) and not b.setter and not b.m.calls(MUTEX_LOCK)
 
 
 @pytest.mark.firmware

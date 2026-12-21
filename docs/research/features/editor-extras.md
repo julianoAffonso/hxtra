@@ -9,8 +9,9 @@ What a USB editor that speaks HX Edit's editor protocol needs of an HXtra build 
 - **With this feature**, in a build that has a virtual setting: the literal at `0x28e1d7f8` points at `ee_set`. An ID outside `0xcc..0xff` goes to the stock `then` by a tail call, as before. A virtual ID:
   1. the value must be a MessagePack **int** (type 2), else **-22**;
   2. the engine's limits getter (`0x28e20280`, `virt_limits`) gives the setting's min and max: **-3** for an ID no setting of this build has; a value outside min..max (signed) is refused with **-22**, where `virt_set` alone would clamp it;
-  3. `virt_set(ID, value)` stores the field as a knob turn does (under the store's mutex, the unsaved flag set so the save worker writes the Globals file) and refuses a removed choice's number with **-22** (long press's Hold value 9);
-  4. the repaint request `0x28db8508(1, 1)` (lists B and A, as the DSP meter's load asks), then the reply `{0x66: seq, 0x67: 0, 0x68: nil}`, the stock one.
+  3. the value the setting already has (the limits record's value, what `0x18` returns: the default on a unit no build wrote yet) is answered at once as a success: no hook, no store, so the Globals file stays saved, and no repaint request;
+  4. `virt_set(ID, value)` stores the field as a knob turn does (under the store's mutex, the unsaved flag set so the save worker writes the Globals file) and refuses a removed choice's number with **-22** (long press's Hold value 9);
+  5. the repaint request `0x28db8508(1, 1)` (lists B and A, as the DSP meter's load asks), then the reply `{0x66: seq, 0x67: 0, 0x68: nil}`, the stock one.
   An error goes out through the stock error reply: `{0x66: seq, 0x67: 255, 0x68: {0x6f: error}}` (`tools/hx_ctl.py` raises `HxError`). Nothing is stored on an error.
 - **Values are stored numbers**, as `0x18` returns them: a setting with a removed choice keeps the numbers of the choices after it (FS1..FS5 Hold: 0 Off, 1 Tuner, 2 FS4, 3 FS5, 4..8 FS6..FS10, 10 PresetUp .. 15 GlobalEQ). A `from_default` setting (Hold Time) is written and read as its value (0 is 0.4 s .. 6 is 1.0 s), not as the field's bits.
 - **A feature that acts on a change** has a line in `editor_extras.hooks`: its function runs before and after a virtual ID's store, and after a stock ID's write. Volume Off's `vo_sync` is the only one (below).
