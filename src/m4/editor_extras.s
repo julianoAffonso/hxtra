@@ -19,7 +19,7 @@
 .equ F_LOAD, 1                      @ the flags: a load reading came
 .equ F_PEAKS, 2                     @ a window of peaks came
 .equ F_SET, 4                       @ 0x19 writes virtual settings
-.equ RING, 8                        @ io_meter.s's ring: windows of {input peak, output peak}, float bits
+.equ RING, IO_RING_N                @ io_meter.s's ring, its size from extras.inc: windows of {input peak, output peak}, float bits
 
 .thumb_func
 ee_register:                        @ after the editor registers its commands at boot: CMD too

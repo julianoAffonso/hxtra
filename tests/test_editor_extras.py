@@ -134,7 +134,40 @@ def test_its_command_is_one_stock_leaves_free():
 
 def test_the_window_count_is_where_the_io_meters_keep_it():
     src = open(os.path.join(pm.ROOT, io_meter.MODULE)).read()
-    assert re.search(rf'^\.equ W, {ee.IO_W}\b', src, re.M) and re.search(r'^ring:.*\n\s+\.space 64\b', src, re.M)
+    assert re.search(rf'^\.equ W, {ee.IO_W}\b', src, re.M)
+
+
+def test_the_rings_size_is_written_once():
+    """io_meter.RING, which both modules take from their generated inc: neither source holds the number."""
+    io_src = open(os.path.join(pm.ROOT, io_meter.MODULE)).read()
+    ee_src = open(os.path.join(pm.ROOT, ee.MODULE)).read()
+    assert re.search(r'^ring:.*\n\s+\.space 8 \* IO_RING_N$', io_src, re.M) and io_src.count('#IO_RING_N - 1') == 2
+    assert not re.search(r'and r\d, r\d, #7\b', io_src)
+    assert re.search(r'^\.equ RING, IO_RING_N\b', ee_src, re.M)
+    line = f'.equ IO_RING_N, {io_meter.RING:#x}\n'
+    assert line in io_meter.inc()['io.inc'] and line in ee.extras_inc()['extras.inc']
+
+
+@pytest.mark.parametrize('size', [4, 16])
+def test_a_ring_of_another_size_is_read_whole(m4emu, monkeypatch, size):
+    """Both modules assembled for another size: io_frame fills size entries and wraps, and a late reader gets all of them."""
+    monkeypatch.setattr(io_meter, 'RING', size)
+    x = Extras(m4emu)
+    code, sym = m4emu.assemble(io_meter.MODULE, MODS, IDS, inc=io_meter.inc())
+    x.m.load(CODE + 0x10000, code)
+    io_data, ring = CODE + 0x10000 + sym['io_data'], CODE + 0x10000 + sym['ring']
+    assert sym['eprev'] - sym['ring'] == 8 * size
+    for seq in range(1, size + 3):
+        w = [io_meter.TAG << 24 | seq, f2u(seq / 100), f2u(1 - seq / 100), 0, 0, 0]
+        w[3] = w[0] ^ w[1] ^ w[2]
+        x.m.call(CODE + 0x10000 + sym['io_frame'], LINK, frame(x.m, dict(zip(range(io_meter.WORD, io_meter.WORD + 6), w))))
+    assert x.m.u32(io_data + ee.IO_W) == size + 2
+    assert struct.unpack('<2I', x.m.read(ring, 8)) == (f2u((size + 1) / 100), f2u(1 - (size + 1) / 100)), 'wrapped'
+    assert x.m.read(ring + 8 * size, 8) == bytes(8), 'and no further'
+    x.m.write(IO_RING, x.m.read(ring, 8 * size))        # the stand-ins the lone module reads
+    x.m.u32(IO_DATA + ee.IO_W, size + 2)
+    r = x.status(x.va('ee_status'))
+    assert (r['input'], r['output'], r['windows']) == (pytest.approx((size + 2) / 100), pytest.approx(1 - 3 / 100), size + 2)
 
 
 def test_the_reading_count_is_where_the_dsp_meter_keeps_it():

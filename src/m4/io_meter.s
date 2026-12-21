@@ -64,7 +64,7 @@ io_frame:                           @ r1 the frame, before the DSP stream's rece
     ldr r4, [r5, #MS]
     str r4, [r5, #HEARD]
     ldr r4, [r5, #W]
-    and r6, r4, #7
+    and r6, r4, #IO_RING_N - 1
     adr.w r1, ring
     add.w r1, r1, r6, lsl #3
     ror r2, r2, #16
@@ -104,7 +104,7 @@ io_tick:                            @ after the LED task's 1 ms sleep: its stack
     adr.w r2, ring
 1:  cmp r0, r1
     beq 2f
-    and r3, r0, #7
+    and r3, r0, #IO_RING_N - 1
     add.w r3, r2, r3, lsl #3
     ldr r7, [r3]
     cmp r7, r5
@@ -734,8 +734,8 @@ maxring:                            @ 100 ms slots of the loudness in tenths: in
     .space 4 * SLOTS
 ntext:                              @ the texts: input, output
     .space 16
-ring:                               @ 8 windows: input and output peaks
-    .space 64
+ring:                               @ IO_RING_N windows (io.inc; editor_extras.s reads it too): input and output peaks
+    .space 8 * IO_RING_N
 eprev:                              @ the colour each segment is drawn in
     .space 4 * SEGS
 esave:                              @ the pixels under each segment

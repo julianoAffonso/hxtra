@@ -41,6 +41,7 @@ CUR_REF = 0x28df024d                # (ref) -> {setlist, slot} of the current pr
 LG = (1.33062122e-03, 1.41350816, -0.567784445, 0.153924649)   # log2(1 + t), t in [0, 1): within 0.0014 (0.004 dB), least squares
 HOME_ROWS = (110, 3)                # bottom row and height: over the footswitch labels (to row 109), under the divider (117)
 EDIT_ROWS = (128, 5)                # over GR's Middle band (to row 127), under the second path's blocks (from row 137)
+RING = 8                            # the M4's ring of windows' peaks: a power of two; io_meter.s and editor_extras.s take it as IO_RING_N
 REQUEST_MS, STALE_MS = 25, 250      # repaints at most this often; no new window for this long darkens the meters
 DECAY_Q8 = 38                       # 30 dB/s: 0.15 of a 5 dB segment each REQUEST_MS, in 1/256 segments
 
@@ -97,7 +98,8 @@ def inc(meter=None, exp=False, box=None):
     """io.inc and numbox.inc: meter the GR meter's module, exp whether the EXP display is built, box numbox.s's module
     (none: the numbers are worked out but not drawn)."""
     shown, layout = (meter['data'] + gr.SHOWN, meter['data'] + gr.LAYOUT) if meter else (0, 0)
-    values = {'IO_TAG': TAG, 'IO_WORD': 4 * WORD, 'SEG_W': SEG_W, 'PITCH': PITCH, 'X_IN': X[0], 'X_OUT': X[1],
+    assert RING & (RING - 1) == 0, 'the ring is indexed by a mask'
+    values = {'IO_TAG': TAG, 'IO_WORD': 4 * WORD, 'IO_RING_N': RING, 'SEG_W': SEG_W, 'PITCH': PITCH, 'X_IN': X[0], 'X_OUT': X[1],
               'HOME_ROW': HOME_ROWS[0], 'HOME_H': HOME_ROWS[1], 'EDIT_ROW': EDIT_ROWS[0], 'EDIT_H': EDIT_ROWS[1],
               'REQUEST_MS': REQUEST_MS, 'STALE_MS': STALE_MS, 'DECAY_Q8': DECAY_Q8,
               'UNLIT': rgb565(UNLIT), 'CUR_REF': CUR_REF, 'TENTHS': f32(100 * 0.30102999566398120), 'OFFSET': f32(offset_tenths()),
