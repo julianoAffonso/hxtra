@@ -15,7 +15,7 @@ WEB = False
 STOMP_ONLY = True
 ORDER = 10                          # before dsp_meter, which shows the budget
 
-BASE, LIMIT = 1900, 9600            # what a preset takes beside its blocks (see the note), and the most its real load may be
+BASE, LIMIT = 1900, 9500            # what a preset takes beside its blocks (see the note), and the most its real load may be
 STOCK_BASE, STOCK_LIMIT = 1500, 9000
 LIMIT_AT = 0x28e01e88               # movw r0, #9000 in the limit check (cmp r1, r0; 1 when at most)
 BASE_AT = (0x28dfa330, 0x28dfa334)  # movw r3, #1500 and addw r3, r3, #1500 in the preset total
