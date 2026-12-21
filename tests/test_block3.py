@@ -20,7 +20,7 @@ def env_of(flags, slots=None):
 
 def ranges(flag, env):
     """[start, end) normal words of the feature's data and code."""
-    n_dm, n_pm = block3.size(flag, block3.BESIDE.get(flag) in block3.on(env))
+    n_dm, n_pm = block3.size(flag, block3.BESIDE.get(flag) in block3.on(env), block3.OPTION.get(flag) in block3.options(env))
     dm, pm = block3.place(flag, env)
     return (dm, dm + n_dm), (block3.nw(pm), block3.nw(pm + n_pm + (n_pm & 1)))
 
@@ -188,6 +188,32 @@ def test_build_py_kernel_takes_the_slot_count():
     assert block3.kernel('HX_Stomp', 1)[-2:] == ['--slots', '1']
 
 
+def build_py():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('hxtra_build', ROOT / 'build.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.parametrize('flag', ['HX_OVERLOAD_GUARD', 'HX_DIST_XOVER'])
+def test_build_py_refuses_what_the_xl_has_not_before_any_step(flag, capsys, monkeypatch):
+    """The overload guard on an HX Stomp XL stopped the build at its own step, after the kernel and every step before it."""
+    build = build_py()
+    ran = []
+    monkeypatch.setattr(build, 'run', lambda *a: ran.append(a))
+    env = {flag: '1', 'HX_IO_METER': '1', 'HX_GR': '1'}
+    with pytest.raises(SystemExit, match=f'build.py: {flag} is not ported to the HX Stomp XL'):
+        build.unit_flags('HX_Stomp_XL', env)
+    assert not ran and 'HX_IO_METER' not in env and 'the I/O meters are HX Stomp only, left out' in capsys.readouterr().out
+    env = {flag: '1', 'HX_IO_METER': '1'}
+    build.unit_flags('HX_Stomp', env)
+    assert env == {flag: '1', 'HX_IO_METER': '1'} and capsys.readouterr().out == ''
+    source = (ROOT / 'build.py').read_text()
+    main = source.split('def main():')[1]
+    assert main.index('unit_flags(unit, os.environ)') < main.index('run(py') and source.count('is not ported to the HX Stomp XL') == 1
+
+
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
@@ -221,7 +247,8 @@ def entry2_of(hxf, flags):
     import patch_amp as pa
     ent = pa.l6ia.parse(pa.load_l6ia_from_any(str(hxf))[0])[2]
     on = flags.split()
-    return ent['payload_len'], block3.entry2(int(on[0].split('=')[1]), [f for f in on[1:] if f in block3.ENTRY2])
+    return ent['payload_len'], block3.entry2(int(on[0].split('=')[1]), [f for f in on[1:] if f in block3.ENTRY2],
+                                            block3.options(env_of(on[1:])))
 
 
 @pytest.mark.firmware
@@ -281,17 +308,63 @@ def test_resource_limits_states_entry2s_room():
 # slots leave), every one but the I/O meters and the overload guard beside 1 (with the guard 84 B more Entry 2 than 1 slot
 # leaves), the I/O meters and the guard beside every other but the Phones block at 1 (with it they need 1,684 B more), and the
 # worst case
+# The build its owner runs: its Entry 2 bytes, and its Static Model Table (owners_table)
+OWNER = ('HX_NAM_SLOTS=2 HX_OVERLOAD_GUARD HX_DSP_METER HX_LOAD_METER HX_REAL_COSTS HX_MORE_BLOCKS HX_FX_GATE HX_GATE_SC '
+         'HX_REAL_NAMES HX_LONG_PRESS HX_VOLUME_OFF HX_EDIT_KEEP HX_IO_METER HX_EDITOR_EXTRAS')
 ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
                  + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK"))}']
-                 + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
+                 + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}', OWNER])
+
+
+def owners_table(stdout, hxf):
+    """The owner's build prices its models as meant: NAM A2 Lite, on Xenomorph Fuzz Mono's preset ID 555, keeps the cost
+    build.py gives it; every other measured model costs its measured load; the FX Loop gate's and Gate Sidechain's models
+    cost their measured load plus the gate's or the sidechain's addition; the limit is 9500 over a fixed part of 1900."""
+    import csv
+    import re
+    import struct
+    import patch_amp as pa
+    import patch_gate
+    import patch_sidechain
+    from features import real_costs as rc
+    from firmware import reader, stock_e0
+
+    def table(e0):
+        read = reader(e0)
+        A = pa.e0_device(pa._parse_e0_segments(e0))
+        base = struct.unpack('<I', read(A.TAB1_BASE_PTRS[0], 4))[0]
+        _, count = pa._decode_thumb_movw(read(A.TAB1_CNT_INSN, 4))
+        return {pid: cost for _, pid, _, cost in (struct.unpack('<IHHI', read(base + 12 * k, 12)) for k in range(count))}
+    e0 = pa.get_entry_swapped(pa.load_l6ia_from_any(str(hxf))[0], 0)
+    stock, new, read = table(stock_e0()), table(e0), reader(e0)
+    assert "the audio task's wait: src/sharc/overload_guard.asm" in stdout
+    assert '[+] real costs: fixed part 1900, limit 9500, 706 models at their measured load' in stdout
+    assert read(rc.LIMIT_AT, 4) == rc.movw(0, 9500) == rc.movw(0, rc.LIMIT)
+    assert read(rc.BASE_AT[0], 4) == rc.movw(3, 1900) and read(rc.BASE_AT[1], 4) == rc.addw(3, 3, 1900)
+    assert stock[555] == 1000 and new[555] == 2275, 'NAM A2 Lite, not Xenomorph Fuzz Mono at its measure'
+    want = rc.loads()
+    base = {pid: want[pid][1] if pid in want else cost for pid, cost in stock.items() if pid != 555}
+    assert all(new[pid] >= cost for pid, cost in base.items())
+    added = {pid: new[pid] - cost for pid, cost in base.items() if new[pid] != cost}
+    said = re.findall(r'^\[\+\] (HD2_\w+): .* to (\d) (reader|core)\(s\), DSP cost (\d+) -> (\d+)$', stdout, re.M)
+    assert [name for name, *_ in said] == list(patch_gate.MODELS) + list(patch_sidechain.MODELS)
+    for name, n, what, before, after in said:       # each addition is the gate's a reader or the sidechain's a core
+        assert int(after) - int(before) == int(n) * (patch_gate.GATE_COST if what == 'reader' else patch_sidechain.SC_COST)
+    assert sorted((base[pid], new[pid]) for pid in added) == sorted((int(b), int(a)) for _, _, _, b, a in said)
+    measured = {123: 'HD2_GateNoiseGateMono', 128: 'HD2_GateNoiseGateStereo', 141: 'HD2_FXLoopMono1'}
+    for pid, name in measured.items():              # the three of them with a measure: the addition is on the measured load
+        before, after = next((int(b), int(a)) for n, _, _, b, a in said if n == name)
+        assert (base[pid], new[pid]) == (before, after) and before == want[pid][1] != stock[pid]
 
 
 @pytest.mark.firmware
 @pytest.mark.parametrize('flags', ENTRY2_BUILDS)
 def test_entry2_build(tmp_path, flags):
-    _, out = build(tmp_path, flags)
+    stdout, out = build(tmp_path, flags)
+    if flags == OWNER:
+        owners_table(stdout, out)
     got, want = entry2_of(out, flags)
     print(f'Entry 2: {got} bytes, {block3.ENTRY2_MAX - got} left')
     on = flags.split()[1:]
@@ -302,18 +375,29 @@ def test_entry2_build(tmp_path, flags):
     assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update {fix}'
 
 
-def test_the_load_meter_counts_beside_the_guard(monkeypatch):
+@pytest.mark.parametrize('exported', [None, '1'])
+def test_the_load_meter_counts_beside_the_guard_by_the_build_not_the_environment(monkeypatch, exported):
+    """HX_LOAD_METER is the build's (the env slots() and place() are given, or opts), never this process's environment."""
     monkeypatch.delenv('HX_LOAD_METER', raising=False)
-    off = block3.entry2(2, ['HX_OVERLOAD_GUARD'])
-    monkeypatch.setenv('HX_LOAD_METER', '1')
-    assert block3.entry2(2, ['HX_OVERLOAD_GUARD']) == off + block3.ENTRY2_LOAD_METER
-    assert block3.entry2(2, ['HX_FX_GATE']) == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_FX_GATE'], 'nothing without the guard'
+    if exported:
+        monkeypatch.setenv('HX_LOAD_METER', exported)
+    guard, opts = ['HX_OVERLOAD_GUARD'], ('HX_LOAD_METER',)
+    off = block3.entry2(2, guard)
+    assert off == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_OVERLOAD_GUARD']
+    assert block3.entry2(2, guard, opts) == off + block3.ENTRY2_LOAD_METER
+    assert block3.entry2(2, ['HX_FX_GATE'], opts) == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_FX_GATE'], 'nothing without the guard'
+    assert block3.cost('HX_OVERLOAD_GUARD') == 123 < block3.cost('HX_OVERLOAD_GUARD', guard, opts)
+    assert block3.cost('HX_FX_GATE', guard, opts) == block3.cost('HX_FX_GATE')
+    plain, metered = env_of(guard + ['HX_FX_GATE'], 2), env_of(guard + ['HX_FX_GATE', 'HX_LOAD_METER'], 2)
+    assert block3.place('HX_OVERLOAD_GUARD', plain)[1] - block3.place('HX_OVERLOAD_GUARD', metered)[1] == \
+        sum(n + (n & 1) for n in [block3.size('HX_OVERLOAD_GUARD', option=True)[1]]) - \
+        sum(n + (n & 1) for n in [block3.size('HX_OVERLOAD_GUARD')[1]])      # each loads as an even count
+    assert block3.place('HX_FX_GATE', plain) == block3.place('HX_FX_GATE', metered), 'above the guard: where it was'
 
 
 @pytest.mark.firmware
 def test_entry2_build_with_the_load_meter(tmp_path, monkeypatch):
     flags = 'HX_NAM_SLOTS=0 HX_OVERLOAD_GUARD HX_DSP_METER HX_LOAD_METER'
     _, out = build(tmp_path, flags)
-    monkeypatch.setenv('HX_LOAD_METER', '1')
     got, want = entry2_of(out, flags)
     assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update block3.ENTRY2_LOAD_METER'

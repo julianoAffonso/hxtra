@@ -35,7 +35,9 @@ What this does not serve: anything the DSP's lower tasks send of their own accor
 
 Reading the M4's incoming frames instead: a block given away when a frame's header (word 1, the payload's length in its low half) had a length, first for 64 more blocks, then latched until nobody else was ready. Both stopped answering in the recipe below where the code before this change did not (the first at the 8-block write, the second at the 7-block one). The incoming frames do arrive with no task running (the set-up at `0x175ec1..0x175f92` chains two TCBs each way in a ring), but no payload was seen in their headers while a write waited.
 
-### On a unit [2026-12-20, HX Stomp, RAM run, with the DSP meter]
+#The Alert view's four calls are written once, in `tools/features/overload_guard.py` `ALERT`, which gives the module their addresses as `guard.inc` and asserts each one's first bytes [verified offline, `tests/test_overload_notice.py`].
+
+## On a unit [2026-12-20, HX Stomp, RAM run, with the DSP meter]
 
 Presets written to the edit buffer over USB (`hx_ctl.py load-preset`, and `set_preset_blob` for the timed runs), all blocks on path A: 2x Spring, 2x '63 Spring (4 blocks), + 10 Band Graphic, + Kinky Boost stereo (6), + Kinky Boost stereo (7), + Hard Gate (8). The loads are the ones the note above measured for the same steps: about 91%, 93%, 103%, 109% and 115%. No load or audio was measured in these runs.
 
@@ -70,6 +72,16 @@ A 751 Hz sine into USB 5/6 (the Input block on USB 5/6), USB 1 recorded at 48 kH
 | 8 (about 115%) | 524 and 520, -2 dB | 514 and 521, -2 dB |
 
 Just past 100% the sound is far cleaner than before this change, and not as clean as under 100%: a few steps a second remain, more in the take nearer the write. From about 109% the two are alike: the audio task misses blocks whoever gives them away. The step count is a relative measure, not a count of blocks (at about 103% the earlier runs had 3.8% of 3,000 blocks a second given away). Stock was not recorded here.
+
+## The load probe in its place (`HX_LOAD_PROBE=1 HX_DSP_PROBE=1`) [verified offline: `tests/test_dsp_probe.py`]
+
+A measuring build puts `src/sharc/dsp_probe.asm` at the audio task's wait instead of `overload_guard.asm` (`tools/patch_overload.py` `source`): it sums the audio task's busy cycles into frame words 240..244 and gives no block away, so such a build has no overload guard. `src/m4/dsp_probe.s` (`HX_DSP_PROBE=1`, editor command `0x4f`, `tools/hx_probe.py`) is the only reader. The build refuses the combinations whose two sides do not meet, in `build.py` before any step (`check_build`) and again in the step (`tools/patch_menu.py` alone, Entry 0 with no step, does not: the tests build it with every feature's flag):
+
+- `HX_LOAD_PROBE` without `HX_DSP_PROBE`: the guard would be gone with nothing reading the probe;
+- `HX_DSP_PROBE` without `HX_LOAD_PROBE`, or without `HX_OVERLOAD_GUARD` (whose step installs the DSP code): a probe that never reads;
+- `HX_LOAD_PROBE` with `HX_LOAD_METER`: the load meter's lines are the guard's source's.
+
+`build.py` prints `the audio task's wait: src/sharc/<file>` first, and the step's log names the source again.
 
 ## The M4 side: the notice
 

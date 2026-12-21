@@ -11,7 +11,7 @@ import patch_amp as pa
 import patch_menu as pm
 import setting_ids
 from features import dsp_meter, gr
-from firmware import branch_target, built, built_e0, reader
+from firmware import branch_target, built, built_e0, reader, stock_e0
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -72,6 +72,10 @@ class Meter:
         for fn, name in ((profile.widget_lock & ~1, 'widget lock'), (profile.widget_unlock & ~1, 'widget unlock'),
                  (profile.dsp_lock & ~1, 'dsp lock'), (profile.dsp_unlock & ~1, 'dsp unlock')):
             self.m.stub(fn, lambda m, name=name: self.events.append(name))
+        self.dirtied = []                   # the slots whose widget was set visible again, which marks its node dirty
+        if profile is dsp_meter.STOMP:
+            self.m.stub(profile.image_visible, self._image_visible)
+            self.m.stub(gr.STOMP.redraw)
         self.settings = {TOTAL: T_LARGE}    # the tests before these settings drew the total as Large does
         self.m.stub(layout.get, self._get_value)
         self.m.u32(profile.dsp_ptr, DSP)
@@ -86,6 +90,15 @@ class Meter:
         """The settings store: {type, value} for the ID asked, value 0 for an unset one."""
         m.write(m.reg('r1'), struct.pack('<II', 2, self.settings.get(m.reg('r0'), 0)))
         m.reg('r0', 0)
+
+    def _image_visible(self, m):
+        k, rest = divmod(m.reg('r0') - (VIEW + 0x4a4), 0x24)
+        assert rest == 0 and 0 <= k < 8 and m.reg('r1') == 1
+        self.dirtied.append(k)
+        self.events.append('image visible')
+
+    def redraws(self):
+        return [regs[:2] for regs in self.m.calls(gr.STOMP.redraw)]
 
     def _fill(self, m):
         h, colour, anchor = m.stack_args(3)
@@ -775,6 +788,80 @@ def test_edit_blocks_off_hides_the_block_numbers_but_not_the_total(meter):
     assert m.numbers() == [] and m.total() == '23/75'
 
 
+def test_edit_blocks_turned_off_has_the_stock_draw_the_icons_again_once(meter):
+    """The numbers are in the framebuffer only, inside each icon: the first Off paint after one that drew them sets every slot
+    showing visible again, which marks its node dirty, under the widget lock, and asks for a paint of list B, at which the
+    stock erases and draws those icons. A hidden slot stays hidden, and later Off paints do nothing."""
+    meter.block(1, 1200), meter.block(5, 300)
+    meter.slot(1, 0x113), meter.slot(5, 0x113), meter.slot(6, CURSOR)
+    assert meter.paint().numbers() == ['12', '3'] and not meter.dirtied and not meter.redraws()
+    meter.settings[EDIT_BLOCKS] = OFF
+    assert meter.paint().numbers() == [] and meter.dirtied == [1, 5, 6]
+    ev = meter.events
+    assert ev.index('widget lock') < ev.index('image visible') and ev[-1] == 'widget unlock'
+    assert meter.redraws() == [(1, 0)] and meter.m.log[-1][0] == gr.STOMP.redraw & ~1, 'asked after the widget lock is released'
+    meter.paint()
+    assert meter.dirtied == [1, 5, 6] and meter.redraws() == [(1, 0)], 'once'
+    meter.settings[EDIT_BLOCKS] = ON
+    assert meter.paint().numbers() == ['12', '3'] and meter.redraws() == [(1, 0)]
+    meter.settings[EDIT_BLOCKS] = OFF
+    meter.paint()
+    assert meter.dirtied == [1, 5, 6] * 2 and meter.redraws() == [(1, 0)] * 2
+
+
+def test_edit_blocks_off_from_the_start_asks_for_nothing(meter):
+    meter.settings[EDIT_BLOCKS] = OFF
+    one_block(meter, 2345)
+    assert not meter.dirtied and not meter.redraws()
+
+
+def test_edit_blocks_off_with_no_slot_showing_asks_for_no_paint(meter):
+    meter.paint()
+    meter.settings[EDIT_BLOCKS] = OFF
+    meter.paint()
+    assert not meter.dirtied and not meter.redraws()
+
+
+IMAGE_VISIBLE, IMAGE_VISIBLE_ROM, NODE_DIRTY_ROM = dsp_meter.STOMP.image_visible & ~1, 0x10001e3c, 0x10003468
+ROM_LOCK, ROM_UNLOCK = 0x100034bc, 0x100034d0   # the widget lock's take and release, as the ROM's 0x10003478 and 0x10003484 reach them
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('visible, dirty', [(1, 0), (1, 1), (0, 0)])
+def test_the_stock_set_visible_marks_a_showing_image_widgets_node_dirty(m4emu, visible, dirty):
+    """The stock veneer and the ROM's setVisible run in unicorn on an image widget (visible at +0x1d, node at +0x20): visible
+    set again, the node's dirty byte +0x24 is 1; the build asserts the veneer's bytes."""
+    e0 = stock_e0()
+    read = reader(e0)
+    assert read(IMAGE_VISIBLE, 8) == dsp_meter.IMAGE_VISIBLE_STOCK
+    assert struct.unpack('<I', read(IMAGE_VISIBLE + 4, 4))[0] == IMAGE_VISIBLE_ROM | 1
+    m = m4emu.M4(read(IMAGE_VISIBLE, 8), IMAGE_VISIBLE)
+    m.load(IMAGE_VISIBLE_ROM, read(IMAGE_VISIBLE_ROM, 0x22))
+    m.load(NODE_DIRTY_ROM, read(NODE_DIRTY_ROM, 0x22))
+    m.stub(ROM_LOCK), m.stub(ROM_UNLOCK)
+    widget, node = VIEW + 0x4a4, VIEW + 0x1000
+    m.write(node, b'\x55' * 0x24 + bytes([dirty]))
+    m.u8(widget + 0x1d, visible)
+    m.u32(widget + 0x20, node)
+    m.call(IMAGE_VISIBLE, widget, 1)
+    assert m.read(widget + 0x1d, 1) == b'\1' and m.read(node + 0x24, 1) == b'\1'
+    assert [at for at, _ in m.log] == [ROM_LOCK, ROM_UNLOCK]
+
+
+@pytest.mark.firmware
+def test_the_build_checks_the_calls_the_off_transition_makes():
+    read, _ = built({'HX_DSP_METER': '1'})
+    assert read(IMAGE_VISIBLE, 8) == dsp_meter.IMAGE_VISIBLE_STOCK
+    paint = chained_after(read, dsp_meter.EDIT_PAINT_LIT, dsp_meter.EDIT_PAINT)
+    lits = set()                                # the module's literal pool follows its code; the module ends the image
+    for at in range(paint & ~3, (paint & ~3) + 0x1000, 4):
+        try:
+            lits.add(struct.unpack('<I', read(at, 4))[0])
+        except SystemExit:
+            break
+    assert {dsp_meter.STOMP.image_visible, gr.STOMP.redraw} <= lits
+
+
 @pytest.mark.parametrize('total', [T_OFF, T_SMALL, T_LARGE])
 def test_settings_are_read_outside_both_locks(meter, total):
     meter.settings[TOTAL] = total
@@ -833,10 +920,6 @@ def swapped(w):
 
 
 class LoadMeter(Meter):
-    def __init__(self, m4emu):
-        super().__init__(m4emu)
-        self.m.stub(REDRAW)
-
     def frame(self, idle, tag=LOAD_TAG, words=10, magic=MAGIC):
         """A frame from the DSP with the idle share in word 249; True when it asked for a repaint."""
         self.m.log.clear()
@@ -845,7 +928,7 @@ class LoadMeter(Meter):
         self.m.u32(FRAME + 4 * LOAD_WORD, swapped((tag << 16) | (idle & 0xffff)))
         self.m.call(CODE + self.sym['load_frame'], LINK, FRAME)
         asked = self.m.calls(REDRAW)
-        assert all(regs[:2] == (1, 1) for regs in asked), 'both paint lists, list B for the total'
+        assert all(regs[:2] == (1, 0) for regs in asked), 'list B alone, where the total is drawn'
         return bool(asked)
 
 
@@ -882,6 +965,21 @@ def test_a_frame_that_does_not_carry_the_load_is_left(load, kw):
     assert load.paint().total() == '39%'
 
 
+def test_every_reading_is_counted_and_nothing_else(load):
+    """load_now + 12, which editor command 0x36 hands a host beside the load: a load that stopped coming stops the count."""
+    count = lambda: load.m.u32(CODE + load.sym['load_now'] + 12)
+    assert count() == 0
+    for k in range(3):
+        load.frame(61)
+    assert count() == 3, 'the same reading again is one more reading'
+    for kw in (dict(tag=0x0f5a), dict(words=LOAD_WORD - 1), dict(magic=0x12345678)):
+        load.frame(7, **kw)
+    assert count() == 3
+    load.m.u32(CODE + load.sym['load_now'] + 12, 0xffffffff)
+    load.frame(60)
+    assert count() == 0 and load.paint().total() == '40%', 'the count wraps; the load does not go by it'
+
+
 def test_a_repaint_is_asked_only_while_the_screen_shows_another_reading(load):
     assert not load.frame(61), 'no total drawn yet'
     load.paint()
@@ -898,3 +996,47 @@ def test_the_small_total_draws_the_per_cent_glyph(load):
     load.frame(61)
     cells = load.paint().texts(WHITE)
     assert len(cells) == 1 and len(cells[0][0]) == 3 and cells[0][0][:2] == '39'
+
+
+FLAG_B, FLAG_A = 0x281f3728, 0x281f371c         # the paint lists' flags the UI loop reads and clears
+REDRAW_LOCK, REDRAW_UNLOCK, REDRAW_SIGNAL = 0x28e249a0, 0x28e24a30, 0x28e24960
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('had_b', [0, 1])
+@pytest.mark.parametrize('had_a', [0, 1])
+def test_the_stock_repaint_request_ors_its_arguments_into_the_flags(m4emu, had_b, had_a):
+    """The stock 0x28db8508 run in unicorn: load_frame's (1, 0) sets list B's flag and leaves list A's as it was, so it drops no
+    repaint of list A already asked for; (0, 0) changes neither."""
+    e0 = stock_e0()
+    read = reader(e0)
+    assert read(REDRAW + 0x12, 2) == bytes.fromhex('1d43') and read(REDRAW + 0x20, 2) == bytes.fromhex('1443')   # orrs r5, r3; orrs r4, r2
+    assert struct.unpack('<2I', read(REDRAW + 0x40, 8)) == (FLAG_B, FLAG_A)
+    hdr, poff, slen, va, _ = pa._parse_e0_segments(e0)[6]
+    m = m4emu.M4(e0[poff:poff + slen], va)
+    for fn in (REDRAW_LOCK, REDRAW_UNLOCK, REDRAW_SIGNAL):
+        m.stub(fn)
+    for b, a in ((0, 0), (1, 0)):
+        m.u8(FLAG_B, had_b), m.u8(FLAG_A, had_a)
+        m.call(REDRAW, b, a)
+        assert (m.read(FLAG_B, 1)[0], m.read(FLAG_A, 1)[0]) == (had_b | b, had_a)
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('exported', [False, True])
+def test_the_build_decides_by_the_features_it_has_on_not_by_the_environment(monkeypatch, exported):
+    """HX_LOAD_METER without the overload guard is refused, and the budget is real costs', by the env the build is given:
+    what the shell exports changes neither."""
+    for var in ('HX_OVERLOAD_GUARD', 'HX_LOAD_METER', 'HX_REAL_COSTS'):
+        monkeypatch.delenv(var, raising=False)
+        if exported:
+            monkeypatch.setenv(var, '1')
+    incs = []
+    real = dsp_meter.dsp_meter_inc
+    monkeypatch.setattr(dsp_meter, 'dsp_meter_inc', lambda *a, **kw: incs.append(a) or real(*a, **kw))
+    with pytest.raises(SystemExit, match='HX_LOAD_METER needs HX_OVERLOAD_GUARD=1'):
+        built({'HX_DSP_METER': '1', 'HX_LOAD_METER': '1'})
+    built({'HX_DSP_METER': '1'})
+    built({'HX_DSP_METER': '1', 'HX_LOAD_METER': '1', 'HX_OVERLOAD_GUARD': '1', 'HX_REAL_COSTS': '1'})
+    assert incs == [(dsp_meter.STOMP, False, 75), (dsp_meter.STOMP, True, dsp_meter.real_costs.budget())]
+    assert '.equ DSP_LOAD, 0x0\n' in real() and '.equ DSP_BUDGET, 0x4b\n' in real()

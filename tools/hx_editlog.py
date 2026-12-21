@@ -9,7 +9,7 @@ import hx_ctl
 import usb_commands
 
 CMD = usb_commands.by_feature()['edit_log']
-COUNT, RING = 0x7c, 64
+COUNT, RING = usb_commands.COUNT, 64        # the command numbers; src/m4/edit_log.s RING
 
 
 def read(ctl):

@@ -64,7 +64,7 @@ io_frame:                           @ r1 the frame, before the DSP stream's rece
     ldr r4, [r5, #MS]
     str r4, [r5, #HEARD]
     ldr r4, [r5, #W]
-    and r6, r4, #7
+    and r6, r4, #IO_RING_N - 1
     adr.w r1, ring
     add.w r1, r1, r6, lsl #3
     ror r2, r2, #16
@@ -224,7 +224,7 @@ io_tick:                            @ after the LED task's 1 ms sleep: its stack
     adr.w r2, ring
 1:  cmp r0, r1
     beq 2f
-    and r3, r0, #7
+    and r3, r0, #IO_RING_N - 1
     add.w r3, r2, r3, lsl #3
     ldr r7, [r3]
     cmp r7, r5
@@ -390,7 +390,7 @@ paint:                              @ r0 the framebuffer, r1 the view
     push {r4-r11, lr}
     mov r11, r0
     mov r6, r1
-    movs r0, #SETTING_IO_METER_SHOW     @ only Global Settings changes it, and coming back from there repaints
+    movs r0, #SETTING_IO_METER_SHOW     @ Global Settings changes it, and coming back from there repaints; so may a USB editor
     movs r1, #SETTING_IO_METER_SHOW_MAX
     movs r2, #SETTING_IO_METER_SHOW_DEFAULT
     bl hxtra_setting_get
@@ -408,22 +408,42 @@ paint:                              @ r0 the framebuffer, r1 the view
     cbz r0, 2f
     ldr r1, =GEO_NARROW             @ Edit's numbers sit on the bars' rows, so the bars narrow
     orr r2, r6, #0x100
-2:  str r1, [r10, #GEO]
-    ldr r0, [r10, #VIEW]
+2:  ldr r0, [r10, #VIEW]
     cmp r2, r0
-    beq 1f
-    str r2, [r10, #VIEW]            @ a change of view or of bars repainted the whole screen: the old pixels and saves are gone
+    beq 7f
+    push {r1, r2}
+    eors r0, r2
+    cmp r0, #0x100
+    bne 6f
+    movs r7, #0                     @ the Edit view showing and only its bars changed (I/O Number written over USB): the stock
+    bl draw                         @ repainted nothing, so the old bars go, under the geometry they were drawn with, and each
+.if NUMBOX_DRAW
+    movs r4, #0                     @ box gives back what it covered before the new bars save what is under them
+8:  bl boxat
+    mov r1, r11
+    ldr r3, =NUMBOX_GIVE
+    blx r3
+    adds r4, #1
+    cmp r4, #2
+    bne 8b
+.endif
+    b 9f
+6:                                  @ a change of view repainted the whole screen: the old pixels and saves are gone
 .if NUMBOX_DRAW
     bl forget
 .endif
     movs r0, #0
-    str r0, [r10, #DRAWN]
     adr.w r1, eprev
     movs r2, #SEGS
 2:  str r0, [r1], #4
     subs r2, #1
     bne 2b
-1:  movs r7, #0
+9:  movs r0, #0
+    str r0, [r10, #DRAWN]
+    pop {r1, r2}
+    str r2, [r10, #VIEW]
+7:  str r1, [r10, #GEO]
+    movs r7, #0
     cmp r6, #V_EDIT
     bne 3f
     bl current
@@ -790,7 +810,7 @@ boxes:                              @ r6 the view, r7 what the bars drew, r10 io
     bne 1b
     pop {r4, r5, r8, pc}
 
-forget:                             @ both boxes not drawn: a full repaint took what they covered
+forget:                             @ both boxes not drawn: a change of view repainted the screen, which took what they covered
     push {r4, lr}
     movs r4, #0
     bl boxat
@@ -834,8 +854,8 @@ maxring:                            @ 100 ms slots of the loudness in tenths: in
     .space 4 * SLOTS
 ntext:                              @ the texts: input, output
     .space 16
-ring:                               @ 8 windows: input and output peaks
-    .space 64
+ring:                               @ IO_RING_N windows (io.inc; editor_extras.s reads it too): input and output peaks
+    .space 8 * IO_RING_N
 eprev:                              @ the colour each segment is drawn in
     .space 4 * SEGS
 esave:                              @ the pixels under each segment

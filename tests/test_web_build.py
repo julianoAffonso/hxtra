@@ -193,6 +193,43 @@ def test_sources_have_every_m4_source():
     assert {p for p in listed_sources() if p.startswith("src/m4/")} == m4
 
 
+def test_the_shared_m4_includes_are_used_not_copied():
+    """One copy of the command registration's body and of the frame-word check: the modules include them."""
+    src = {f.name: f.read_text() for f in (ROOT / "src/m4").iterdir() if f.suffix in m4asm.SOURCE_TYPES}
+    for name in ("edit_log.s", "dsp_probe.s", "editor_extras.s"):
+        assert '.include "usb_command.inc"' in src[name] and len(re.findall(r"^    USB_REGISTER$", src[name], re.M)) == 1
+        assert re.search(r"^\w+_register:.*\n    adr\.w r0, \w+\n    USB_REGISTER$", src[name], re.M), "the adr where m4asm checks it"
+    for name in ("overload_guard.s", "dsp_meter.s", "dsp_probe.s"):
+        assert '.include "dsp_frame.inc"' in src[name] and len(re.findall(r"^    DSP_FRAME_WORD \w+, \w+, \w+$", src[name], re.M)) == 1
+    body = {"usb_command.inc": ("ldr r3, =REGISTER", ("edit_log.s", "dsp_probe.s", "editor_extras.s")),
+            "dsp_frame.inc": ("word 1's low half", ("overload_guard.s", "dsp_meter.s", "dsp_probe.s"))}
+    for inc, (mark, users) in body.items():     # upstream's usb_input.s, screen_mirror.s and more_snapshots.s keep their own
+        assert mark in src[inc] and not any(mark in src[n] for n in users)
+        assert "adr" not in re.sub(r"@.*", "", src[inc]), "m4asm cannot check an adr inside a macro"
+
+
+def test_the_modules_of_one_editor_command_share_their_inc_and_checks():
+    import usb_commands
+    from features import dsp_probe, edit_log, editor_extras, overload_guard, real_costs, screen_mirror
+    from features import usb_input as ui
+    for name in ("edit_log", "dsp_probe", "editor_extras"):
+        inc = ui.command_inc(name)
+        assert inc.startswith(f".equ CMD, {usb_commands.by_feature()[name]:#x}\n.equ EDITOR_COMMANDS, {usb_commands.COUNT:#x}\n")
+        assert [line.split()[1].rstrip(",") for line in inc.splitlines()[2:]] == ["REGISTER", "NO_PARAMS", "SEND"]
+    assert not any(hasattr(mod, old) for mod, old in ((edit_log, "log_inc"), (dsp_probe, "probe_inc")))
+    assert editor_extras.extras_inc()["usb.inc"] == ui.command_inc("editor_extras")
+    assert "REGISTER" not in editor_extras.extras_inc()["extras.inc"]
+    seen = []
+    ui.expect_command_calls(type("P", (), {"expect": lambda self, va, stock, what: seen.append(va)})())
+    assert tuple(seen) == ui.STOMP.called[:3]
+    import patch_amp
+    assert real_costs.movw is patch_amp._encode_thumb_movw
+    assert (overload_guard.POST, overload_guard.POST_STOCK) == (screen_mirror.POST, screen_mirror.POST_STOCK)
+    import hx_editlog
+    assert hx_editlog.COUNT == usb_commands.COUNT
+    assert "firmware" not in (ROOT / "tools/qa/load_sweep.py").read_text().split('"""', 2)[2], "no test helper in a tool"
+
+
 class PageInputs(HTMLParser):
     VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 

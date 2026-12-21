@@ -17,9 +17,11 @@ import nam_multi
 import patch_amp as pa
 import visa_dis
 
-# HX_LOAD_PROBE=1: a measuring build, with dsp_probe.asm at the wait in the guard's place (no block is given away)
-ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc',
-                   'dsp_probe.asm' if os.environ.get('HX_LOAD_PROBE') else 'overload_guard.asm')
+SHARC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc')
+GUARD, PROBE = 'overload_guard.asm', 'dsp_probe.asm'
+# HX_LOAD_PROBE=1: a measuring build, with dsp_probe.asm at the wait in the guard's place (no block is given away), which only
+# HX_DSP_PROBE=1's M4 code reads (tools/features/dsp_probe.py)
+PROBE_VAR, PROBE_M4, METER_VAR = 'HX_LOAD_PROBE', 'HX_DSP_PROBE', 'HX_LOAD_METER'
 FLAG = 'HX_OVERLOAD_GUARD'
 HOOK = 0x1763a8                         # the audio task's CJUMP 0x8eaf4 (DB) at VISA 0x1763a7: its target's two parcels
 HOOK_STOCK = (0x0008, 0xeaf4)
@@ -30,20 +32,53 @@ WAIT = (0x8eaf4, 33, 'e02dac0bc85d36c7979ff0e97658b5d964a4224ff70f7f52fdebe6e84d
 WORD, TAG = 252, 0x0F5A                 # the frame word it writes, and that word's high half (src/m4/overload_guard.s)
 
 
-def asm_src(dm, pm):
-    src = open(ASM).read()
-    if not os.environ.get('HX_LOAD_METER'):         # the load meter's lines, between //{LM and //}LM, are left out
+def load_meter(env=os.environ):
+    """HX_LOAD_METER=1 in the build this step runs in: the one place this tool reads it."""
+    return bool(env.get(METER_VAR))
+
+
+def source(env=os.environ):
+    """The DSP source this step puts at the audio task's wait in the build env describes: the guard's, or the load probe's in
+    its place. A build whose two sides would not meet is refused: the probe's DSP code with no M4 code to read it (the guard
+    silently gone), its M4 code with the guard's DSP code (a probe that never reads), or the probe with the load meter, whose
+    lines only the guard's source has."""
+    probe, m4 = bool(env.get(PROBE_VAR)), bool(env.get(PROBE_M4))
+    if probe and not m4:
+        raise SystemExit(f'overload guard: {PROBE_VAR}=1 puts src/sharc/{PROBE} in the overload guard\'s place, and only '
+                         f'{PROBE_M4}=1 reads it: set both, or neither')
+    if m4 and not probe:
+        raise SystemExit(f'overload guard: {PROBE_M4}=1 reads what src/sharc/{PROBE} writes, which only {PROBE_VAR}=1 '
+                         f'builds: set both, or neither')
+    if probe and load_meter(env):
+        raise SystemExit(f'overload guard: {METER_VAR}=1 is the guard\'s own code, which {PROBE_VAR}=1 leaves out: '
+                         f'drop one')
+    return PROBE if probe else GUARD
+
+
+def check_build(env=os.environ):
+    """For build.py, before any step: the probe's inputs need the overload guard's step, which installs the source."""
+    if (env.get(PROBE_VAR) or env.get(PROBE_M4)) and not env.get(FLAG):
+        raise SystemExit(f'overload guard: {PROBE_VAR}=1 and {PROBE_M4}=1 need {FLAG}=1, whose build step installs the '
+                         f'DSP code')
+    return source(env) if env.get(FLAG) else None
+
+
+def asm_src(dm, pm, meter=None):
+    """meter: with the load meter's lines; left out, as this step's build has it."""
+    src = open(os.path.join(SHARC, source())).read()
+    if not (load_meter() if meter is None else meter):  # the load meter's lines, between //{LM and //}LM, are left out
         src = re.sub(r'//\{LM\n.*?//\}LM\n', '', src, flags=re.S)
     return src.replace('AY_DM_BASE', f'{dm:#x}').replace('AY_PM_BASE', f'{pm:#x}')
 
 
-def assembled(dm, pm):
-    return pa.sasm.assemble(asm_src(dm, pm), 'overload_guard.asm')
+def assembled(dm, pm, meter=None):
+    return pa.sasm.assemble(asm_src(dm, pm, meter), source())
 
 
-def dsp_size():
-    """(data words, instructions) of overload_guard.asm."""
-    secs, _ = assembled(nam_multi.B3, nam_multi.NW3)
+def dsp_size(meter=None):
+    """(data words, instructions) of the source this step installs; tools/block3.py asks with meter given, so its count never follows
+    the environment of whoever asks."""
+    secs, _ = assembled(nam_multi.B3, nam_multi.NW3, meter)
     return tuple(sum(len(s.words) for s in secs if s.kind == k) for k in ('dm', 'pm'))
 
 
@@ -70,11 +105,15 @@ def patch_dsp(l6ia_bytes, log=print):
     e2 = l6ia_bytes[entries[2]['payload_off']: entries[2]['payload_off'] + entries[2]['payload_len']]
     check(visa_dis.parse_entry2(e2))
     dm, pm = dsp_place()
+    name = source()
+    log(f'[+] Entry 2: the audio task\'s wait gets src/sharc/{name}'
+        + (f' ({PROBE_VAR}=1: the load probe, in the overload guard\'s place; no block is given away)' if name == PROBE
+           else ' with the load meter' if load_meter() else ''))
     secs, syms = assembled(dm, pm)
     ldr = []
     for sec in secs:
         ldr += (pa.pack_init_l48 if sec.kind == 'pm' else pa.pack_init_l32)(sec.addr, sec.words)
-        log(f"[+] Entry 2: overload guard {len(sec.words)} {'instructions' if sec.kind == 'pm' else 'words'} @ {sec.kind.upper()} {sec.addr:#x}")
+        log(f"[+] Entry 2: {name} {len(sec.words)} {'instructions' if sec.kind == 'pm' else 'words'} @ {sec.kind.upper()} {sec.addr:#x}")
     target = syms['AY_WAIT']
     assert target < 1 << 24
     ldr += [3, 2, HOOK, target]         # tag 3: the even parcel in the high half (visa_dis.parse_entry2)

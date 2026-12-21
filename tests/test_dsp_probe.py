@@ -95,8 +95,64 @@ def test_a_long_payload_keeps_its_words_and_no_link_writes_nothing(image):
     assert s.pc == RUN and words(s, 0) == [0] * 5 and s.rd(syms['LP_N']) == 42
 
 
-def test_the_probe_stands_in_the_guards_place_only_with_its_flag():
-    assert po.ASM.endswith('dsp_probe.asm' if os.environ.get('HX_LOAD_PROBE') else 'overload_guard.asm')
+BOTH = {'HX_LOAD_PROBE': '1', 'HX_DSP_PROBE': '1'}
+
+
+def test_the_probe_stands_in_the_guards_place_only_with_both_its_flags():
+    assert po.source({}) == po.GUARD == 'overload_guard.asm' and po.source({'HX_LOAD_METER': '1'}) == po.GUARD
+    assert po.source(BOTH) == po.PROBE == 'dsp_probe.asm'
+    assert all(os.path.isfile(os.path.join(po.SHARC, f)) for f in (po.GUARD, po.PROBE))
+
+
+@pytest.mark.parametrize('env, why', [
+    ({'HX_LOAD_PROBE': '1'}, "HX_LOAD_PROBE=1 puts src/sharc/dsp_probe.asm in the overload guard's place, and only HX_DSP_PROBE=1 reads"),
+    ({'HX_DSP_PROBE': '1'}, 'HX_DSP_PROBE=1 reads what src/sharc/dsp_probe.asm writes, which only HX_LOAD_PROBE=1 builds'),
+    ({**BOTH, 'HX_LOAD_METER': '1'}, "HX_LOAD_METER=1 is the guard's own code, which HX_LOAD_PROBE=1 leaves out")])
+def test_a_build_whose_two_sides_would_not_meet_is_refused(env, why):
+    with pytest.raises(SystemExit, match=why):
+        po.source(env)
+    with pytest.raises(SystemExit, match=why):
+        po.check_build({**env, po.FLAG: '1'})
+
+
+def test_the_probes_flags_need_the_guards_step():
+    with pytest.raises(SystemExit, match='need HX_OVERLOAD_GUARD=1, whose build step installs'):
+        po.check_build(BOTH)
+    assert po.check_build({}) is None and po.check_build({po.FLAG: '1'}) == po.GUARD
+    assert po.check_build({**BOTH, po.FLAG: '1'}) == po.PROBE
+
+
+@pytest.mark.parametrize('probe', [False, True])
+def test_the_step_installs_and_names_the_source(monkeypatch, probe):
+    import block3
+    for var in ('HX_LOAD_PROBE', 'HX_DSP_PROBE', 'HX_LOAD_METER'):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv(block3.VAR, '0')
+    if probe:
+        monkeypatch.setenv('HX_LOAD_PROBE', '1'), monkeypatch.setenv('HX_DSP_PROBE', '1')
+        monkeypatch.setattr(block3, 'size', lambda flag, *a: po.dsp_size() if flag == po.FLAG else block3.size.__wrapped__(flag, *a))
+    log = []
+    out = po.patch_dsp(stock(), log=log.append)
+    img = visa_dis.parse_entry2(entry2(out))
+    secs, syms = po.assembled(*po.dsp_place())
+    assert ('LP_N' in syms) == probe and ('AY_N' in syms) != probe
+    assert (img.sw[po.HOOK] << 16 | img.sw[po.HOOK + 1]) == syms['AY_WAIT']
+    name = 'dsp_probe.asm' if probe else 'overload_guard.asm'
+    assert log[0].startswith(f"[+] Entry 2: the audio task's wait gets src/sharc/{name}")
+    assert ("the load probe, in the overload guard's place" in log[0]) == probe
+
+
+def test_build_py_refuses_the_m4_side_alone_before_any_step(tmp_path):
+    """The whole build, as its owner runs it: HX_DSP_PROBE=1 alone stops at once, and names what is missing."""
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
+    for flags, why in (({'HX_DSP_PROBE': '1'}, 'need HX_OVERLOAD_GUARD=1'),
+                       ({'HX_DSP_PROBE': '1', 'HX_OVERLOAD_GUARD': '1'}, 'which only HX_LOAD_PROBE=1 builds'),
+                       ({'HX_LOAD_PROBE': '1', 'HX_OVERLOAD_GUARD': '1'}, 'only HX_DSP_PROBE=1 reads it')):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'build.py'), env['HX_STOMP_HXF'], '-o', str(tmp_path / 'o.hxf'),
+                            '--work', str(tmp_path / 'work')], capture_output=True, text=True, cwd=ROOT, env={**env, **flags})
+        assert r.returncode != 0 and why in r.stderr and '$ ' not in r.stdout, 'no step ran'
 
 
 # The M4 side
@@ -110,7 +166,7 @@ def swapped(w):
 
 class Probe:
     def __init__(self, m4emu):
-        code, self.sym = m4emu.assemble('src/m4/dsp_probe.s', MODS, IDS, inc={'usb.inc': dp.probe_inc()})
+        code, self.sym = m4emu.assemble('src/m4/dsp_probe.s', MODS, IDS, inc={'usb.inc': ui.command_inc('dsp_probe')})
         self.m = m = m4emu.M4(code, CODE)
         self.sent = []
         m.stub(SEND, self.send)

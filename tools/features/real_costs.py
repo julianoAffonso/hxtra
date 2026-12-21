@@ -4,18 +4,36 @@ for build.py; HX Stomp only; never on the web page.
 The M4 admits a block while the preset's total, a fixed part plus each block's Static Model Table cost, stays within a limit
 (docs/research/m4/dsp-cost.md): stock 1500 + costs <= 9000, in hundredths of a per cent. Measured on a unit, the empty preset
 takes 18% (19% of what a full preset takes is not its blocks) and many models more or less than they declare, so a preset the stock sum admits at 90% runs anywhere from 80% to
-past 100% (docs/research/features/real-costs.md). Here each measured model's cost becomes its measured load (tools/model_loads.csv,
-added as the difference to its stock cost, so other features' additions to a row stay), the fixed part BASE and the limit LIMIT."""
+past 100% (docs/research/features/real-costs.md). Here each measured model's cost becomes its measured load (tools/model_loads.csv; only while its row still holds the stock
+cost the measure names, so a model another step put on a stock preset ID keeps its own; the DSP steps that add to a row run
+after this one, on what it leaves), the fixed part base() and the limit LIMIT."""
 import csv
 import os
 import struct
+
+import patch_amp as pa
+from features import Input
 
 FLAG = 'HX_REAL_COSTS'
 WEB = False
 STOMP_ONLY = True
 ORDER = 10                          # before dsp_meter, which shows the budget
 
-BASE, LIMIT = 1900, 9500            # what a preset takes beside its blocks (see the note), and the most its real load may be
+# The fixed part, what a preset takes beside its blocks, in hundredths of a per cent: BASE = EMPTY + SPREAD (+ FIXED).
+# To measure it again on a unit (docs/research/features/real-costs.md, "Measuring the fixed part again"): run the build, load a
+# preset with no block, read the load (editor command 0x36, key 2, while key 6 counts) and put it in EMPTY, or build with
+# HX_REAL_EMPTY=<hundredths> to try a number without editing this file. A lower fixed part is room for blocks: 100 is 1%.
+EMPTY = 1800                        # the empty preset's real load, measured on a build with none of FIXED's features
+SPREAD = 100                        # how far full presets read over EMPTY + their blocks' measures (the note: 0.2 under to 1.7 over)
+# What a feature adds to every preset's load, whatever its settings and blocks: feature -> hundredths. Added to EMPTY when the
+# build has the feature. The I/O meters run in every block once built: with I/O Number Off they take the peaks and three cheap
+# wrappers, counted under 0.3%, so 0 until measured: the empty preset's load (command 0x36) with HX_IO_METER=1 less without it
+# goes here. HX_REAL_EMPTY, measured on the very build, takes the place of EMPTY and of these.
+FIXED = {'io_meter': 0}
+BASE, LIMIT = EMPTY + SPREAD, 9500  # the fixed part with no FIXED feature, and the most a preset's real load may be
+EMPTY_VAR = 'HX_REAL_EMPTY'
+INPUTS = (Input(EMPTY_VAR),)
+EMPTY_RANGE = (1000, 3000)          # a number outside it is a slip of the hand, not a measure
 STOCK_BASE, STOCK_LIMIT = 1500, 9000
 LIMIT_AT = 0x28e01e88               # movw r0, #9000 in the limit check (cmp r1, r0; 1 when at most)
 BASE_AT = (0x28dfa330, 0x28dfa334)  # movw r3, #1500 and addw r3, r3, #1500 in the preset total
@@ -24,8 +42,7 @@ TRUST = 0.7                         # a model measured at rest under this share 
 LOADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'model_loads.csv')
 
 
-def movw(rd, imm):
-    return struct.pack('<HH', 0xf240 | (imm >> 11 & 1) << 10 | imm >> 12, (imm >> 8 & 7) << 12 | rd << 8 | imm & 0xff)
+movw = pa._encode_thumb_movw        # (rd, imm16)
 
 
 def addw(rd, rn, imm):
@@ -44,28 +61,68 @@ def loads():
     return out
 
 
-def budget():
+def base(on=(), empty=None):
+    """The fixed part of a build with the features on (names): EMPTY and their FIXED additions, or empty (HX_REAL_EMPTY), the
+    empty preset's load measured on that build; and SPREAD."""
+    if empty is None:
+        empty = EMPTY + sum(n for f, n in FIXED.items() if f in on)
+    return empty + SPREAD
+
+
+def budget(on=(), empty=None):
     """Per cent of the DSP a preset's blocks may use, for the DSP meter's total."""
-    return (LIMIT - BASE) // 100
+    return (LIMIT - base(on, empty)) // 100
+
+
+def measured_empty(raw):
+    """HX_REAL_EMPTY's value: None when unset, else the hundredths."""
+    if not raw:
+        return None
+    if not raw.isdigit() or not EMPTY_RANGE[0] <= int(raw) <= EMPTY_RANGE[1]:
+        raise SystemExit(f'real_costs: {EMPTY_VAR} is the empty preset\'s load in hundredths of a per cent, '
+                         f'{EMPTY_RANGE[0]}..{EMPTY_RANGE[1]} (1800 is 18%), not {raw!r}')
+    return int(raw)
+
+
+def of(p):
+    """(the fixed part, the blocks' budget in per cent) of the build p: by its features and real costs' own input."""
+    on, empty = set(p.values), measured_empty(p.values['real_costs'].get(EMPTY_VAR))
+    return base(on, empty), budget(on, empty)
+
+
+def priced(rows, want):
+    """rows [(preset ID, cost now)] of the Static Model Table and want (loads()) -> ({row index: new cost}, [(preset ID, why)]
+    of the measures left out). A measure is applied only to the model it was taken on: the row's cost must be the stock cost
+    the measure names. Another model on a stock preset ID (NAM A2 Lite takes 555, Xenomorph Fuzz Mono's) keeps its own cost."""
+    new, left, seen = {}, [], set()
+    for k, (pid, cost) in enumerate(rows):
+        if pid not in want:
+            continue
+        seen.add(pid)
+        stock, load = want[pid]
+        if cost == stock:
+            new[k] = load
+        else:
+            left.append((pid, f'costs {cost}, not the stock {stock} its measure of {load} was taken against'))
+    left += [(pid, 'is not in the Static Model Table') for pid in sorted(set(want) - seen)]
+    return new, left
 
 
 def apply(p):
-    import patch_amp as pa
+    fixed, _ = of(p)
     p.expect(LIMIT_AT, movw(0, STOCK_LIMIT), 'the DSP limit')
     p.put(LIMIT_AT, movw(0, LIMIT), 'the DSP limit')
     p.expect(BASE_AT[0], movw(3, STOCK_BASE), "the preset total's fixed part")
-    p.put(BASE_AT[0], movw(3, BASE), "the preset total's fixed part")
+    p.put(BASE_AT[0], movw(3, fixed), "the preset total's fixed part")
     p.expect(BASE_AT[1], addw(3, 3, STOCK_BASE), "the preset total's fixed part, added")
-    p.put(BASE_AT[1], addw(3, 3, BASE), "the preset total's fixed part, added")
+    p.put(BASE_AT[1], addw(3, 3, fixed), "the preset total's fixed part, added")
     A = pa.e0_device(p.segs)
-    base = struct.unpack('<I', p.read(A.TAB1_BASE_PTRS[0], 4))[0]
+    table = struct.unpack('<I', p.read(A.TAB1_BASE_PTRS[0], 4))[0]
     _, count = pa._decode_thumb_movw(p.read(A.TAB1_CNT_INSN, 4))
-    want, done = loads(), 0
-    for k in range(count):
-        row = base + 12 * k
-        _, pid, _, cost = struct.unpack('<IHHI', p.read(row, 12))
-        if pid in want:
-            stock, load = want[pid]
-            p.put(row + 8, struct.pack('<I', cost + load - stock), f'model {pid}\'s DSP cost')
-            done += 1
-    assert done == len(want), f'real_costs: {len(want) - done} measured models are not in the Static Model Table'
+    rows = [struct.unpack('<IHHI', p.read(table + 12 * k, 12)) for k in range(count)]
+    new, left = priced([(pid, cost) for _, pid, _, cost in rows], loads())
+    for k, cost in new.items():
+        p.put(table + 12 * k + 8, struct.pack('<I', cost), f'model {rows[k][1]}\'s DSP cost')
+    print(f'[+] real costs: fixed part {fixed}, limit {LIMIT}, {len(new)} models at their measured load')
+    for pid, why in left:
+        print(f'[=] real costs: model {pid} {why}: left as it is')

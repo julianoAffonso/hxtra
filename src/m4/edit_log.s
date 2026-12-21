@@ -9,28 +9,16 @@
 .syntax unified
 .thumb
 .include "usb.inc"                  @ CMD, REGISTER, NO_PARAMS, SEND
+.include "usb_command.inc"          @ USB_REGISTER
 
-.equ COUNT, 0x7c                    @ commands 0..0x7b
+.equ COUNT, EDITOR_COMMANDS          @ commands 0..0x7b (usb.inc, from tools/usb_commands.py COUNT)
 .equ RING, 64
 .equ REPLY, 2 + 1 + COUNT + RING
 
 .thumb_func
 log_register:                       @ after the editor registers its commands at boot: CMD too
-    push {r4, lr}
-    sub sp, #16
     adr.w r0, log_cmd
-    orr r0, r0, #1
-    ldr r1, =NO_PARAMS
-    movs r2, #0
-    str r0, [sp, #4]
-    str r1, [sp, #8]
-    str r2, [sp, #12]
-    movs r0, #CMD
-    add r1, sp, #4
-    ldr r3, =REGISTER
-    blx r3
-    add sp, #16
-    pop {r4, pc}
+    USB_REGISTER
 
 .thumb_func
 log_cmd:                            @ r0 the stream, r1 the request {its bytes, their count, the parameter's offset, seq}

@@ -43,7 +43,9 @@ def profile_of(p):
 def vol_inc(profile):
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
         ('GET_VALUE', profile.layout.get | 1), ('SETTER_CONTEXT', profile.layout.context | 1),
-        ('SETTER', profile.layout.setter | 1)))
+        ('SETTER', profile.layout.setter | 1),
+        ('MUTEX_LOCK', profile.layout.virtual_addresses['MUTEX_LOCK']),      # the ROM's recursive mutex (take, release), which
+        ('MUTEX_UNLOCK', profile.layout.virtual_addresses['MUTEX_UNLOCK'])))   # vo_sync holds its own one of
 
 
 def apply(p):

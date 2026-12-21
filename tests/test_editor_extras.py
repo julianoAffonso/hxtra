@@ -134,7 +134,46 @@ def test_its_command_is_one_stock_leaves_free():
 
 def test_the_window_count_is_where_the_io_meters_keep_it():
     src = open(os.path.join(pm.ROOT, io_meter.MODULE)).read()
-    assert re.search(rf'^\.equ W, {ee.IO_W}\b', src, re.M) and re.search(r'^ring:.*\n\s+\.space 64\b', src, re.M)
+    assert re.search(rf'^\.equ W, {ee.IO_W}\b', src, re.M)
+
+
+def test_the_rings_size_is_written_once():
+    """io_meter.RING, which both modules take from their generated inc: neither source holds the number."""
+    io_src = open(os.path.join(pm.ROOT, io_meter.MODULE)).read()
+    ee_src = open(os.path.join(pm.ROOT, ee.MODULE)).read()
+    assert re.search(r'^ring:.*\n\s+\.space 8 \* IO_RING_N$', io_src, re.M) and io_src.count('#IO_RING_N - 1') == 2
+    assert not re.search(r'and r\d, r\d, #7\b', io_src)
+    assert re.search(r'^\.equ RING, IO_RING_N\b', ee_src, re.M)
+    line = f'.equ IO_RING_N, {io_meter.RING:#x}\n'
+    assert line in io_meter.inc()['io.inc'] and line in ee.extras_inc()['extras.inc']
+
+
+@pytest.mark.parametrize('size', [4, 16])
+def test_a_ring_of_another_size_is_read_whole(m4emu, monkeypatch, size):
+    """Both modules assembled for another size: io_frame fills size entries and wraps, and a late reader gets all of them."""
+    monkeypatch.setattr(io_meter, 'RING', size)
+    x = Extras(m4emu)
+    code, sym = m4emu.assemble(io_meter.MODULE, MODS, IDS, inc=io_meter.inc())
+    x.m.load(CODE + 0x10000, code)
+    io_data, ring = CODE + 0x10000 + sym['io_data'], CODE + 0x10000 + sym['ring']
+    assert sym['eprev'] - sym['ring'] == 8 * size
+    for seq in range(1, size + 3):
+        w = [io_meter.TAG << 24 | seq, f2u(seq / 100), f2u(1 - seq / 100), 0, 0, 0]
+        w[3] = w[0] ^ w[1] ^ w[2]
+        x.m.call(CODE + 0x10000 + sym['io_frame'], LINK, frame(x.m, dict(zip(range(io_meter.WORD, io_meter.WORD + 6), w))))
+    assert x.m.u32(io_data + ee.IO_W) == size + 2
+    assert struct.unpack('<2I', x.m.read(ring, 8)) == (f2u((size + 1) / 100), f2u(1 - (size + 1) / 100)), 'wrapped'
+    assert x.m.read(ring + 8 * size, 8) == bytes(8), 'and no further'
+    x.m.write(IO_RING, x.m.read(ring, 8 * size))        # the stand-ins the lone module reads
+    x.m.u32(IO_DATA + ee.IO_W, size + 2)
+    r = x.status(x.va('ee_status'))
+    assert (r['input'], r['output'], r['windows']) == (pytest.approx((size + 2) / 100), pytest.approx(1 - 3 / 100), size + 2)
+
+
+def test_the_reading_count_is_where_the_dsp_meter_keeps_it():
+    src = open(os.path.join(pm.ROOT, ee.DSP_METER)).read()
+    assert re.search(rf'^    str r3, \[r0, #{ee.LOAD_READINGS}\]', src, re.M)
+    assert re.search(rf'^load_now:.*\n\s+\.word 0, 0, 0, 0\s+@ 8 readings still held back; {ee.LOAD_READINGS} the readings', src, re.M)
 
 
 def test_the_reply_version_is_the_modules():
@@ -153,17 +192,20 @@ def test_it_registers_its_command(x):
 
 def test_before_any_reading_the_reply_says_so(x):
     assert x.status(x.va('ee_status')) == {'version': ee.VERSION, 'flags': ee.F_SET, 'load': 0, 'input': 0.0, 'output': 0.0,
-                                           'windows': 0}
+                                           'windows': 0, 'readings': 0}
 
 
-def test_the_reply_is_26_bytes_with_fixed_types(x):
+def test_the_reply_is_32_bytes_with_fixed_types(x):
+    """Keys 0..5 are version 1's, byte for byte but the map's count and the version: an app that reads them by number reads on."""
     x.m.u32(LOAD_NOW, 0x10000 | 39)
+    x.m.u32(LOAD_NOW + ee.LOAD_READINGS, 0x01020304)
     x.window(0.5, 0.25)
     x.m.u32(REQUEST + 0xc, 3)
     x.m.call(x.va('ee_status'), STREAM, REQUEST)
     raw = x.sent.pop()[3]
-    assert raw == bytes([0x86, 0, ee.VERSION, 1, 7, 2, 0xcc, 39]) + b'\x03\xca' + struct.pack('>f', 0.5) + b'\x04\xca' \
-        + struct.pack('>f', 0.25) + b'\x05\xce' + struct.pack('>I', 1)
+    assert ee.VERSION == 2 and ee.KEYS[:6] == ('version', 'flags', 'load', 'input', 'output', 'windows')
+    assert raw == bytes([0x87, 0, ee.VERSION, 1, 7, 2, 0xcc, 39]) + b'\x03\xca' + struct.pack('>f', 0.5) + b'\x04\xca' \
+        + struct.pack('>f', 0.25) + b'\x05\xce' + struct.pack('>I', 1) + b'\x06\xce' + struct.pack('>I', 0x01020304)
 
 
 @pytest.mark.parametrize('load', [0, 1, 39, 100])
@@ -171,6 +213,22 @@ def test_the_load_is_the_dsp_meters_reading(x, load):
     x.m.u32(LOAD_NOW, 0x10000 | load)
     r = x.status(x.va('ee_status'))
     assert (r['load'], r['flags'] & ee.F_LOAD) == (load, ee.F_LOAD)
+
+
+@pytest.mark.parametrize('count', [1, 47, 0xffffffff])
+def test_the_readings_count_tells_a_fresh_load_from_a_stale_one(x, count):
+    """The load keeps its last value when the DSP stops sending (a reset, a load past 100%): the count stops with it."""
+    x.m.u32(LOAD_NOW, 0x10000 | 39)
+    x.m.u32(LOAD_NOW + ee.LOAD_READINGS, count)
+    assert [x.status(x.va('ee_status'))['readings'] for _ in range(2)] == [count] * 2
+    x.m.u32(LOAD_NOW + ee.LOAD_READINGS, count + 1)
+    assert x.status(x.va('ee_status'))['readings'] == (count + 1) & 0xffffffff
+
+
+def test_before_a_reading_the_count_is_zero(x):
+    x.m.u32(LOAD_NOW + ee.LOAD_READINGS, 0)
+    r = x.status(x.va('ee_status'))
+    assert (r['readings'], r['flags'] & ee.F_LOAD) == (0, 0)
 
 
 def test_the_peaks_are_the_highest_of_the_windows_since_the_last_reply(x):
@@ -212,7 +270,25 @@ def test_the_window_count_may_wrap(x):
 def test_a_build_without_the_meters_or_the_engine_answers_with_no_flags(m4emu):
     x = Extras(m4emu, virt=False, load=False, io=False)
     assert 'ee_set' not in x.sym
-    assert x.status(x.va('ee_status')) == {'version': ee.VERSION, 'flags': 0, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0}
+    assert x.status(x.va('ee_status')) == {'version': ee.VERSION, 'flags': 0, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0,
+                                           'readings': 0}
+
+
+def test_hx_load_means_the_fresh_readings(monkeypatch):
+    """tools/hx_load.py, the host side of re-measuring real costs' fixed part: a poll counts when key 6 moved since the last."""
+    import hx_ctl
+    import hx_load
+    from types import SimpleNamespace as N
+    assert (hx_load.CMD, ee.KEYS[hx_load.LOAD], ee.KEYS[hx_load.READINGS], hx_load.F_LOAD) == (ee.CMD, 'load', 'readings', ee.F_LOAD)
+    monkeypatch.setattr(hx_load.time, 'sleep', lambda s: None)
+    replies = iter([{0: 2, 1: 1, 2: 18, 6: 10}, {0: 2, 1: 1, 2: 18, 6: 14}, {0: 2, 1: 1, 2: 18, 6: 14}, {0: 2, 1: 1, 2: 19, 6: 19}])
+    assert hx_load.sample(N(ed=N(request=lambda cmd, timeout: next(replies))), 0.4) == [18, 19]
+    stale = N(ed=N(request=lambda cmd, timeout: {0: 2, 1: 1, 2: 97, 6: 5}))
+    with pytest.raises(hx_ctl.HxError, match='did not move'):
+        hx_load.sample(stale, 0.3)
+    for reply in ({0: 1, 1: 1, 2: 18}, {0: 2, 1: 4, 2: 0, 6: 0}, b''):     # version 1, no load meter, another build
+        with pytest.raises(hx_ctl.HxError, match='no load reading'):
+            hx_load.sample(N(ed=N(request=lambda cmd, timeout: reply)), 0.3)
 
 
 # set Global Setting
@@ -243,6 +319,13 @@ def test_a_virtual_id_is_stored_by_the_engine_and_answered_as_a_stock_write(x, p
 def test_a_virtual_id_with_a_hook_runs_it_before_and_after_the_store(x):
     assert x.set(HOOKED, 2) == (['limits', 'hook', 'store', 'hook', 'redraw', 'send'], 0)
     assert [regs[:2] for regs in x.m.calls(VIRT_SET)] == [(HOOKED, 2)]
+
+
+@pytest.mark.parametrize('pid', [PLAIN, HOOKED])
+def test_the_value_a_setting_already_has_is_answered_and_nothing_else(x, pid):
+    """give_limits says every setting holds 1: no hook, no store (the Globals file stays saved), no repaint request."""
+    assert x.set(pid, 1) == (['limits', 'send'], 0)
+    assert x.sent == [(STREAM, 0x1234, 0, b'\xc0')] and not x.errors
 
 
 @pytest.mark.parametrize('value', [7, 0x80, 0x7fffffff, -1, -0x80000000])
@@ -348,7 +431,7 @@ def user_build():
     mp.setattr(pm.Patch, 'finish_chains', finish)
     mp.setattr(pm.Patch, 'module', module)
     for flag in USER:
-        mp.setenv(flag, '1')            # the DSP meter reads HX_OVERLOAD_GUARD and HX_LOAD_METER from the environment
+        mp.delenv(flag, raising=False)  # the build goes by the env it is given, whatever the shell exports
     try:
         e0, on = menu_entry0(stock, None, {flag: '1' for flag in USER})
     finally:
@@ -397,15 +480,34 @@ USER_SETTINGS = [(f'long_press.{s.key}', s) for s in long_press.SETTINGS] + [
 def test_a_write_of_each_setting_changes_its_field_and_reads_back(b, name, setting):
     pid = IDS[name]
     assert b.get(pid) == (0, (INT, setting.default))
+    now = setting.default
     for value in range(setting.max + 1):
         if value in setting.removed:
             continue
         assert b.set(pid, value) == 0, value
         assert b.sent == [(STREAM, 0x1234, 0, b'\xc0')]
         assert b.get(pid) == (0, (INT, value))
-        stored = (value - setting.default) % (setting.max + 1) if setting.from_default else value
-        assert b.field(pid) == (INT, stored)
+        if value != now:                                            # the value it has is not stored again
+            stored = (value - setting.default) % (setting.max + 1) if setting.from_default else value
+            assert b.field(pid) == (INT, stored)
+        now = value
     assert b.m.read(pm.VIRTUAL_ADDRESSES['DIRTY'], 1) == b'\1'      # the stock save worker writes the Globals file
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('name, setting', USER_SETTINGS, ids=[n for n, _ in USER_SETTINGS])
+def test_a_write_of_the_value_a_setting_has_stores_and_repaints_nothing(b, name, setting):
+    """An app writing back what it read: the container's record, the store's unsaved flag and the screen are left alone, on a
+    unit no build wrote yet (the default) and after a stored value."""
+    pid, dirty = IDS[name], pm.VIRTUAL_ADDRESSES['DIRTY']
+    cid = setting_ids.packing()[pid][0]
+    for value in (setting.default, next(v for v in range(setting.max, -1, -1) if v not in setting.removed and v != setting.default)):
+        b.set(pid, value)
+        b.m.write(dirty, b'\0')
+        before = b.m.read(RECORDS + 40 * cid, 40)
+        assert b.set(pid, value) == 0 and b.sent == [(STREAM, 0x1234, 0, b'\xc0')]
+        assert b.m.read(RECORDS + 40 * cid, 40) == before and b.m.read(dirty, 1) == b'\0'
+        assert not b.m.calls(REDRAW) and not b.setter and not b.m.calls(MUTEX_LOCK)
 
 
 @pytest.mark.firmware
@@ -471,6 +573,10 @@ def test_volume_off_follows_a_write_of_the_stock_volume_controls(b):
     assert b.get(pid) == (0, (INT, 1)) and b.setter == [(0x9d, FLOAT, knob, 0)]
 
 
+# the load's frame word, as the DSP meter's module names it
+LOAD_WORD = int(re.search(r'^\.equ LOAD_WORD, (\d+)', open(os.path.join(pm.ROOT, ee.DSP_METER)).read(), re.M).group(1))
+
+
 def frame(m, words):
     """A frame from the DSP, {word: value}, each word with its halfwords swapped as the M4 reads it."""
     raw = [0] * 256
@@ -484,14 +590,17 @@ def frame(m, words):
 @pytest.mark.firmware
 def test_the_command_returns_what_the_builds_frame_handlers_took(b):
     status = b.sym(ee.MODULE, 'ee_status')
-    assert b.status(status) == {'version': ee.VERSION, 'flags': ee.F_SET, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0}
-    b.m.call(b.sym('src/m4/dsp_meter.s', 'load_frame'), LINK, frame(b.m, {1: 10, 249: 0x10ad << 16 | 61}))
+    assert b.status(status) == {'version': ee.VERSION, 'flags': ee.F_SET, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0,
+                                'readings': 0}
+    for idle in (70, 65, 61):
+        b.m.call(b.sym('src/m4/dsp_meter.s', 'load_frame'), LINK, frame(b.m, {1: 10, LOAD_WORD: 0x10ad << 16 | idle}))
+    b.m.call(b.sym('src/m4/dsp_meter.s', 'load_frame'), LINK, frame(b.m, {1: 10, LOAD_WORD: 0x0bad << 16 | 5}))    # not a reading
     for seq, (pin, pout) in enumerate(((0.25, 0.5), (0.75, 0.125)), 1):
         w = [io_meter.TAG << 24 | seq, f2u(pin), f2u(pout), 0, 0, 0]
         w[3] = w[0] ^ w[1] ^ w[2] ^ w[4] ^ w[5]
         b.m.call(b.sym(io_meter.MODULE, 'io_frame'), LINK, frame(b.m, dict(zip(range(io_meter.WORD, io_meter.WORD + 6), w))))
     assert b.status(status) == {'version': ee.VERSION, 'flags': ee.F_LOAD | ee.F_PEAKS | ee.F_SET, 'load': 39, 'input': 0.75,
-                                'output': 0.5, 'windows': 2}
+                                'output': 0.5, 'windows': 2, 'readings': 3}
 
 
 @pytest.mark.firmware

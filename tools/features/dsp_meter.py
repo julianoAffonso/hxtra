@@ -5,7 +5,6 @@ Global Settings > DSP Usage Display: Model Browser and Edit Blocks (On, Off) tur
 the Edit view's blocks; Total (Small, Large, Off) the corner's
 used/75: Small, the default, draws it in the meter's 3x5 digits at 2x, Large in the title's font, as before these settings,
 Off not at all, leaving the corner to the title."""
-import os
 import types
 
 import patch_menu as pm
@@ -23,6 +22,9 @@ SETTINGS = (
 )
 XL_SETTINGS = SETTINGS
 
+# The image widget's setVisible(widget, visible), an app veneer into the ROM's 0x10001e3c: ldr.w pc, [pc]; .word 0x10001e3d.
+# Setting a widget visible marks its node dirty ([node + 0x24] = 1, ROM 0x10003468) even when it already shows
+IMAGE_VISIBLE_STOCK = bytes.fromhex('5ff800f0 3d1e0010')
 EDIT_PAINT_LIT, EDIT_PAINT = 0x28d96da0, 0x28dc27f9     # the Edit view top half's paint function (block slots), as registered
 BROWSER_PAINT_LIT, BROWSER_PAINT = 0x28d96df0, 0x28dc4dd1   # the model browser's paint function, as registered
 XL_EDIT_PAINT_LIT, XL_EDIT_PAINT = 0x28d99a38, 0x28dc5939
@@ -31,6 +33,7 @@ NAMES_X_STOCK, NAMES_X_LABELLED = bytes([44, 0x23]), bytes([60, 0x23])     # roo
 
 STOMP = types.SimpleNamespace(dsp_ptr=0x28449e78, dsp_lock=0x28e07845, dsp_unlock=0x28e0785d,
                                         slot_model=0x2812c590, widget_lock=0x28e24971, widget_unlock=0x28e24ae9,
+                              image_visible=0x28e24a99,
                               browser_level=0x28df0281, browser_count=0x28e0edcd,
                               browser_item=0x28e01205, browser_cost=0x28e01d51,
                               browser_paint_lit=BROWSER_PAINT_LIT, browser_paint=BROWSER_PAINT,
@@ -40,6 +43,7 @@ STOMP = types.SimpleNamespace(dsp_ptr=0x28449e78, dsp_lock=0x28e07845, dsp_unloc
                                         text_visible=0x28e24bc9, text_erase=0x28e24c91, text_draw=0x28e24c31)
 XL = types.SimpleNamespace(dsp_ptr=0x2844c5e8, dsp_lock=0x28e0db89, dsp_unlock=0x28e0dba1,
                                     slot_model=0x2812d3cc, widget_lock=0x28e2ad41, widget_unlock=0x28e2adf1,
+                           image_visible=0,     # not looked up in the XL file: its numbers stay until each icon is next drawn
                            browser_level=0x28df62bd, browser_count=0x28e151f5,
                            browser_item=0x28e07325, browser_cost=0x28e07e71,
                            browser_paint_lit=0x28d99ab4, browser_paint=0x28dc7f11,
@@ -49,23 +53,12 @@ XL = types.SimpleNamespace(dsp_ptr=0x2844c5e8, dsp_lock=0x28e0db89, dsp_unlock=0
                                     text_visible=0x28e2ae89, text_erase=0x28e2aef1, text_draw=0x28e2ae39)
 
 
-def load_meter(profile, env=os.environ):
-    """HX_LOAD_METER=1 (HX Stomp, with HX_OVERLOAD_GUARD=1, whose DSP side sends it): the corner's total is the DSP's real load."""
-    return profile is STOMP and bool(env.get(LOAD_FLAG))
-
-
-def budget(profile, env=os.environ):
-    """Per cent of the DSP a preset's blocks may use: stock's 75, or real_costs' with HX_REAL_COSTS=1 (HX Stomp)."""
-    return real_costs.budget() if profile is STOMP and env.get(real_costs.FLAG) else 75
-
-
-def dsp_meter_inc(profile=STOMP, load=None, blocks_budget=None):
-    """dsp_meter.inc; load and blocks_budget as the environment gives them when left out."""
-    load = load_meter(profile) if load is None else load
-    blocks_budget = budget(profile) if blocks_budget is None else blocks_budget
+def dsp_meter_inc(profile=STOMP, load=False, blocks_budget=75):
+    """dsp_meter.inc: load, the corner's total is the DSP's real load; blocks_budget, the per cent of the DSP a preset's blocks
+    may use (stock's 75). apply() gives both from the build; nothing here reads the environment."""
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
         ('DSP_XL', int(profile is XL)),
-        ('DSP_LOAD', int(load)), ('LOAD_REDRAW', gr.STOMP.redraw),
+        ('DSP_LOAD', int(load)), ('REDRAW', gr.STOMP.redraw), ('IMAGE_VISIBLE', profile.image_visible),
         ('DSP_BUDGET', blocks_budget),
         ('DSP_PTR', profile.dsp_ptr), ('DSP_LOCK', profile.dsp_lock), ('DSP_UNLOCK', profile.dsp_unlock),
         ('SLOT_MODEL', profile.slot_model), ('WIDGET_LOCK', profile.widget_lock), ('WIDGET_UNLOCK', profile.widget_unlock),
@@ -79,15 +72,18 @@ def dsp_meter_inc(profile=STOMP, load=None, blocks_budget=None):
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
     load = profile is STOMP and bool(p.input(LOAD_FLAG))
-    if load and not os.environ.get('HX_OVERLOAD_GUARD'):
+    if load and 'overload_guard' not in p.values:       # the features this build has on, not the environment
         raise SystemExit(f'dsp_meter: {LOAD_FLAG} needs HX_OVERLOAD_GUARD=1, whose DSP code sends the load')
-    m = p.module('src/m4/dsp_meter.s', inc={'dsp_meter.inc': dsp_meter_inc(profile, load=load)})
+    budget = real_costs.of(p)[1] if profile is STOMP and 'real_costs' in p.values else 75
+    m = p.module('src/m4/dsp_meter.s', inc={'dsp_meter.inc': dsp_meter_inc(profile, load, budget)})
     if profile is XL:
         p.chain_ptr(XL_EDIT_PAINT_LIT, XL_EDIT_PAINT, after=m['dsp_paint_xl'])
         p.chain_ptr(profile.browser_paint_lit, profile.browser_paint, after=m['dsp_browser'])
         p.expect(profile.names_x, profile.names_x_stock, 'the XL model browser name list\'s x')
         p.put(profile.names_x, profile.names_x_labelled, 'the XL model browser name list\'s x')
         return
+    p.expect(profile.image_visible & ~1, IMAGE_VISIBLE_STOCK, "the image widget's setVisible")
+    p.expect(gr.STOMP.redraw & ~1, bytes.fromhex('70b5 0e4e 0546'), 'the repaint request')
     p.chain_ptr(EDIT_PAINT_LIT, EDIT_PAINT, after=m['dsp_paint'])
     if load:
         p.chain_ptr(gr.RX_CB_LIT, gr.RX_CB, before=m['load_frame'])

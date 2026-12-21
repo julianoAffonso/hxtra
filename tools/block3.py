@@ -53,6 +53,10 @@ ENTRY2_SHARED = 256         # what USB monitoring leaves out beside the Phones b
 # A feature whose code is smaller beside another's: {switch: the other's}. The Phones block's Level gain control function takes USB
 # monitoring's mode too, so USB monitoring leaves out its own (usb_monitor.asm's CTRL_80; tools/patch_usbmon.py).
 BESIDE = {'HX_USB_MONITOR': 'HX_PHONES_BLOCK'}
+# A feature whose code grows with an input of the build: {switch: the input}. The load meter's lines of overload_guard.asm
+# (tools/patch_overload.py). The functions below take the inputs that are on as opts, and never read the environment for them:
+# slots() and place() take them from the env they are given, which is the build's.
+OPTION = {'HX_OVERLOAD_GUARD': 'HX_LOAD_METER'}
 # Stock process code that no stock graph runs, of UNUSED_SHARC_PRIMS' 0x100 and of 0x105 and 0x104 back to back: nothing branches
 # into it or points at it but their registry rows (docs/research/sharc/registry.md). {switch: (PM address, instructions there,
 # their SHA-256 in the stock file)}: the feature's code section at that address goes there, not in the room.
@@ -72,16 +76,24 @@ def pm_at(n):
 
 
 @functools.lru_cache(maxsize=None)
-def size(flag, beside=False):
-    """(data words, instructions) of the feature's DSP code in the room; beside, with its BESIDE feature on too."""
+def size(flag, beside=False, option=False):
+    """(data words, instructions) of the feature's DSP code in the room; beside, with its BESIDE feature on too; option, with
+    its OPTION input on. Every argument that changes the answer is in the cache's key: none comes from the environment."""
     m = importlib.import_module(dict(FEATURES)[flag])
+    if flag in OPTION:
+        return m.dsp_size(meter=option)
     return m.dsp_size(True) if beside else m.dsp_size()
 
 
-def cost(flag, flags=()):
-    """The words the feature takes beside the features flags: its code in whole instruction pairs, its data in whole pairs' worth
-    (3 words)."""
-    n_dm, n_pm = size(flag, BESIDE.get(flag) in flags)
+def options(env=os.environ):
+    """The OPTION inputs the build env describes has on."""
+    return tuple(v for v in OPTION.values() if env.get(v))
+
+
+def cost(flag, flags=(), opts=()):
+    """The words the feature takes beside the features flags, with the inputs opts on: its code in whole instruction pairs, its
+    data in whole pairs' worth (3 words)."""
+    n_dm, n_pm = size(flag, BESIDE.get(flag) in flags, OPTION.get(flag) in opts)
     return 3 * -(-n_pm // 2) + 3 * -(-n_dm // 3)
 
 
@@ -140,14 +152,15 @@ def on(env=os.environ):
     return [f for f, _ in FEATURES if env.get(f)]
 
 
-def fits(slots, flags):
-    return sum(cost(f, flags) for f in flags) <= words(slots) and entry2(slots, flags) <= ENTRY2_MAX
+def fits(slots, flags, opts=()):
+    more = (opts,) if opts else ()       # a selection with no input on asks as before the inputs were arguments
+    return sum(cost(f, flags, *more) for f in flags) <= words(slots) and entry2(slots, flags, *more) <= ENTRY2_MAX
 
 
-def entry2(slots, flags):
-    """Entry 2's bytes in the build with `slots` NAM slots and the DSP features flags on."""
+def entry2(slots, flags, opts=()):
+    """Entry 2's bytes in the build with `slots` NAM slots, the DSP features flags and the inputs opts on."""
     shared = ENTRY2_SHARED * ({'HX_USB_MONITOR', 'HX_PHONES_BLOCK'} <= set(flags))
-    meter = ENTRY2_LOAD_METER * ('HX_OVERLOAD_GUARD' in flags and bool(os.environ.get('HX_LOAD_METER')))
+    meter = ENTRY2_LOAD_METER * ('HX_OVERLOAD_GUARD' in flags and OPTION['HX_OVERLOAD_GUARD'] in opts)
     return ENTRY2_BASE[slots] + sum(ENTRY2[f] for f in flags) - shared + meter
 
 
@@ -159,33 +172,33 @@ def entry2_worst():
 
 def slots(env=os.environ):
     """The NAM slot count of the build env describes: HX_NAM_SLOTS, else the most that leave room for the features on."""
-    want, raw = on(env), env.get(VAR)
-    need = sum(cost(f, want) for f in want)
+    want, raw, opts = on(env), env.get(VAR), options(env)
+    need = sum(cost(f, want, opts) for f in want)
     if raw:
         if raw not in [str(s) for s in SLOTS]:
             raise SystemExit(f'{VAR} is one of {", ".join(map(str, SLOTS))}, not {raw!r}')
         if need > words(int(raw)):
             raise SystemExit(f'{" + ".join(want)} take {need} words of Block 3; {raw} NAM slots leave {words(int(raw))}')
-        if not fits(int(raw), want):
-            raise SystemExit(f'{" + ".join(want)} take {entry2(int(raw), want) - ENTRY2_BASE[int(raw)]} bytes of Entry 2; '
+        if not fits(int(raw), want, opts):
+            raise SystemExit(f'{" + ".join(want)} take {entry2(int(raw), want, opts) - ENTRY2_BASE[int(raw)]} bytes of Entry 2; '
                              f'{raw} NAM slots leave {ENTRY2_MAX - ENTRY2_BASE[int(raw)]}')
         return int(raw)
     for s in SLOTS:
-        if fits(s, want):
+        if fits(s, want, opts):
             return s
     if need > words(0):
         raise SystemExit(f'{" + ".join(want)} take {need} words of Block 3, more than it has ({words(0)})')
-    raise SystemExit(f'{" + ".join(want)} take {entry2(0, want) - ENTRY2_BASE[0]} bytes of Entry 2, more than it has '
+    raise SystemExit(f'{" + ".join(want)} take {entry2(0, want, opts) - ENTRY2_BASE[0]} bytes of Entry 2, more than it has '
                      f'({ENTRY2_MAX - ENTRY2_BASE[0]})')
 
 
 def place(flag, env=os.environ):
     """(DM base, PM base) of the feature's DSP code in the build env describes, the feature on whether env has it or not."""
     env = {**env, flag: '1'}
-    s, flags = slots(env), on(env)
+    s, flags, opts = slots(env), on(env), options(env)
     lo, top = room(s)
     for f in flags:
-        n_dm, n_pm = size(f, BESIDE.get(f) in flags)
+        n_dm, n_pm = size(f, BESIDE.get(f) in flags, OPTION.get(f) in opts)
         pm = pm_at(top) - n_pm - (n_pm & 1)
         dm = nw(pm) - n_dm
         if dm < lo:
@@ -193,7 +206,7 @@ def place(flag, env=os.environ):
                              f'{dm:#x} < {lo:#x}')
         if f == flag:
             return dm, pm
-        top = top - cost(f, flags)
+        top = top - cost(f, flags, opts)
     raise KeyError(flag)
 
 

@@ -79,6 +79,18 @@ def kernel(unit, slots=3):
     return KERNEL[unit] + ([] if slots == 3 else ["--slots", str(slots)])
 
 
+def unit_flags(unit, env):
+    """The DSP switches of env the unit cannot have, before any step runs: the I/O meters are left out of an HX Stomp XL
+    build (as the setup page builds it), and the overload guard, which only a checkout asks for there, is refused."""
+    if unit == "HX_Stomp":
+        return
+    if env.pop("HX_IO_METER", None):
+        print("HX_IO_METER: the I/O meters are HX Stomp only, left out")
+    for flag in ("HX_OVERLOAD_GUARD", "HX_DIST_XOVER"):
+        if env.get(flag):
+            sys.exit(f"build.py: {flag} is not ported to the HX Stomp XL")
+
+
 def run(*args):
     print("$ " + " ".join(args[1:] if args[0] == sys.executable else args), flush=True)
     r = subprocess.run(list(args), cwd=HERE, capture_output=True, text=True)
@@ -99,8 +111,7 @@ def main():
         sys.exit(f"{stock}: MD5 {md5}, not stock HX Stomp or HX Stomp XL 3.80.0 firmware.")
     unit = STOCK_MD5[md5]
     print(f"stock firmware: {unit.replace('_', ' ')} 3.80.0")
-    if unit != "HX_Stomp" and os.environ.pop("HX_IO_METER", None):
-        print("HX_IO_METER: the I/O meters are HX Stomp only, left out")
+    unit_flags(unit, os.environ)
     splash = os.path.abspath(argv[argv.index("--splash") + 1]) if "--splash" in argv else None
     splash_text = argv[argv.index("--splash-text") + 1] if "--splash-text" in argv else None
     splash_fit = argv[argv.index("--splash-fit") + 1] if "--splash-fit" in argv else "fill"
@@ -124,6 +135,10 @@ def main():
 
     sys.path.insert(0, os.path.join(HERE, "tools"))
     import block3
+    import patch_overload
+    dsp_wait = patch_overload.check_build()     # refuses a load probe whose two sides the flags do not both build
+    if dsp_wait:
+        print(f"the audio task's wait: src/sharc/{dsp_wait}")
     slots = block3.slots()
     print(f"NAM slots: {slots}")
     if slots:
@@ -170,8 +185,6 @@ def main():
         run(py, "tools/patch_usbmon.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_DIST_XOVER"):
-        if unit != "HX_Stomp":
-            sys.exit("build.py: HX_DIST_XOVER is not ported to the HX Stomp XL")
         # after every step that adds a model, before patch_comp: its knobs live in the tails those steps rebuild
         run(py, "tools/patch_dist.py", image, titled)
         os.replace(titled, image)
@@ -188,8 +201,6 @@ def main():
         run(py, "tools/patch_iometer.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_OVERLOAD_GUARD"):
-        if unit != "HX_Stomp":
-            sys.exit("build.py: HX_OVERLOAD_GUARD is not ported to the HX Stomp XL")
         run(py, "tools/patch_overload.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_GR"):

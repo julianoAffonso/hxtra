@@ -31,6 +31,19 @@ XL = types.SimpleNamespace(register_all_call=0x28d99780, register_all=0x28e1ca44
                            queue=0x281f5e28, called=(0x28e1ca18, 0x28e1f62c, 0x28e1bf58, 0x28dbba24, 0x28dbcbd8, 0x28e2aee0))
 
 
+def command_inc(feature):
+    """usb.inc for an HX Stomp module that adds one editor command with no parameter (src/m4/usb_command.inc's USB_REGISTER):
+    CMD, and the editor's registration, its check of a command with no parameter and its sender."""
+    names = ('REGISTER', 'NO_PARAMS', 'SEND')
+    return usb_commands.inc(feature) + ''.join(f'.equ {n}, {a | 1:#x}\n' for n, a in zip(names, STOMP.called))
+
+
+def expect_command_calls(p):
+    """Fails the build unless the three calls command_inc() names are the stock ones."""
+    for va, stock, what in CALLED[:3]:
+        p.expect(va, bytes.fromhex(stock), what)
+
+
 def input_inc(profile):
     names = ('REGISTER', 'NO_PARAMS', 'SEND', 'PUT', 'ROOM', 'SLEEP')
     return usb_commands.inc('usb_input') + ''.join(f'.equ {name}, {address | 1:#x}\n' for name, address in zip(names, profile.called)) \
