@@ -15,6 +15,7 @@
 @ Position independent, assembled by tools/m4asm.py.
 .syntax unified
 .thumb
+.include "dsp_frame.inc"            @ DSP_FRAME_WORD
 
 .equ TAG, 0x0f5a                    @ word 252's high half (overload_guard.asm's TAG)
 .equ MAGIC, 0xf00dface              @ word 0, 0xFACEF00D halfword-swapped: the stock callback drops a frame without it
@@ -56,23 +57,7 @@
 @ notice_frame(link, frame): before the DSP stream's receive callback (0x28da6134)
 .thumb_func
 notice_frame:
-    ldr.w r2, [r1, #4 * WORD]
-    ror.w r2, r2, #16
-    lsrs r3, r2, #16
-    movw r12, #TAG
-    cmp r3, r12
-    it ne
-    bxne lr
-    ldr r3, [r1, #4]
-    lsrs r3, r3, #16                @ word 1's low half: the messages' words, from word 2
-    cmp r3, #WORD - 2
-    it hi
-    bxhi lr
-    ldr r3, [r1]
-    ldr r0, =MAGIC
-    cmp r3, r0
-    it ne
-    bxne lr
+    DSP_FRAME_WORD WORD, TAG, MAGIC
     uxth r2, r2
     orr r2, r2, #0x10000
     adr.w r0, nt_data

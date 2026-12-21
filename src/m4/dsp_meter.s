@@ -11,6 +11,7 @@
 .thumb
 .include "hxtra.inc"
 .include "dsp_meter.inc"
+.include "dsp_frame.inc"            @ DSP_FRAME_WORD
 .equ METER_NO_BLOCKS, 1             @ read_settings' r0: Edit Blocks Off
 .equ METER_NO_BROWSER, 2            @ Model Browser Off
 .equ TOTAL_SMALL, 0                 @ DSP > Total
@@ -36,23 +37,7 @@
 @ from another reading, the UI is asked to repaint, at most once in LOAD_HOLD readings and once for each paint.
 .thumb_func
 load_frame:
-    ldr.w r2, [r1, #4 * LOAD_WORD]
-    ror.w r2, r2, #16
-    lsrs r3, r2, #16
-    movw r12, #LOAD_TAG
-    cmp r3, r12
-    it ne
-    bxne lr
-    ldr r3, [r1, #4]
-    lsrs r3, r3, #16                @ word 1's low half: the messages' words, from word 2
-    cmp r3, #LOAD_WORD - 2
-    it hi
-    bxhi lr
-    ldr r3, [r1]
-    ldr r0, =LOAD_MAGIC
-    cmp r3, r0
-    it ne
-    bxne lr
+    DSP_FRAME_WORD LOAD_WORD, LOAD_TAG, LOAD_MAGIC
     uxth r2, r2
     cmp r2, #100
     it hi

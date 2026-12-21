@@ -23,7 +23,7 @@ CMD = usb_commands.by_feature()['edit_log']
 
 class Log:
     def __init__(self, m4emu):
-        code, self.sym = m4emu.assemble('src/m4/edit_log.s', MODS, IDS, inc={'usb.inc': el.log_inc()})
+        code, self.sym = m4emu.assemble('src/m4/edit_log.s', MODS, IDS, inc={'usb.inc': ui.command_inc('edit_log')})
         self.m = m = m4emu.M4(code, CODE)
         self.sent, self.registered = [], []
         m.stub(SEND, self.send)

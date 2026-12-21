@@ -11,6 +11,7 @@ import csv
 import os
 import struct
 
+import patch_amp as pa
 from features import Input
 
 FLAG = 'HX_REAL_COSTS'
@@ -41,8 +42,7 @@ TRUST = 0.7                         # a model measured at rest under this share 
 LOADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'model_loads.csv')
 
 
-def movw(rd, imm):
-    return struct.pack('<HH', 0xf240 | (imm >> 11 & 1) << 10 | imm >> 12, (imm >> 8 & 7) << 12 | rd << 8 | imm & 0xff)
+movw = pa._encode_thumb_movw        # (rd, imm16)
 
 
 def addw(rd, rn, imm):
@@ -109,7 +109,6 @@ def priced(rows, want):
 
 
 def apply(p):
-    import patch_amp as pa
     fixed, _ = of(p)
     p.expect(LIMIT_AT, movw(0, STOCK_LIMIT), 'the DSP limit')
     p.put(LIMIT_AT, movw(0, LIMIT), 'the DSP limit')

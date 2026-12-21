@@ -8,6 +8,8 @@
 .syntax unified
 .thumb
 .include "usb.inc"                  @ CMD, REGISTER, NO_PARAMS, SEND
+.include "usb_command.inc"          @ USB_REGISTER
+.include "dsp_frame.inc"            @ DSP_FRAME_WORD
 
 .equ TAG, 0x10ad                    @ word WORD's high half (dsp_probe.asm's TAG)
 .equ MAGIC, 0xf00dface              @ word 0, 0xFACEF00D halfword-swapped
@@ -16,21 +18,8 @@
 
 .thumb_func
 probe_register:                     @ after the editor registers its commands at boot: CMD too
-    push {r4, lr}
-    sub sp, #16
     adr.w r0, probe_cmd
-    orr r0, r0, #1
-    ldr r1, =NO_PARAMS
-    movs r2, #0
-    str r0, [sp, #4]
-    str r1, [sp, #8]
-    str r2, [sp, #12]
-    movs r0, #CMD
-    add r1, sp, #4
-    ldr r3, =REGISTER
-    blx r3
-    add sp, #16
-    pop {r4, pc}
+    USB_REGISTER
 
 .thumb_func
 probe_cmd:                          @ r0 the stream, r1 the request {its bytes, their count, the parameter's offset, seq}
@@ -49,23 +38,7 @@ probe_cmd:                          @ r0 the stream, r1 the request {its bytes, 
 @ probe_frame(link, frame): before the DSP stream's receive callback (0x28da6134)
 .thumb_func
 probe_frame:
-    ldr.w r2, [r1, #4 * WORD]
-    ror.w r2, r2, #16
-    lsrs r3, r2, #16
-    movw r12, #TAG
-    cmp r3, r12
-    it ne
-    bxne lr
-    ldr r3, [r1, #4]
-    lsrs r3, r3, #16                @ word 1's low half: the messages' words, from word 2
-    cmp r3, #WORD - 2
-    it hi
-    bxhi lr
-    ldr r3, [r1]
-    ldr r0, =MAGIC
-    cmp r3, r0
-    it ne
-    bxne lr
+    DSP_FRAME_WORD WORD, TAG, MAGIC
     adr.w r0, pb_reply
     ldr.w r2, [r1, #4 * (WORD + 1)]
     ror.w r2, r2, #16

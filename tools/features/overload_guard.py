@@ -6,14 +6,14 @@ The DSP side (tools/patch_overload.py, src/sharc/overload_guard.asm) gives an au
 task are owed time and the link task has messages from the M4 to take, so a write gets through the link, and counts the blocks in frame word 252. src/m4/overload_guard.s reads
 that count before the DSP stream's receive callback, and the 100 Hz tick before the UI events' post: a rise of 5 or more in half a
 second shows the stock Alert view once, and again only after 5 s without one (docs/research/features/overload-guard.md)."""
-from features import gr
+from features import gr, screen_mirror
 
 FLAG = 'HX_OVERLOAD_GUARD'
 STOMP_ONLY = True                   # left out of HX Stomp XL builds: its audio task's wait and Alert view are not looked up
 MODULE = 'src/m4/overload_guard.s'
 
 RX_CB_LIT, RX_CB = gr.RX_CB_LIT, gr.RX_CB
-POST, POST_STOCK = 0x28db8830, bytes.fromhex('f8b5 0446')   # (event): every UI event to its listeners; push {r3-r7,lr}; mov r4,r0
+POST, POST_STOCK = screen_mirror.POST, screen_mirror.POST_STOCK     # (event): every UI event to its listeners
 # The Alert view's calls and fields the module reads (stock "DSP Bypass!"): (address, first bytes, what)
 ALERT = ((0x28d960b4, '0048 7047 7440 1228', "the Alert view's object (0x28124074)"),
          (0x28dcf7ac, 'f8b5 0446 00f1 7807', "the Alert view's text: line 1's widget at +0x78, whose first word is the string"),

@@ -14,8 +14,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'sharc'), os.path.join(ROOT, 'tools', 'features'),
-                os.path.join(ROOT, 'tests')]
+sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'sharc'), os.path.join(ROOT, 'tools', 'features')]
 import hx_ctl
 import hx_probe
 import patch_amp as pa
@@ -28,9 +27,7 @@ def models():
     """[(preset_id, declared cost, internal name)] of the stock Static Model Table, by preset_id."""
     l6, _ = pa.load_l6ia_from_any(os.environ['HX_STOMP_HXF'])
     ents = pa.l6ia.parse(l6)
-    e0 = bytearray(pa.get_entry_swapped(l6, 0)) if hasattr(pa, 'get_entry_swapped') else None
-    from firmware import stock_e0
-    e0 = bytearray(stock_e0())
+    e0 = bytearray(pa.get_entry_swapped(l6, 0))
     segs = pa._parse_e0_segments(e0)
     A = pa.e0_device(segs)
 

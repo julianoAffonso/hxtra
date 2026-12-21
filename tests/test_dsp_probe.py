@@ -165,7 +165,7 @@ def swapped(w):
 
 class Probe:
     def __init__(self, m4emu):
-        code, self.sym = m4emu.assemble('src/m4/dsp_probe.s', MODS, IDS, inc={'usb.inc': dp.probe_inc()})
+        code, self.sym = m4emu.assemble('src/m4/dsp_probe.s', MODS, IDS, inc={'usb.inc': ui.command_inc('dsp_probe')})
         self.m = m = m4emu.M4(code, CODE)
         self.sent = []
         m.stub(SEND, self.send)

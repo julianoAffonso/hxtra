@@ -11,6 +11,7 @@
 .syntax unified
 .thumb
 .include "usb.inc"                  @ CMD, REGISTER, NO_PARAMS, SEND
+.include "usb_command.inc"          @ USB_REGISTER
 .include "extras.inc"               @ EE_VIRT, EE_LOAD, EE_IO and the addresses they need; ERROR_REPLY, SET_STOCK; EE_HOOKS
 
 .equ INT, 2                         @ a setting value's type, as the stock parser 0x28de8ff4 leaves it at request + 0x14
@@ -23,21 +24,8 @@
 
 .thumb_func
 ee_register:                        @ after the editor registers its commands at boot: CMD too
-    push {r4, lr}
-    sub sp, #16
     adr.w r0, ee_status
-    orr r0, r0, #1
-    ldr r1, =NO_PARAMS
-    movs r2, #0
-    str r0, [sp, #4]
-    str r1, [sp, #8]
-    str r2, [sp, #12]
-    movs r0, #CMD
-    add r1, sp, #4
-    ldr r3, =REGISTER
-    blx r3
-    add sp, #16
-    pop {r4, pc}
+    USB_REGISTER
 
 .thumb_func
 ee_status:                          @ r0 the stream, r1 the request {its bytes, their count, the parameter's offset, seq}

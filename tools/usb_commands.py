@@ -28,8 +28,8 @@ def by_feature():
 
 
 def inc(feature):
-    """usb.inc for a feature's M4 code: its command as CMD."""
-    return f'.equ CMD, {by_feature()[feature]:#x}\n'
+    """usb.inc for a feature's M4 code: its command as CMD, and how many command numbers there are."""
+    return f'.equ CMD, {by_feature()[feature]:#x}\n.equ EDITOR_COMMANDS, {COUNT:#x}\n'
 
 
 def registered(read, branch_target, register=REGISTER):
