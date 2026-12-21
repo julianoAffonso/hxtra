@@ -28,7 +28,7 @@ var STOCK_MD5 = {
   "329e3a26d60d3de1988b6785fa833ee1": "HX_Stomp_XL",
 };
 var BUILT_MD5 = {
-  "HX_Stomp": "79cf37b4ebd927b5580d762c320963f8",
+  "HX_Stomp": "8d921bc3f300a55937a8117d60ca6b57",
 };
 
 // build.py's KERNEL, STEPS and E3_MAX (tests/test_web_build.py keeps them equal): the kernel
@@ -75,6 +75,7 @@ var SOURCES = [
   "tools/patch_usbmon.py",
   "tools/patch_diblend.py",
   "tools/patch_iometer.py",
+  "tools/patch_overload.py",
   "tools/patch_comp.py",
   "tools/patch_dist.py",
   "tools/patch_autogain.py",
@@ -102,6 +103,7 @@ var SOURCES = [
   "tools/features/fx_gate.py",
   "tools/features/gate_sidechain.py",
   "tools/features/gr.py",
+  "tools/features/hang_guard.py",
   "tools/features/hold_sustain.py",
   "tools/features/io_meter.py",
   "tools/features/label_color.py",
@@ -111,8 +113,10 @@ var SOURCES = [
   "tools/features/midi_block.py",
   "tools/features/more_blocks.py",
   "tools/features/more_snapshots.py",
+  "tools/features/overload_guard.py",
   "tools/features/phones_block.py",
   "tools/features/preset_color.py",
+  "tools/features/real_costs.py",
   "tools/features/real_names.py",
   "tools/features/save_fix.py",
   "tools/features/screen_mirror.py",
@@ -158,6 +162,7 @@ var SOURCES = [
   "src/m4/more_snapshots.s",
   "src/m4/more_snapshots_xl.s",
   "src/m4/numbox.s",
+  "src/m4/overload_guard.s",
   "src/m4/page_mode_xl.s",
   "src/m4/phones_block.s",
   "src/m4/preset_color.s",
@@ -186,6 +191,7 @@ var SOURCES = [
   "src/sharc/dist_xover.asm",
   "src/sharc/di_blend.asm",
   "src/sharc/io_meter.asm",
+  "src/sharc/overload_guard.asm",
 ];
 // The release's M4 code for the features (tools/m4cache.py); a page from a checkout has none, and offers no features.
 var CACHE = { HX_Stomp: "m4cache.json", HX_Stomp_XL: "m4cache-xl.json" };
@@ -425,6 +431,11 @@ async function build(stock, flags, slots, requestedUnit) {
       step(5, "Adding the kernel to the DSP program…",
            ["tools/patch_iometer.py", "build/nam_lite.l6ia", "build/nam_lite_iometer.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_iometer.l6ia", "/repo/build/nam_lite.l6ia");
+    }
+    if (flags.indexOf("HX_OVERLOAD_GUARD") >= 0) {
+      step(5, "Adding the overload guard to the DSP program…",
+           ["tools/patch_overload.py", "build/nam_lite.l6ia", "build/nam_lite_overload.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_overload.l6ia", "/repo/build/nam_lite.l6ia");
     }
     if (flags.indexOf("HX_GR") >= 0) {
       // last, as in build.py: every step that adds a model rebuilds the tails its knobs live in
