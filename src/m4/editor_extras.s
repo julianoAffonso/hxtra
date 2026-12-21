@@ -191,8 +191,8 @@ ee_virtual:
     blt 8f
     cbz r7, 2f
     blx r7                          @ the feature, as after a knob turn
-2:  movs r0, #1                     @ a repaint of the view showing, as the paints read the settings: lists B and A
-    movs r1, #1
+2:  movs r0, #1                     @ a repaint of the view showing, as the paints read the settings: lists B and A, as a
+    movs r1, #1                     @ setting may show in either (Home and the Edit view's bottom half are list A's)
     ldr r12, =REDRAW
     blx r12
 3:  movs r0, #1

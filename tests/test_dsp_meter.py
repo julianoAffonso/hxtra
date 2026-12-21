@@ -11,7 +11,7 @@ import patch_amp as pa
 import patch_menu as pm
 import setting_ids
 from features import dsp_meter, gr
-from firmware import branch_target, built, built_e0, reader
+from firmware import branch_target, built, built_e0, reader, stock_e0
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -845,7 +845,7 @@ class LoadMeter(Meter):
         self.m.u32(FRAME + 4 * LOAD_WORD, swapped((tag << 16) | (idle & 0xffff)))
         self.m.call(CODE + self.sym['load_frame'], LINK, FRAME)
         asked = self.m.calls(REDRAW)
-        assert all(regs[:2] == (1, 1) for regs in asked), 'both paint lists, list B for the total'
+        assert all(regs[:2] == (1, 0) for regs in asked), 'list B alone, where the total is drawn'
         return bool(asked)
 
 
@@ -898,3 +898,27 @@ def test_the_small_total_draws_the_per_cent_glyph(load):
     load.frame(61)
     cells = load.paint().texts(WHITE)
     assert len(cells) == 1 and len(cells[0][0]) == 3 and cells[0][0][:2] == '39'
+
+
+FLAG_B, FLAG_A = 0x281f3728, 0x281f371c         # the paint lists' flags the UI loop reads and clears
+REDRAW_LOCK, REDRAW_UNLOCK, REDRAW_SIGNAL = 0x28e249a0, 0x28e24a30, 0x28e24960
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('had_b', [0, 1])
+@pytest.mark.parametrize('had_a', [0, 1])
+def test_the_stock_repaint_request_ors_its_arguments_into_the_flags(m4emu, had_b, had_a):
+    """The stock 0x28db8508 run in unicorn: load_frame's (1, 0) sets list B's flag and leaves list A's as it was, so it drops no
+    repaint of list A already asked for; (0, 0) changes neither."""
+    e0 = stock_e0()
+    read = reader(e0)
+    assert read(REDRAW + 0x12, 2) == bytes.fromhex('1d43') and read(REDRAW + 0x20, 2) == bytes.fromhex('1443')   # orrs r5, r3; orrs r4, r2
+    assert struct.unpack('<2I', read(REDRAW + 0x40, 8)) == (FLAG_B, FLAG_A)
+    hdr, poff, slen, va, _ = pa._parse_e0_segments(e0)[6]
+    m = m4emu.M4(e0[poff:poff + slen], va)
+    for fn in (REDRAW_LOCK, REDRAW_UNLOCK, REDRAW_SIGNAL):
+        m.stub(fn)
+    for b, a in ((0, 0), (1, 0)):
+        m.u8(FLAG_B, had_b), m.u8(FLAG_A, had_a)
+        m.call(REDRAW, b, a)
+        assert (m.read(FLAG_B, 1)[0], m.read(FLAG_A, 1)[0]) == (had_b | b, had_a)

@@ -79,7 +79,7 @@ load_frame:
     str r3, [r0, #8]
     push {r4, lr}
     movs r0, #1                     @ list B: the Edit view's top half and the model browser, where the total is drawn
-    movs r1, #1                     @ and list A, as the argument is stored, not ORed in: a 0 would drop a repaint already asked for
+    movs r1, #0                     @ list A as it is: each argument is ORed into its list's flag (0x28db851a, 0x28db8528)
     ldr r3, =LOAD_REDRAW
     blx r3
     pop {r4, pc}
