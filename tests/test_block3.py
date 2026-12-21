@@ -309,17 +309,63 @@ def test_resource_limits_states_entry2s_room():
 # slots leave), every one but the I/O meters and the overload guard beside 1 (with the guard 84 B more Entry 2 than 1 slot
 # leaves), the I/O meters and the guard beside every other but the Phones block at 1 (with it they need 1,684 B more), and the
 # worst case
+# The build its owner runs: its Entry 2 bytes, and its Static Model Table (owners_table)
+OWNER = ('HX_NAM_SLOTS=2 HX_OVERLOAD_GUARD HX_DSP_METER HX_LOAD_METER HX_REAL_COSTS HX_MORE_BLOCKS HX_FX_GATE HX_GATE_SC '
+         'HX_REAL_NAMES HX_LONG_PRESS HX_VOLUME_OFF HX_EDIT_KEEP HX_IO_METER HX_EDITOR_EXTRAS')
 ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
                  + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK"))}']
-                 + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
+                 + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}', OWNER])
+
+
+def owners_table(stdout, hxf):
+    """The owner's build prices its models as meant: NAM A2 Lite, on Xenomorph Fuzz Mono's preset ID 555, keeps the cost
+    build.py gives it; every other measured model costs its measured load; the FX Loop gate's and Gate Sidechain's models
+    cost their measured load plus the gate's or the sidechain's addition; the limit is 9500 over a fixed part of 1900."""
+    import csv
+    import re
+    import struct
+    import patch_amp as pa
+    import patch_gate
+    import patch_sidechain
+    from features import real_costs as rc
+    from firmware import reader, stock_e0
+
+    def table(e0):
+        read = reader(e0)
+        A = pa.e0_device(pa._parse_e0_segments(e0))
+        base = struct.unpack('<I', read(A.TAB1_BASE_PTRS[0], 4))[0]
+        _, count = pa._decode_thumb_movw(read(A.TAB1_CNT_INSN, 4))
+        return {pid: cost for _, pid, _, cost in (struct.unpack('<IHHI', read(base + 12 * k, 12)) for k in range(count))}
+    e0 = pa.get_entry_swapped(pa.load_l6ia_from_any(str(hxf))[0], 0)
+    stock, new, read = table(stock_e0()), table(e0), reader(e0)
+    assert "the audio task's wait: src/sharc/overload_guard.asm" in stdout
+    assert '[+] real costs: fixed part 1900, limit 9500, 706 models at their measured load' in stdout
+    assert read(rc.LIMIT_AT, 4) == rc.movw(0, 9500) == rc.movw(0, rc.LIMIT)
+    assert read(rc.BASE_AT[0], 4) == rc.movw(3, 1900) and read(rc.BASE_AT[1], 4) == rc.addw(3, 3, 1900)
+    assert stock[555] == 1000 and new[555] == 2275, 'NAM A2 Lite, not Xenomorph Fuzz Mono at its measure'
+    want = rc.loads()
+    base = {pid: want[pid][1] if pid in want else cost for pid, cost in stock.items() if pid != 555}
+    assert all(new[pid] >= cost for pid, cost in base.items())
+    added = {pid: new[pid] - cost for pid, cost in base.items() if new[pid] != cost}
+    said = re.findall(r'^\[\+\] (HD2_\w+): .* to (\d) (reader|core)\(s\), DSP cost (\d+) -> (\d+)$', stdout, re.M)
+    assert [name for name, *_ in said] == list(patch_gate.MODELS) + list(patch_sidechain.MODELS)
+    for name, n, what, before, after in said:       # each addition is the gate's a reader or the sidechain's a core
+        assert int(after) - int(before) == int(n) * (patch_gate.GATE_COST if what == 'reader' else patch_sidechain.SC_COST)
+    assert sorted((base[pid], new[pid]) for pid in added) == sorted((int(b), int(a)) for _, _, _, b, a in said)
+    measured = {123: 'HD2_GateNoiseGateMono', 128: 'HD2_GateNoiseGateStereo', 141: 'HD2_FXLoopMono1'}
+    for pid, name in measured.items():              # the three of them with a measure: the addition is on the measured load
+        before, after = next((int(b), int(a)) for n, _, _, b, a in said if n == name)
+        assert (base[pid], new[pid]) == (before, after) and before == want[pid][1] != stock[pid]
 
 
 @pytest.mark.firmware
 @pytest.mark.parametrize('flags', ENTRY2_BUILDS)
 def test_entry2_build(tmp_path, flags):
-    _, out = build(tmp_path, flags)
+    stdout, out = build(tmp_path, flags)
+    if flags == OWNER:
+        owners_table(stdout, out)
     got, want = entry2_of(out, flags)
     print(f'Entry 2: {got} bytes, {block3.ENTRY2_MAX - got} left')
     on = flags.split()[1:]
