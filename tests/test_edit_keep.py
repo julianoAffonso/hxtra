@@ -8,7 +8,7 @@ import features
 import patch_menu as pm
 import setting_ids
 from features import edit_keep as ek
-from firmware import menu_entry0, stock_e0
+from firmware import built, menu_entry0, reader, stock_e0
 
 pytestmark = pytest.mark.firmware
 
@@ -16,7 +16,7 @@ MODS = features.load()
 IDS = setting_ids.by_name()
 
 CODE, RECORD, KIND, MODEL = 0x28e60000, 0x28600000, 0x28610000, 0x28449000
-CONTEXT, BLOCK_INFO, PARAM_READ, MEMSET = 0x28d92a98, 0x28e0fe94, 0x28e11338, 0x28e24b78
+CONTEXT, BLOCK_INFO, PARAM_READ, MEMSET = (va for _, va, _, _ in ek.CALLED)     # written in the feature only
 FLOAT, BOOL = 3, 1
 FX_LOOP, NOISE_GATE = 141, 123
 
@@ -34,7 +34,7 @@ class Keep:
     """edit_keep.s with the block model stubbed: blocks is {position: (preset ID, the first list's values)}."""
 
     def __init__(self, m4emu, blocks):
-        code, self.sym = m4emu.assemble('src/m4/edit_keep.s', MODS, IDS)
+        code, self.sym = m4emu.assemble('src/m4/edit_keep.s', MODS, IDS, inc=ek.keep_inc())
         self.m = m = m4emu.M4(code, CODE)
         self.blocks = blocks
         m.stub(CONTEXT, lambda m: m.reg('r0', 0x1234))
@@ -180,3 +180,28 @@ def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
     m = modules[ek.MODULE]
     assert seen[ek.REBUILD_CALL] == ('bl', ek.REBUILD, [m['ek_arm']], [m['ek_disarm']])
     assert seen[ek.APPLY] == ('entry', ek.APPLY_STOCK, [m['ek_apply']], [])
+
+
+def test_the_called_functions_are_written_once_with_their_stock_bytes():
+    """The module has no address of its own: keep.inc carries the feature's CALLED, each with bytes the build asserts."""
+    import os
+    import re
+    src = open(os.path.join(pm.ROOT, ek.MODULE)).read()
+    assert '.include "keep.inc"' in src and not re.search(r'^\.equ \w+, 0x(28|10)[0-9a-f]{6}\b', src, re.M)
+    assert [n for n, _, _, _ in ek.CALLED] == ['CONTEXT', 'BLOCK_INFO', 'PARAM_READ', 'MEMSET']
+    assert ek.keep_inc()['keep.inc'].splitlines()[1:] == [f'.equ {n}, {va | 1:#x}' for n, va, _, _ in ek.CALLED]
+    assert all(stock for _, _, stock, _ in ek.CALLED)
+    assert {n: stock.replace(' ', '') for n, _, stock, _ in ek.CALLED} == {
+        'CONTEXT': '7cf074b8', 'BLOCK_INFO': 'f0b5064697b0', 'PARAM_READ': '2de9f04385b0', 'MEMSET': '5ff800f029130010'}
+
+
+@pytest.mark.firmware
+def test_the_stock_file_has_those_bytes_and_a_build_without_them_stops(monkeypatch):
+    read = reader(stock_e0())
+    for _, va, stock, _ in ek.CALLED:
+        assert read(va, len(bytes.fromhex(stock))) == bytes.fromhex(stock)
+    for k, (name, va, stock, what) in enumerate(ek.CALLED):
+        wrong = ek.CALLED[:k] + ((name, va, 'ffff' + stock.replace(' ', '')[4:], what),) + ek.CALLED[k + 1:]
+        monkeypatch.setattr(ek, 'CALLED', wrong)
+        with pytest.raises(SystemExit, match='is not at its stock address'):
+            built({ek.FLAG: '1'})

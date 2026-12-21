@@ -35,7 +35,9 @@ What this does not serve: anything the DSP's lower tasks send of their own accor
 
 Reading the M4's incoming frames instead: a block given away when a frame's header (word 1, the payload's length in its low half) had a length, first for 64 more blocks, then latched until nobody else was ready. Both stopped answering in the recipe below where the code before this change did not (the first at the 8-block write, the second at the 7-block one). The incoming frames do arrive with no task running (the set-up at `0x175ec1..0x175f92` chains two TCBs each way in a ring), but no payload was seen in their headers while a write waited.
 
-### On a unit [2026-12-20, HX Stomp, RAM run, with the DSP meter]
+#The Alert view's four calls are written once, in `tools/features/overload_guard.py` `ALERT`, which gives the module their addresses as `guard.inc` and asserts each one's first bytes [verified offline, `tests/test_overload_notice.py`].
+
+## On a unit [2026-12-20, HX Stomp, RAM run, with the DSP meter]
 
 Presets written to the edit buffer over USB (`hx_ctl.py load-preset`, and `set_preset_blob` for the timed runs), all blocks on path A: 2x Spring, 2x '63 Spring (4 blocks), + 10 Band Graphic, + Kinky Boost stereo (6), + Kinky Boost stereo (7), + Hard Gate (8). The loads are the ones the note above measured for the same steps: about 91%, 93%, 103%, 109% and 115%. No load or audio was measured in these runs.
 

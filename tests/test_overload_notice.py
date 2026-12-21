@@ -4,13 +4,14 @@ import pytest
 
 import features
 import setting_ids
+from features import overload_guard as og
 
 MODS = features.load()
 IDS = setting_ids.by_name()
 
 CODE, FRAME, EVENT, LINK = 0x28e60000, 0x28600000, 0x28610000, 0x281e1030
 APP_UP, VIEW, REQUESTS = 0x28128a6d, 0x28128260, 0x2812d27c
-ALERT, ALERT_TEXT, ALERT_TIME, ALERT_SHOW = 0x28d960b4, 0x28dcf7ac, 0x28dcf7ec, 0x28d96448
+ALERT, ALERT_TEXT, ALERT_TIME, ALERT_SHOW = (va for _, va, _, _ in og.ALERT)    # written in the feature only
 OBJ = 0x28124074
 CLOCK, LINE1, LEFT = 0x10081008, OBJ + 0x78, OBJ + 0x128      # the SysTick count (10 us); the alert's line-1 string; its ticks left
 MAGIC = 0xf00dface                  # word 0 as the M4 reads it
@@ -24,7 +25,7 @@ def swapped(w):
 
 class Notice:
     def __init__(self, m4emu):
-        code, self.sym = m4emu.assemble('src/m4/overload_guard.s', MODS, IDS)
+        code, self.sym = m4emu.assemble('src/m4/overload_guard.s', MODS, IDS, inc=og.guard_inc())
         self.m = m4emu.M4(code, CODE)
         self.m.map(0x10080000, 0x10000)
         self.m.stub(ALERT, lambda m: m.reg('r0', OBJ))
@@ -217,3 +218,28 @@ def test_the_clock_wraps(m4emu):
     n.window(0)
     show(n)
     assert 198 <= up_for(n, burst=100) <= 201
+
+
+def test_the_alert_views_calls_are_written_once_with_their_stock_bytes():
+    """The module has no function address of its own: guard.inc carries the feature's ALERT, each with bytes the build asserts."""
+    import os
+    import re
+    import patch_menu as pm
+    src = open(os.path.join(pm.ROOT, og.MODULE)).read()
+    assert '.include "guard.inc"' in src and not re.search(r'^\.equ ALERT\w*, 0x28', src, re.M)
+    assert [n for n, _, _, _ in og.ALERT] == ['ALERT', 'ALERT_TEXT', 'ALERT_TIME', 'ALERT_SHOW']
+    assert og.guard_inc()['guard.inc'].splitlines()[1:] == [f'.equ {n}, {va:#x}' for n, va, _, _ in og.ALERT]
+    assert all(len(bytes.fromhex(stock)) >= 6 for _, _, stock, _ in og.ALERT)
+
+
+@pytest.mark.firmware
+def test_the_stock_file_has_the_alert_views_bytes_and_a_build_without_them_stops(monkeypatch):
+    from firmware import built, reader, stock_e0
+    read = reader(stock_e0())
+    for _, va, stock, _ in og.ALERT:
+        assert read(va, len(bytes.fromhex(stock))) == bytes.fromhex(stock)
+    for k, (name, va, stock, what) in enumerate(og.ALERT):
+        wrong = og.ALERT[:k] + ((name, va, 'ffff' + stock.replace(' ', '')[4:], what),) + og.ALERT[k + 1:]
+        monkeypatch.setattr(og, 'ALERT', wrong)
+        with pytest.raises(SystemExit, match='is not at its stock address'):
+            built({og.FLAG: '1'})
