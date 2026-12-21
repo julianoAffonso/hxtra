@@ -526,7 +526,7 @@ preset_id,name,declared,measured
 565,HD2_DistLegendaryDriveStereo,3100,2735
 566,HD2_DistRamsHeadMono,800,720
 567,HD2_DistRamsHeadStereo,1500,1349
-573,L6SPB_PolyPitch,4000,428
+573,L6SPB_PolyPitch,4000,3500
 574,L6SPB_PolyDowntune,3600,434
 575,L6SPB_PolyWham,4000,434
 576,L6SPB_PolyChorus,3600,489

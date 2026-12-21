@@ -137,7 +137,7 @@ def test_after_the_nam_steps_nam_keeps_its_cost_and_the_log_says_so(tmp_path, mo
     stock = table(reader(stock_e0()), stock_e0())
     stdout, new, nam_cost = nam_steps(tmp_path, {rc.FLAG: '1'})
     assert stock[555] == 1000 and new[555] == nam_cost == 2275
-    assert 'real costs: fixed part 1900, limit 9500, 706 models at their measured load' in stdout
+    assert 'real costs: fixed part 1900, limit 9500, 707 models at their measured load' in stdout
     want = rc.loads()
     assert 555 not in want and all(new[pid] == load for pid, (_, load) in want.items())
     rows = [(pid, cost) for pid, cost in new.items()]

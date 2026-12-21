@@ -9,7 +9,7 @@ Stock admits a block while `1500 + the blocks' Static Model Table costs <= 9000`
 - the limit is 9500 (`movw r0, #9000` at `0x28e01e88`, the limit check);
 - the DSP meter's `used/75` becomes `used/76` (`DSP_BUDGET` in `dsp_meter.inc`): the limit less the fixed part, in whole per cent (`real_costs.of`).
 
-A model measured at rest under 0.7 of its stock cost keeps the stock cost (`TRUST`): its load may follow its input, which the sweeps did not play (the Poly pitch models read 3 to 5% for a declared 36 to 40%).
+A model measured at rest under 0.7 of its stock cost keeps the stock cost (`TRUST`): its load may follow its input, which the sweeps did not play (the poly pitch models read 3 to 5% for a declared 36 to 40%; Poly Pitch has a later measure, below).
 
 ## The measure
 
@@ -20,7 +20,7 @@ A model measured at rest under 0.7 of its stock cost keeps the stock cost (`TRUS
 
 `tools/qa/model_loads.py` makes the file from the two. 36 of the first sweep's models went in through a factory block with a second model, which the unit charges too (an amp with its cab, kinds 18 and 33; a dual cab, 16 and 32): the second's own load comes off (a dual cab with itself: half). Before that correction those amps read 5 to 7% over their declared cost; after it, within 1%.
 
-748 models, 706 trusted: 538 take less than they declare and 164 more; in all 7,396 against 7,813 declared. The largest under-declared: Preamp Brit 2203 (19.5 declared, 26.9), Preamp Mandarin Rocker (13.4, 18.3), the two spring reverbs (13.4, 17.6), Preamp Brit Plexi Nrm (13.2, 16.9), the two stereo wahs (3.0, 5.9).
+748 models, 707 trusted: 539 take less than they declare and 164 more; in all 7,431 against 7,853 declared. The largest under-declared: Preamp Brit 2203 (19.5 declared, 26.9), Preamp Mandarin Rocker (13.4, 18.3), the two spring reverbs (13.4, 17.6), Preamp Brit Plexi Nrm (13.2, 16.9), the two stereo wahs (3.0, 5.9).
 
 The loads add up [verified on unit]: presets of 4 to 8 measured blocks, the audio task's busy share against the sum of the single measures: 62.3 against 62.2, 66.0 against 66.1, 71.8 against 71.5. A 220 Hz sine at −12 dBFS into the Input block changes none of them by more than 0.3.
 
@@ -84,7 +84,8 @@ The fixed part and the model measures above are from builds whose DSP wrappers r
 - One measure ties instructions to cycles: the empty preset's audio task read 16.29% in a build with the FX Loop gate and Input Sidechain and 15.83% in one without ([fx-gate.md](fx-gate.md)): 0.46%, 690 cycles, for the 593 instructions the two took then. At that 1.16 cycles an instruction the audit's part is 1.7% (1.9%). Two images, so a rough ratio.
 - **None of it scales with the number of blocks.** A block adds to these only through a meter `0x2390` (6 instructions now, 14 before), a gate core or an FX Loop's reader in its composite; of the models counted, only the Send blocks have one meter. So the 1.5 to 2.7% that presets of 9 to 16 blocks read over their sum is not these wrappers growing with the blocks. If those runs' build had the I/O meters (their 1.3% was in no measure) and the gates' wrappers (0.46% measured), that alone is 1.8% in every preset [hypothesis: the builds' flags are not on record here].
 - **The budget is the M4's sum, not the DSP's cycles**: a preset is admitted while 1900 + its models' costs is at most 9500, whatever the DSP does. These savings lower what the unit measures (editor command `0x36`, the Edit view's corner), not that sum. To turn them into room for more blocks, measure the empty preset and a few full ones with this code, then lower the fixed part or the 5% kept under 100% by what they show.
-- The largest term of a preset with a poly pitch model is that model's declared cost: 40.00% for Poly Pitch, measured at 4.28% at rest and kept at its stock cost by `TRUST`. Measured with a signal through it, its real cost would settle how much of that 40% is needed.
+- **Poly Pitch is counted at 35.00%** [verified on unit, 2026-12-21, a RAM run read with command `0x36`]: alone in a preset it read 51.9% at rest and 50.0 to 51.6% playing (a synthetic 12-string signal on USB 5/6) against 18.1% empty, 53% at the most, over Interval -24..+24, Tracking 0..3, Mix, Auto EQ and the shift times. The sweep's 4.28% was wrong, for a reason not found, so `tools/model_loads.csv` holds 3500 for it by hand (`tools/qa/model_loads.py` would write the sweep's value again). The other poly models were not measured again and keep their stock cost by `TRUST`.
+- LTD 12 (8 blocks) read 84.2% at rest and playing, against a sum of 91.76 with the stock 40% and 86.76 with 35%.
 
 ## Not done
 

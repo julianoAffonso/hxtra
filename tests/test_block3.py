@@ -340,7 +340,7 @@ def owners_table(stdout, hxf):
     e0 = pa.get_entry_swapped(pa.load_l6ia_from_any(str(hxf))[0], 0)
     stock, new, read = table(stock_e0()), table(e0), reader(e0)
     assert "the audio task's wait: src/sharc/overload_guard.asm" in stdout
-    assert '[+] real costs: fixed part 1900, limit 9500, 706 models at their measured load' in stdout
+    assert '[+] real costs: fixed part 1900, limit 9500, 707 models at their measured load' in stdout
     assert read(rc.LIMIT_AT, 4) == rc.movw(0, 9500) == rc.movw(0, rc.LIMIT)
     assert read(rc.BASE_AT[0], 4) == rc.movw(3, 1900) and read(rc.BASE_AT[1], 4) == rc.addw(3, 3, 1900)
     assert stock[555] == 1000 and new[555] == 2275, 'NAM A2 Lite, not Xenomorph Fuzz Mono at its measure'
