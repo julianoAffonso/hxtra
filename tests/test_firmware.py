@@ -115,7 +115,7 @@ def test_xl_nam_and_ported_features_build_together(tmp_path, monkeypatch):
     entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index),
                                        features.load(), flags, layout=pm.XL_MENU)
     assert {features.name(feature) for feature in enabled} == {
-        "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor", "metronome", "fx_gate", "gate_sidechain"}
+        "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor", "metronome", "blocks_off", "fx_gate", "gate_sidechain"}
     menu = tmp_path / "menu.l6ia"
     menu.write_bytes(l6ia.rebuild_archive(archive, entries)[0])
     kernel = tmp_path / "kernel.l6ia"

@@ -39,24 +39,28 @@ class Handlers:
     on); a handle not in it is unknown, as stock BLOCK_INFO and BYPASSED leave their output unwritten for one (info_fails:
     BLOCK_INFO returns -1 instead). Each lookup records whether its output was clear when it was called."""
 
-    def __init__(self, m4emu, ids):
-        if ids not in _code:
-            _code[ids] = m4emu.assemble(feature.MODULE, MODS, IDS, inc={'blocks_off.inc': feature.inc(list(ids))})
-        code, self.sym = _code[ids]
+    def __init__(self, m4emu, ids, xl=False):
+        self.addresses = feature.XL_ADDRESSES if xl else feature.STOMP_ADDRESSES
+        key = ids, xl
+        if key not in _code:
+            _code[key] = m4emu.assemble(feature.MODULE, MODS, IDS,
+                                        inc={'blocks_off.inc': feature.inc(list(ids)),
+                                             'blocks_off_addresses.inc': feature.addresses_inc(self.addresses)})
+        code, self.sym = _code[key]
         self.m = m = m4emu.M4(code, MOD)
         self.ids = ids
         self.blocks, self.info_fails, self.bypassed_fails = {HANDLE: (ids[0], False)}, False, False
         self.slot_known = True          # False: BYPASSED finds no slot for the block, writes nothing and returns 0, as stock
         self.clear = []                 # (lookup, its output all 0 when called)
         self.set_result, self.output = 0x77, 0      # what SET_BYPASS and IS_OUTPUT return
-        m.stub(GRAPH, lambda m: m.reg('r0', GRAPH_OBJ))
-        m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
-        m.stub(BLOCK_INFO, self._info)
-        m.stub(BYPASSED, self._bypassed)
-        m.stub(COLOUR, lambda m: (m.u8(m.reg('r3'), LED_COLOUR), m.reg('r0', 0)))
-        m.stub(RGB, lambda m: m.reg('r0', RGBS + 4 * m.reg('r1')))
-        m.stub(feature.SET_BYPASS, lambda m: m.reg('r0', self.set_result))
-        m.stub(feature.IS_OUTPUT, lambda m: m.reg('r0', self.output))
+        m.stub(self.addresses['GRAPH'], lambda m: m.reg('r0', GRAPH_OBJ))
+        m.stub(self.addresses['MEMSET'], lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
+        m.stub(self.addresses['BLOCK_INFO'], self._info)
+        m.stub(self.addresses['BYPASSED'], self._bypassed)
+        m.stub(self.addresses['COLOUR'], lambda m: (m.u8(m.reg('r3'), LED_COLOUR), m.reg('r0', 0)))
+        m.stub(self.addresses['RGB'], lambda m: m.reg('r0', RGBS + 4 * m.reg('r1')))
+        m.stub(self.addresses['SET_BYPASS'], lambda m: m.reg('r0', self.set_result))
+        m.stub(self.addresses['IS_OUTPUT'], lambda m: m.reg('r0', self.output))
         m.write(RGBS, UNLIT + b'\0' + LIT + b'\0')
         m.write(m4emu.STACK_TOP - 0x400, b'\xb5' * 0x400)     # a stale stack, which a lookup's output must not keep
 
@@ -92,9 +96,9 @@ class Handlers:
         return bytes(node)
 
 
-@pytest.fixture(params=list(SETS))
+@pytest.fixture(params=[(ids, False) for ids in SETS.values()] + [((CLICK,), True)])
 def bo(request, m4emu):
-    return Handlers(m4emu, SETS[request.param])
+    return Handlers(m4emu, *request.param)
 
 
 def others(ids):
@@ -143,9 +147,10 @@ def test_a_lit_footswitch_of_an_off_listed_block_goes_unlit_as_a_press_leaves_it
         node = bo.node()
         bo.call('blocks_off_fs_unlit', LIST, NODE)
         assert bo.m.read(NODE, len(node)) == node[:0x20] + b'\0' + UNLIT + node[0x24:]
-        assert [r[:2] for r in bo.m.calls(BLOCK_INFO)] == [r[:2] for r in bo.m.calls(BYPASSED)] == [(GRAPH_OBJ, HANDLE)]
-        assert [r[:3] for r in bo.m.calls(COLOUR)] == [(GRAPH_OBJ, HANDLE, 1)]
-        assert [r[:2] for r in bo.m.calls(RGB)] == [(LED_COLOUR, 0)]
+        assert [r[:2] for r in bo.m.calls(bo.addresses['BLOCK_INFO'])] == [
+            r[:2] for r in bo.m.calls(bo.addresses['BYPASSED'])] == [(GRAPH_OBJ, HANDLE)]
+        assert [r[:3] for r in bo.m.calls(bo.addresses['COLOUR'])] == [(GRAPH_OBJ, HANDLE, 1)]
+        assert [r[:2] for r in bo.m.calls(bo.addresses['RGB'])] == [(LED_COLOUR, 0)]
         assert bo.clear == [('info', True), ('bypassed', True)], 'each output cleared first, as the stock toggle clears it'
 
 
@@ -162,7 +167,7 @@ def test_any_other_lit_block_footswitch_stays_as_saved(bo, case):
         bo.info_fails, bo.bypassed_fails, bo.slot_known = case == 'info fails', case == 'bypassed fails', case != 'no slot'
     node = bo.node()
     bo.call('blocks_off_fs_unlit', LIST, NODE)
-    assert bo.m.read(NODE, len(node)) == node and not bo.m.calls(RGB)
+    assert bo.m.read(NODE, len(node)) == node and not bo.m.calls(bo.addresses['RGB'])
 
 
 @pytest.mark.parametrize('typ, lit', [(2, 1), (1, 0)])
@@ -194,7 +199,7 @@ def select(bo, result=0x77):
     """blocks_off_select as select calls it, SET_BYPASS stubbed to return result: (r0, SET_BYPASS's calls)."""
     bo.set_result = result
     r0 = bo.call('blocks_off_select', GRAPH_OBJ, HANDLE, 1, 4)
-    return r0, [r[:4] for r in bo.m.calls(feature.SET_BYPASS)]
+    return r0, [r[:4] for r in bo.m.calls(bo.addresses['SET_BYPASS'])]
 
 
 def test_select_leaves_a_listed_block_alone(bo):
@@ -202,7 +207,7 @@ def test_select_leaves_a_listed_block_alone(bo):
         for on in (False, True):
             bo.blocks, bo.clear = {HANDLE: (pid, on)}, []
             assert select(bo) == (0, []), 'done, for select to go on to the next slot'
-            assert [r[:2] for r in bo.m.calls(BLOCK_INFO)] == [(GRAPH_OBJ, HANDLE)] and bo.clear == [('info', True)]
+            assert [r[:2] for r in bo.m.calls(bo.addresses['BLOCK_INFO'])] == [(GRAPH_OBJ, HANDLE)] and bo.clear == [('info', True)]
 
 
 @pytest.mark.parametrize('result', [0, 0x77, -0x2c & 0xffffffff])
@@ -217,7 +222,7 @@ def hidden(bo, output):
     """blocks_off_hidden as the paint and the turn call IS_OUTPUT (block, flag), the stock answering output: (r0, its calls)."""
     bo.output = output
     r0 = bo.call('blocks_off_hidden', HANDLE, 1)
-    return r0, [r[:2] for r in bo.m.calls(feature.IS_OUTPUT)]
+    return r0, [r[:2] for r in bo.m.calls(bo.addresses['IS_OUTPUT'])]
 
 
 def test_a_listed_block_hides_the_item(bo):
@@ -227,7 +232,7 @@ def test_a_listed_block_hides_the_item(bo):
 
 
 def test_the_output_hides_it_as_stock_and_any_other_block_shows_it(bo):
-    assert hidden(bo, 1) == (1, [(HANDLE, 1)]) and not bo.m.calls(BLOCK_INFO)
+    assert hidden(bo, 1) == (1, [(HANDLE, 1)]) and not bo.m.calls(bo.addresses['BLOCK_INFO'])
     for bo.blocks, bo.info_fails in other_blocks(bo.ids):
         assert hidden(bo, 0) == (0, [(HANDLE, 1)])
 
@@ -319,7 +324,8 @@ def test_the_build_hooks_each_handler_with_the_blocks_built_in(m4emu, monkeypatc
     stock_read = reader(stock_e0())
     read, on = built(env)
     ids = SETS[flags]
-    assert 'blocks_off' in on and seen[feature.MODULE] == {'blocks_off.inc': feature.inc(list(ids))}
+    assert 'blocks_off' in on and seen[feature.MODULE] == {
+        'blocks_off.inc': feature.inc(list(ids)), 'blocks_off_addresses.inc': feature.addresses_inc(feature.STOMP_ADDRESSES)}
     code, sym = m4emu.assemble(feature.MODULE, MODS, IDS, inc=seen[feature.MODULE])
     module_at = branch_target(feature.SELECT_SITE, read(feature.SELECT_SITE, 4)) - sym['blocks_off_select']
     assert read(module_at, len(code)) == code
@@ -398,13 +404,8 @@ def test_the_cache_holds_the_module_for_each_set_of_its_blocks(monkeypatch):
     assert set(assembled) <= set(out)
 
 
-def test_hx_stomp_only():
-    assert feature.STOMP_ONLY and not getattr(feature, 'XL_PORTED', False)
-
-
 @pytest.mark.firmware
-def test_xl_builds_leave_blocks_off_out():
-    """The XL Metronome has created-off tests, but loads as saved and follows snapshots."""
+def test_xl_builds_metronome_load_and_snapshot_handlers(m4emu):
     path = os.environ.get('HX_STOMP_XL_HXF')
     if not path:
         pytest.skip('HX_STOMP_XL_HXF is not set')
@@ -412,6 +413,56 @@ def test_xl_builds_leave_blocks_off_out():
     entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index), MODS, {'HX_CLICK': '1'}, IDS,
                                        layout=pm.XL_MENU)
     names = {features.name(m) for m in enabled}
-    assert 'metronome' in names and 'blocks_off' not in names
+    assert 'metronome' in names and 'blocks_off' in names
+    stock_read, read = reader(pa.get_entry_swapped(archive, 0)), reader(entries[0])
+    code, symbols = m4emu.assemble(feature.MODULE, MODS, IDS, inc={
+        'blocks_off.inc': feature.inc([CLICK]), 'blocks_off_addresses.inc': feature.addresses_inc(feature.XL_ADDRESSES)})
+    module_at = branch_target(feature.XL_SELECT_SITE, read(feature.XL_SELECT_SITE, 4)) - symbols['blocks_off_select']
+    assert read(module_at, len(code)) == code
+    assert stock_read(feature.XL_SELECT_SITE, 4) == pm.bl(feature.XL_SELECT_SITE, feature.XL_SET_BYPASS)
+    for site in feature.XL_HIDE_SITES:
+        assert stock_read(site, 4) == pm.bl(site, feature.XL_IS_OUTPUT)
+        assert branch_target(site, read(site, 4)) == module_at + symbols['blocks_off_hidden']
+    for site, original, handler in ((feature.XL_APPLY_SITE, feature.XL_APPLY_RECORD, 'blocks_off_rec_off'),
+                                    (feature.XL_FS_ADD_SITE, feature.XL_LIST_ADD, 'blocks_off_fs_unlit')):
+        assert stock_read(site, 4) == pm.bl(site, original)
+        stub = branch_target(site, read(site, 4))
+        assert branch_target(stub + 6, read(stub + 6, 4)) == module_at + symbols[handler]
+        lo, hi = imm16(read(stub + 14, 4)), imm16(read(stub + 18, 4))
+        assert (lo[:2], hi[:2]) == ((0xf240, 12), (0xf2c0, 12)) and hi[2] << 16 | lo[2] == original | 1
     _, sites = patch_click.created_off(l6ia.rebuild_archive(archive, entries)[0], 0x1086, log=lambda *a: None)
     assert len(sites) == 2
+
+
+@pytest.mark.firmware
+def test_xl_stock_load_and_snapshot_contracts():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    for address, expected in (
+        (0x28e130ba, '1646'), (0x28e132fc, 'd6f80630'), (0x28e1378c, 'f27b'),
+        (0x28e14bf6, '321951462846'), (0x28de37d8, '394640460b93'),
+        (0x28dde89a, '99f80930'), (0x28dde8ac, 'c9f80c30'), (0x28dde8c4, '89f82030'),
+        (0x28dde8e0, 'a9f82230'), (0x28dde8e8, '89f82130'),
+        (0x28de8eda, '98f80020003a18bf012204233146'), (0x28de8eec, '051ec0f2de80'),
+        (0x28dc24ac, '9df80a102046'), (0x28dc3262, '9df809103046'),
+        (0x28e0a824, 'f0b583b004460f461646'), (0x28e162bc, 'f0b5064697b008460c461546'),
+        (0x28e2afb8, '5ff800f029130010'),
+    ):
+        assert read(address, len(bytes.fromhex(expected))) == bytes.fromhex(expected), hex(address)
+    assert branch_target(0x28de8ed6, read(0x28de8ed6, 4)) == feature.XL_ADDRESSES['GRAPH']
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('flags', [{}, {'HX_HOLD_SUSTAIN': '1'}])
+def test_xl_without_metronome_leaves_the_sites_stock(flags):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    stock_read = reader(pa.get_entry_swapped(archive, 0))
+    entries, _ = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index), MODS, flags, IDS, layout=pm.XL_MENU)
+    read = reader(entries[0])
+    for site in (feature.XL_APPLY_SITE, feature.XL_FS_ADD_SITE, feature.XL_SELECT_SITE, *feature.XL_HIDE_SITES):
+        assert read(site, 4) == stock_read(site, 4)
