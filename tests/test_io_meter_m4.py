@@ -13,7 +13,7 @@ import features
 import numbox
 import patch_menu as pm
 import setting_ids
-from features import gr, io_meter as io
+from features import dsp_meter, gr, io_meter as io
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -629,7 +629,8 @@ def test_home_bars_stay_wide_beside_the_number(m4emu):
 
 
 def test_turning_the_number_on_redraws_edit_from_its_own_paint(m4emu):
-    """Global Settings changes it, and the stock repaints the whole Edit view on the way back: the wide bars' saves are dropped."""
+    """Global Settings changes it, and the stock repaints the whole Edit view on the way back: nothing of the wide bars is left
+    to give back, and nothing is put over what the stock drew."""
     u = IO(m4emu)
     u.views(EDIT_A)
     u.frame(1.0, 1.0)
@@ -639,6 +640,75 @@ def test_turning_the_number_on_redraws_edit_from_its_own_paint(m4emu):
     u.number = LIVE_N
     u.paint(V_EDIT)
     assert u.screen() == drawn(u.background, V_EDIT, [16, 16], True)
+
+
+class Boxed(IO):
+    """With numbox.s itself, its stock widget calls stubbed: a text's draw lights one pixel of its box."""
+    NUMBOX = 0x28e50000
+
+    def __init__(self, m4emu, **kw):
+        if 'boxed' not in _code:
+            box, sym = m4emu.assemble(numbox.MODULE, [], {}, inc=numbox.module_inc())
+            entries = {k: self.NUMBOX + sym[k] for k in ('numbox_give', 'numbox_draw')}
+            _code['boxed'] = box, m4emu.assemble(io.MODULE, MODS, IDS, inc=io.inc({'data': GRDATA}, True, entries))
+        box, _code['io'] = _code['boxed'][0], _code['boxed'][1]
+        try:
+            super().__init__(m4emu, **kw)
+        finally:
+            del _code['io']                 # the next IO assembles against the stand-ins again
+        self.m.load(self.NUMBOX, box)
+        for k in numbox.CALLS:
+            self.m.stub(getattr(dsp_meter.STOMP, k), self.lit if k == 'text_draw' else None)
+
+    def lit(self, m):
+        side = [self.box(k) + numbox.FIELDS['WIDGET'] for k in (0, 1)].index(m.reg('r2'))
+        m.write(FB + 2 * (240 * (io.NUM_X[side] + 3) + io.NUM_ROWS[1] + 3), struct.pack('<H', 0xf7bd))
+
+    def expected(self, state, narrow, boxes):
+        """The Edit view's screen: the bars over the background, then the boxes in numbox.s's black with their lit pixel."""
+        out = bytearray(drawn(self.background, V_EDIT, state, narrow))
+        for x0 in io.NUM_X if boxes else ():
+            for x in range(x0, x0 + io.NUM_BOX[0]):
+                for y in range(io.NUM_ROWS[1], io.NUM_ROWS[1] + io.NUM_BOX[1]):
+                    struct.pack_into('<H', out, 2 * (240 * x + y), numbox.BLACK)
+            struct.pack_into('<H', out, 2 * (240 * (x0 + 3) + io.NUM_ROWS[1] + 3), 0xf7bd)
+        return bytes(out)
+
+
+@pytest.mark.parametrize('first, then', [(OFF, LIVE_N), (LIVE_N, OFF), (MAX_N, OFF), (LIVE_N, MAX_N)])
+def test_the_number_written_over_usb_leaves_nothing_of_the_old_bars_or_boxes(m4emu, first, then):
+    """A USB editor sets I/O Number (virtual 254) while the Edit view shows: the stock repaints nothing, so the paint the write
+    asks for takes the old bars and boxes away itself. The framebuffer is never wiped here; the wide bars' first segments
+    (x 43..62) and the boxes (x 0..57) share columns and rows, so each must give back before the other saves."""
+    u = Boxed(m4emu, number=first)
+    u.views(EDIT_A)
+    windows(u, (1.0, 1.0), 16)
+    u.request()
+    u.paint(V_EDIT)
+    assert u.screen() == u.expected([bars(0.5)] * 2, bool(first), bool(first))
+    u.number = then
+    u.paint(V_EDIT)
+    assert u.screen() == u.expected([bars(0.5)] * 2, bool(then), bool(then))
+    u.frame(0.0, 0.0)                       # the bars fall: every segment and box gives back what the first paint found
+    u.data(LVL, 0), u.data(LVL + 4, 0)
+    u.request()
+    u.paint(V_EDIT)
+    assert u.screen() == u.expected([0, 0], bool(then), bool(then))
+    u.mode = OFF
+    u.paint(V_EDIT)
+    assert u.screen() == u.background
+
+
+def test_the_meters_turned_off_over_usb_give_the_edit_view_back(m4emu):
+    """I/O Meters (virtual 253) written Off, or Home only, while the Edit view shows."""
+    u = Boxed(m4emu, number=LIVE_N)
+    u.views(EDIT_A)
+    windows(u, (1.0, 1.0), 16)
+    u.request()
+    u.paint(V_EDIT)
+    u.mode = V_HOME
+    u.paint(V_EDIT)
+    assert u.screen() == u.background
 
 
 # The number boxes (numbox.s)
