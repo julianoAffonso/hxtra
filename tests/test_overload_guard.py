@@ -26,7 +26,7 @@ FRAME0, FRAME_STEP = 0xc4cc5, 0xc4cc7
 F0, STEP = 0xc3eb6, 0x100
 RX_ARG, RX_FREE, LINK = 0xc4cc9, 24, 0xc3c00
 TAG = po.TAG << 16
-IDLE, LWORD, LTAG, LEVERY = 0xc2fd5, 251, 0x10AD0000, 64       # HX_LOAD_METER=1: the real load for the DSP meter's total
+IDLE, LWORD, LTAG, LEVERY = 0xc2fd5, 249, 0x10AD0000, 64       # HX_LOAD_METER=1: the real load for the DSP meter's total
 RUN, SLEEP = 0xd0001, 0x8ebf0           # the audio task's code after its wait; the RTOS's reschedule
 KEEP = (3, 5, 6, 7, 9, 10, 11, 13, 14, 15, 0x10, 0x11, 0x12, 0x13, 0x15, 0x18, 0x19)
 

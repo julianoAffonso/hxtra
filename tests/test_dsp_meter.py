@@ -821,9 +821,9 @@ def test_model_browser_alone_picks_whether_the_browser_shows_numbers(browser, bl
     assert browser.paint().numbers() == (['23'] * 5 if browser_on == ON else [])
 
 
-# The real load (HX_LOAD_METER=1): load_frame keeps what overload_guard.asm sends in frame word 251, and the total shows it
+# The real load (HX_LOAD_METER=1): load_frame keeps what overload_guard.asm sends in frame word 249, and the total shows it
 FRAME, LINK = 0x28b00000, 0x281e1030
-LOAD_TAG, LOAD_WORD, LOAD_HOLD, MAGIC = 0x10ad, 251, 24, 0xf00dface
+LOAD_TAG, LOAD_WORD, LOAD_HOLD, MAGIC = 0x10ad, 249, 24, 0xf00dface
 REDRAW = gr.STOMP.redraw & ~1
 
 
@@ -838,7 +838,7 @@ class LoadMeter(Meter):
         self.m.stub(REDRAW)
 
     def frame(self, idle, tag=LOAD_TAG, words=10, magic=MAGIC):
-        """A frame from the DSP with the idle share in word 251; True when it asked for a repaint."""
+        """A frame from the DSP with the idle share in word 249; True when it asked for a repaint."""
         self.m.log.clear()
         self.m.u32(FRAME, magic)
         self.m.u32(FRAME + 4, swapped(words))

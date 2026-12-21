@@ -26,7 +26,7 @@
 .equ TOTAL_FONT, 1                  @ hx21_regularFont
 .if DSP_LOAD
 .equ LOAD_TAG, 0x10ad               @ word LOAD_WORD's high half (overload_guard.asm's LTAG)
-.equ LOAD_WORD, 251
+.equ LOAD_WORD, 249                 @ tools/frame_words.py (251 is the GR meter's Release coefficient)
 .equ LOAD_MAGIC, 0xf00dface         @ word 0, 0xFACEF00D halfword-swapped
 .equ LOAD_HOLD, 24                  @ readings (21 ms each) a redraw asked for holds the next one back: 0.5 s
 

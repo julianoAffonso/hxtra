@@ -17,14 +17,15 @@
 .equ BSERVED,    160000                 // 16 blocks' worth: at least this once nobody waits any more
 .equ FRAME0,     0xc4cc5                // the first outgoing SPI frame, 0 until the link is set up
 .equ FRAME_STEP, 0xc4cc7                // the second's distance from the first
-.equ WORD,       252                    // the frame word the count goes in, under the trailer's 255
+.equ WORD,       252                    // the frame word the count goes in, under the trailer's 255 (tools/frame_words.py)
 .equ RX_ARG,     0xc4cc9                // the receive callback's argument: the link's state, 0 until the link is set up
 .equ RX_FREE,    24                     // there: the count the callback takes 1 off for each message it queues (0x173c6a)
 .equ TAG,        0x0F5A0000             // word WORD: TAG | the count's low 16 bits
 .equ IRPTEN,     0x1000                 // MODE1: interrupts on
 //{LM
 .equ IDLE,       0xc2fd5                // the stock load word: the idle task's share of the DSP's time in per cent, a float
-.equ LWORD,      251                    // the frame word the load goes in: LTAG | that share as an integer
+.equ LWORD,      249                    // the frame word the load goes in: LTAG | that share as an integer (tools/frame_words.py:
+//                                         251 is the GR meter's Release coefficient)
 .equ LTAG,       0x10AD0000
 .equ LEVERY,     64                     // blocks between two writes: 21 ms
 //}LM

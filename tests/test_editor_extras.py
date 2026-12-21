@@ -485,7 +485,7 @@ def frame(m, words):
 def test_the_command_returns_what_the_builds_frame_handlers_took(b):
     status = b.sym(ee.MODULE, 'ee_status')
     assert b.status(status) == {'version': ee.VERSION, 'flags': ee.F_SET, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0}
-    b.m.call(b.sym('src/m4/dsp_meter.s', 'load_frame'), LINK, frame(b.m, {1: 10, 251: 0x10ad << 16 | 61}))
+    b.m.call(b.sym('src/m4/dsp_meter.s', 'load_frame'), LINK, frame(b.m, {1: 10, 249: 0x10ad << 16 | 61}))
     for seq, (pin, pout) in enumerate(((0.25, 0.5), (0.75, 0.125)), 1):
         w = [io_meter.TAG << 24 | seq, f2u(pin), f2u(pout), 0, 0, 0]
         w[3] = w[0] ^ w[1] ^ w[2] ^ w[4] ^ w[5]

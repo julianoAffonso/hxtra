@@ -87,7 +87,7 @@ So the task's worst was 24 + 32 + 96 + 68 = **220 B** with the setting read in t
 
 ## Frame words
 
-219..224, beside the GR meter's 200, 216..218, 250 and 251 ([../m4/dsp-link.md](../m4/dsp-link.md)).
+219..224, beside the GR meter's 200, 216..218, 250 and 251 ([../m4/dsp-link.md](../m4/dsp-link.md); `tools/frame_words.py` has every feature's).
 
 ## Open
 
