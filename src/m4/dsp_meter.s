@@ -20,7 +20,7 @@
 .equ SMALL_TOP, 232                 @ the 3x5 digits' top, where the glyph total sat before the text widget
 .equ SMALL_GLYPHS, 6                @ the most a total takes: 999/75
 .equ SMALL_WIDTH, SMALL_GLYPHS * 4 * SMALL_SCALE - SMALL_SCALE
-.equ BUDGET, 75                     @ per cent of the DSP blocks may use: the preset limit 9000 less its fixed 1500, in hundredths
+.equ BUDGET, DSP_BUDGET             @ per cent of the DSP blocks may use: the preset limit less its fixed part (stock 9000 and 1500, in hundredths: 75)
 .equ TOTAL_RIGHT, 316
 .equ TOTAL_TOP, 228                 @ the title's baseline (its top 0xea less ink row 22) plus this font's ink row 16
 .equ TOTAL_FONT, 1                  @ hx21_regularFont
@@ -32,8 +32,8 @@
 
 @ load_frame(link, frame): before the DSP stream's receive callback. A whole frame whose messages stop before word LOAD_WORD and
 @ whose word LOAD_WORD reads LOAD_TAG in its high half carries the DSP's idle share in per cent in its low half
-@ (src/sharc/overload_guard.asm): 100 less that is the DSP's real load, kept with bit 16 set. When it changes and the total was
-@ drawn from the last one, the UI is asked to repaint, at most once in LOAD_HOLD readings.
+@ (src/sharc/overload_guard.asm): 100 less that is the DSP's real load, kept with bit 16 set. While the total on screen was drawn
+@ from another reading, the UI is asked to repaint, at most once in LOAD_HOLD readings and once for each paint.
 .thumb_func
 load_frame:
     ldr.w r2, [r1, #4 * LOAD_WORD]
@@ -60,27 +60,26 @@ load_frame:
     rsb r2, r2, #100
     orr r2, r2, #0x10000
     adr.w r0, load_now
+    str r2, [r0]                    @ the last reading, whatever the screen shows
     ldr r3, [r0, #8]
     cbz r3, 1f
-    subs r3, #1                     @ held: the reading waits for the next
+    subs r3, #1                     @ held: a redraw was asked for less than LOAD_HOLD readings ago
     str r3, [r0, #8]
     bx lr
-1:  ldr r3, [r0]
-    str r2, [r0]
-    cmp r3, r2
-    it eq
-    bxeq lr
-    ldr r3, [r0, #4]
+1:  ldr r3, [r0, #4]
     cmp r3, #0
     it eq
-    bxeq lr                         @ no total on screen drawn from the old one
+    bxeq lr                         @ no total on screen drawn from a reading (another view, or a redraw already asked for)
+    cmp r3, r2
+    it eq
+    bxeq lr                         @ the screen shows this reading
     movs r3, #0
     str r3, [r0, #4]
     movs r3, #LOAD_HOLD
     str r3, [r0, #8]
     push {r4, lr}
-    movs r0, #0
-    movs r1, #1
+    movs r0, #1                     @ list B: the Edit view's top half and the model browser, where the total is drawn
+    movs r1, #1                     @ and list A, as the argument is stored, not ORed in: a 0 would drop a repaint already asked for
     ldr r3, =LOAD_REDRAW
     blx r3
     pop {r4, pc}
@@ -562,8 +561,7 @@ used_of_budget:                     @ r6 the blocks' sum, r1 where the text goes
     ldr r0, [r2]
     lsrs r3, r0, #16
     beq declared                    @ no reading yet
-    movs r3, #1
-    str r3, [r2, #4]
+    str r0, [r2, #4]                @ the reading this paint shows
     uxtb r0, r0
     bl digits
     movs r2, #'%'
@@ -837,6 +835,6 @@ total_made:
     .byte 0
 .if DSP_LOAD
 .balign 4
-load_now:                           @ 0 the real load in per cent, bit 16 set once one came; 4 nonzero once a total was drawn from it;
+load_now:                           @ 0 the real load in per cent, bit 16 set once one came; 4 the reading the total on screen shows, or 0;
     .word 0, 0, 0                   @ 8 readings still held back
 .endif

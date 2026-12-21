@@ -9,7 +9,7 @@ import os
 import types
 
 import patch_menu as pm
-from features import Setting, gr
+from features import Setting, gr, real_costs
 
 FLAG = 'HX_DSP_METER'
 TITLE = 'DSP Usage Display'
@@ -56,6 +56,7 @@ def dsp_meter_inc(profile=STOMP):
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
         ('DSP_XL', int(profile is XL)),
         ('DSP_LOAD', int(load_meter(profile))), ('LOAD_REDRAW', gr.STOMP.redraw),
+        ('DSP_BUDGET', real_costs.budget() if profile is STOMP and os.environ.get(real_costs.FLAG) else 75),
         ('DSP_PTR', profile.dsp_ptr), ('DSP_LOCK', profile.dsp_lock), ('DSP_UNLOCK', profile.dsp_unlock),
         ('SLOT_MODEL', profile.slot_model), ('WIDGET_LOCK', profile.widget_lock), ('WIDGET_UNLOCK', profile.widget_unlock),
         ('BROWSER_LEVEL', profile.browser_level), ('BROWSER_COUNT', profile.browser_count),

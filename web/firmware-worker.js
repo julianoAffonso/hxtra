@@ -116,6 +116,7 @@ var SOURCES = [
   "tools/features/overload_guard.py",
   "tools/features/phones_block.py",
   "tools/features/preset_color.py",
+  "tools/features/real_costs.py",
   "tools/features/real_names.py",
   "tools/features/save_fix.py",
   "tools/features/screen_mirror.py",
