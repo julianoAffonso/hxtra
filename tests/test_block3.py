@@ -301,3 +301,20 @@ def test_entry2_build(tmp_path, flags):
     else:       # the single-feature builds checked each feature's bytes
         fix = f'block3.ENTRY2_SHARED to {block3.ENTRY2_SHARED + want - got} (once every single-feature build passes)'
     assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update {fix}'
+
+
+def test_the_load_meter_counts_beside_the_guard(monkeypatch):
+    monkeypatch.delenv('HX_LOAD_METER', raising=False)
+    off = block3.entry2(2, ['HX_OVERLOAD_GUARD'])
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    assert block3.entry2(2, ['HX_OVERLOAD_GUARD']) == off + block3.ENTRY2_LOAD_METER
+    assert block3.entry2(2, ['HX_FX_GATE']) == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_FX_GATE'], 'nothing without the guard'
+
+
+@pytest.mark.firmware
+def test_entry2_build_with_the_load_meter(tmp_path, monkeypatch):
+    flags = 'HX_NAM_SLOTS=0 HX_OVERLOAD_GUARD HX_DSP_METER HX_LOAD_METER'
+    _, out = build(tmp_path, flags)
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    got, want = entry2_of(out, flags)
+    assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update block3.ENTRY2_LOAD_METER'

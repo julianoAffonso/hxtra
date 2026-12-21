@@ -9,9 +9,11 @@ import os
 import types
 
 import patch_menu as pm
-from features import Setting, gr, real_costs
+from features import Input, Setting, gr, real_costs
 
 FLAG = 'HX_DSP_METER'
+LOAD_FLAG = 'HX_LOAD_METER'         # the corner's total as the DSP's real load (HX Stomp, with HX_OVERLOAD_GUARD=1)
+INPUTS = (Input(LOAD_FLAG),)
 TITLE = 'DSP Usage Display'
 XL_PORTED = True
 SETTINGS = (
@@ -47,16 +49,24 @@ XL = types.SimpleNamespace(dsp_ptr=0x2844c5e8, dsp_lock=0x28e0db89, dsp_unlock=0
                                     text_visible=0x28e2ae89, text_erase=0x28e2aef1, text_draw=0x28e2ae39)
 
 
-def load_meter(profile):
+def load_meter(profile, env=os.environ):
     """HX_LOAD_METER=1 (HX Stomp, with HX_OVERLOAD_GUARD=1, whose DSP side sends it): the corner's total is the DSP's real load."""
-    return profile is STOMP and bool(os.environ.get('HX_LOAD_METER'))
+    return profile is STOMP and bool(env.get(LOAD_FLAG))
 
 
-def dsp_meter_inc(profile=STOMP):
+def budget(profile, env=os.environ):
+    """Per cent of the DSP a preset's blocks may use: stock's 75, or real_costs' with HX_REAL_COSTS=1 (HX Stomp)."""
+    return real_costs.budget() if profile is STOMP and env.get(real_costs.FLAG) else 75
+
+
+def dsp_meter_inc(profile=STOMP, load=None, blocks_budget=None):
+    """dsp_meter.inc; load and blocks_budget as the environment gives them when left out."""
+    load = load_meter(profile) if load is None else load
+    blocks_budget = budget(profile) if blocks_budget is None else blocks_budget
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
         ('DSP_XL', int(profile is XL)),
-        ('DSP_LOAD', int(load_meter(profile))), ('LOAD_REDRAW', gr.STOMP.redraw),
-        ('DSP_BUDGET', real_costs.budget() if profile is STOMP and os.environ.get(real_costs.FLAG) else 75),
+        ('DSP_LOAD', int(load)), ('LOAD_REDRAW', gr.STOMP.redraw),
+        ('DSP_BUDGET', blocks_budget),
         ('DSP_PTR', profile.dsp_ptr), ('DSP_LOCK', profile.dsp_lock), ('DSP_UNLOCK', profile.dsp_unlock),
         ('SLOT_MODEL', profile.slot_model), ('WIDGET_LOCK', profile.widget_lock), ('WIDGET_UNLOCK', profile.widget_unlock),
         ('BROWSER_LEVEL', profile.browser_level), ('BROWSER_COUNT', profile.browser_count),
@@ -68,7 +78,10 @@ def dsp_meter_inc(profile=STOMP):
 
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
-    m = p.module('src/m4/dsp_meter.s', inc={'dsp_meter.inc': dsp_meter_inc(profile)})
+    load = profile is STOMP and bool(p.input(LOAD_FLAG))
+    if load and not os.environ.get('HX_OVERLOAD_GUARD'):
+        raise SystemExit(f'dsp_meter: {LOAD_FLAG} needs HX_OVERLOAD_GUARD=1, whose DSP code sends the load')
+    m = p.module('src/m4/dsp_meter.s', inc={'dsp_meter.inc': dsp_meter_inc(profile, load=load)})
     if profile is XL:
         p.chain_ptr(XL_EDIT_PAINT_LIT, XL_EDIT_PAINT, after=m['dsp_paint_xl'])
         p.chain_ptr(profile.browser_paint_lit, profile.browser_paint, after=m['dsp_browser'])
@@ -76,7 +89,7 @@ def apply(p):
         p.put(profile.names_x, profile.names_x_labelled, 'the XL model browser name list\'s x')
         return
     p.chain_ptr(EDIT_PAINT_LIT, EDIT_PAINT, after=m['dsp_paint'])
-    if load_meter(profile):
+    if load:
         p.chain_ptr(gr.RX_CB_LIT, gr.RX_CB, before=m['load_frame'])
     p.chain_ptr(BROWSER_PAINT_LIT, BROWSER_PAINT, after=m['dsp_browser'])
     p.expect(NAMES_X, NAMES_X_STOCK, 'the model browser name list\'s x')

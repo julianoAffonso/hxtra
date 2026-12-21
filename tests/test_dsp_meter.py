@@ -10,7 +10,7 @@ import features
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import dsp_meter
+from features import dsp_meter, gr
 from firmware import branch_target, built, built_e0, reader
 
 MODS = features.load()
@@ -819,3 +819,82 @@ def test_model_browser_alone_picks_whether_the_browser_shows_numbers(browser, bl
     browser.lists[(2, 0)] = [2345] * 5
     browser.settings.update({EDIT_BLOCKS: blocks_on, MODEL_BROWSER: browser_on})
     assert browser.paint().numbers() == (['23'] * 5 if browser_on == ON else [])
+
+
+# The real load (HX_LOAD_METER=1): load_frame keeps what overload_guard.asm sends in frame word 251, and the total shows it
+FRAME, LINK = 0x28b00000, 0x281e1030
+LOAD_TAG, LOAD_WORD, LOAD_HOLD, MAGIC = 0x10ad, 251, 24, 0xf00dface
+REDRAW = gr.STOMP.redraw & ~1
+
+
+def swapped(w):
+    """A SHARC word as the M4 reads it from a frame."""
+    return ((w << 16) | (w >> 16)) & 0xffffffff
+
+
+class LoadMeter(Meter):
+    def __init__(self, m4emu):
+        super().__init__(m4emu)
+        self.m.stub(REDRAW)
+
+    def frame(self, idle, tag=LOAD_TAG, words=10, magic=MAGIC):
+        """A frame from the DSP with the idle share in word 251; True when it asked for a repaint."""
+        self.m.log.clear()
+        self.m.u32(FRAME, magic)
+        self.m.u32(FRAME + 4, swapped(words))
+        self.m.u32(FRAME + 4 * LOAD_WORD, swapped((tag << 16) | (idle & 0xffff)))
+        self.m.call(CODE + self.sym['load_frame'], LINK, FRAME)
+        asked = self.m.calls(REDRAW)
+        assert all(regs[:2] == (1, 1) for regs in asked), 'both paint lists, list B for the total'
+        return bool(asked)
+
+
+@pytest.fixture
+def load(m4emu, monkeypatch):
+    real = dsp_meter.dsp_meter_inc
+    monkeypatch.setattr(dsp_meter, 'dsp_meter_inc', lambda profile=dsp_meter.STOMP, **kw: real(profile, load=True))
+    m = LoadMeter(m4emu)
+    blocks(m, 2345)
+    return m
+
+
+def test_without_a_reading_the_total_is_the_declared_one(load):
+    assert load.paint().total() == '23/75'
+
+
+def test_the_total_is_100_less_the_idle_share(load):
+    load.frame(61)
+    assert load.paint().total() == '39%'
+    load.frame(5)
+    assert load.paint().total() == '95%'
+
+
+@pytest.mark.parametrize('idle, total', [(0, '100%'), (100, '0%'), (101, '0%'), (0xfffe, '0%')])
+def test_an_idle_share_out_of_range_is_no_load(load, idle, total):
+    load.frame(idle)
+    assert load.paint().total() == total
+
+
+@pytest.mark.parametrize('kw', [dict(tag=0x0f5a), dict(words=LOAD_WORD - 1), dict(magic=0x12345678)])
+def test_a_frame_that_does_not_carry_the_load_is_left(load, kw):
+    load.frame(61)
+    load.frame(7, **kw)
+    assert load.paint().total() == '39%'
+
+
+def test_a_repaint_is_asked_only_while_the_screen_shows_another_reading(load):
+    assert not load.frame(61), 'no total drawn yet'
+    load.paint()
+    assert not load.frame(61), 'the screen shows this reading'
+    assert load.frame(60), 'another reading'
+    assert not any(load.frame(60 - k) for k in range(1, LOAD_HOLD + 1)), 'held after an ask'
+    assert not load.frame(30), 'asked once already for this paint'
+    assert load.paint().total() == '70%', 'the last reading, though no repaint was asked for it'
+    assert load.frame(29)
+
+
+def test_the_small_total_draws_the_per_cent_glyph(load):
+    load.settings[TOTAL] = T_SMALL
+    load.frame(61)
+    cells = load.paint().texts(WHITE)
+    assert len(cells) == 1 and len(cells[0][0]) == 3 and cells[0][0][:2] == '39'
