@@ -67,7 +67,7 @@ def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
-                                                        'HX_IO_METER': 366, 'HX_OVERLOAD_GUARD': 120}
+                                                        'HX_IO_METER': 255, 'HX_OVERLOAD_GUARD': 120}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -123,7 +123,7 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots(env_of([f for f in boxes if f != 'HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_IO_METER', 'HX_OVERLOAD_GUARD'])) == 3
     two = [f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')]
-    assert block3.slots(env_of(two + ['HX_IO_METER'])) == 1                     # the I/O meters' 366 more
+    assert block3.slots(env_of(two + ['HX_IO_METER'])) == 1                     # the I/O meters' 255 more
     assert block3.slots(env_of(two + ['HX_OVERLOAD_GUARD'])) == 1               # the overload guard's 120 more: 25 words past 2 slots
     assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 0
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
@@ -240,8 +240,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 0             # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_IO_METER'])
+ENTRY2_LEFT = 28            # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_FX_GATE', 'HX_USB_MONITOR', 'HX_HOLD_SUSTAIN'])
 
 
 def test_entry2_has_every_features_bytes():

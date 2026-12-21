@@ -31,10 +31,13 @@ BUS[20] = -0.6                      # the loudest output word is a negative one
 X_L = [0.5 * ((-1) ** k) * (k + 1) / 16 for k in range(16)]
 X_L[3] = -0.75
 X_R = [0.25 * (k % 4) for k in range(16)]
-SAVED = tuple(range(15)) + (0x10, 0x11, 0x12, 0x14, 0x15)  # R0..R14, I0, I1, I2, I4, I5: the stand-ins use R15
-# the data registers each one's stock code loads before it reads them (tests/test_wrapped_entries.py runs the stock code): a
-# wrapper may use these before it hands on, and no others
+# What a wrapper owes (tests/test_wrapped_entries.py, on the stock code): the stock code it hands on to gets the I0, I1 and I2 the
+# call came with, L4, L5 and MODE1 are left as they came, and no data register, I4 or I5 need come back: the loop that runs
+# the members keeps none across a call, and the stock code loads each before it reads it. The stand-ins load the ones the stock
+# code loads first, as it does.
 LOADS = {'ENTRY_2AAC': (0, 2, 4, 5, 6), 'ENTRY_2390': (1, 2, 3, 4), 'ENTRY_261A': (0, 1)}
+GOT = 0x6f20                        # where a stand-in notes the I0, I1 and I2 it was entered with
+L4, L5 = 0x34, 0x35
 WIN = 75                            # blocks a window
 
 
@@ -52,7 +55,10 @@ def counter(addr, k, loads, body=''):
 .section pm {addr:#x}
     R15 = DM({HITS + k:#x});
     R15 = R15 + 1;
-    DM({HITS + k:#x}) = R15;{body}""" + ''.join(f'\n    R{r} = {0x700 + r:#x};' for r in loads) + """
+    DM({HITS + k:#x}) = R15;
+    DM({GOT:#x}) = I0;
+    DM({GOT + 1:#x}) = I1;
+    DM({GOT + 2:#x}) = I2;{body}""" + ''.join(f'\n    R{r} = {0x700 + r:#x};' for r in loads) + """
     RTS;
 """
 
@@ -115,17 +121,19 @@ def dsp():
 
 
 def call(s, syms, entry, i0=None, i1=None, i2=None):
-    """One instance as the graph calls it -> the instructions it took. Every register comes back but the ones the stock code
-    loads, which hold what the stock code (here its stand-in) left in them."""
+    """One instance as the graph calls it -> the instructions it took. The stock code (here its stand-in) is entered with the
+    call's I0, I1 and I2; L4, L5 and MODE1 come back."""
     for r, v in ((0x10, i0), (0x11, i1), (0x12, i2)):
         if v is not None:
             s.u[r] = v
-    for r in SAVED:
-        if r not in (0x10, 0x11, 0x12):
-            s.u[r] = 0x200 + r
-    kept = {r: 0x700 + r if r in LOADS[entry] else s.u[r] for r in SAVED}
+    for r in range(15):
+        s.u[r] = 0x200 + r
+    s.u[L4] = s.u[L5] = 0
+    want = [s.u[r] for r in (0x10, 0x11, 0x12)]
+    mode1 = s.u[ssim.U_MODE1]
     n = s.call(syms[entry])
-    assert {r: s.u[r] for r in SAVED} == kept, 'registers come back'
+    assert [s.rd(GOT + k) for k in range(3)] == want, 'the stock code gets the I0, I1 and I2 of the call'
+    assert (s.u[L4], s.u[L5], s.u[ssim.U_MODE1]) == (0, 0, mode1)
     return n
 
 
@@ -361,9 +369,9 @@ def test_frame_words_are_not_the_gr_meters():
 
 
 def test_size_and_cost():
-    assert pi.dsp_size() == (45, 214)
-    assert block3.cost(io.FLAG) == 3 * 107 + 3 * 15 == 366
-    assert block3.ENTRY2[io.FLAG] == 1440
+    assert pi.dsp_size() == (26, 152)
+    assert block3.cost(io.FLAG) == 3 * 76 + 3 * 9 == 255
+    assert block3.ENTRY2[io.FLAG] == 1068
 
 
 def test_the_data_loads_as_one_zero_fill(dsp):
@@ -371,7 +379,7 @@ def test_the_data_loads_as_one_zero_fill(dsp):
     literals: the arm reads 0 as unarmed, and word 219's tag goes on at each send."""
     secs, _ = sasm.assemble(pi.dsp_asm(0xe7a00, 0xe5000), 'io_meter.asm')
     data = [w for sec in secs if sec.kind == 'dm' for w in sec.words]
-    assert len(data) == 45 and not any(data)
+    assert len(data) == 26 and not any(data)
     s, syms = dsp
     assert s.rd(syms['IO_SEQ']) == 0 and s.rd(syms['IO_ARM']) == 0
     for _ in range(WIN):
