@@ -54,6 +54,25 @@ Presets of 9 to 16 different measured models on both rows (`HX_MORE_BLOCKS=1` be
 
 Every preset of 9, 10, 12, 13, 14, 15 and 16 blocks read back with its models in place (two more of 16 too). One of 16 was refused, rightly: it held the Feedbacker, measured at 4.9% at rest and so kept at its stock 22%, which made the unit's count 106.7%. A 16-block preset saved on the unit came back the same after each of 8 rounds of three preset selects, and went serial and back to parallel on the Output's Lower Knob with its 16 blocks.
 
+## What HXtra's own DSP code takes of a block [counted in ssim, 2026-12-21; not measured on a unit]
+
+The fixed part and the model measures above are from builds whose DSP wrappers ran in every block whatever the preset held. Counted for a preset with no Noise Gate, FX Loop or Return (its graph: 10 USB out calls, 13 meters, 6 jack reader calls, 2 Send readers and 2 stereo bus readers a block, from blob 0's root list and the models' composites), in a build with the FX Loop gate, Input Sidechain, the I/O meters and the overload guard with the load meter, instructions a 16-sample block:
+
+| | before the audit | after it |
+|---|---|---|
+| FX Loop gate: the root's two Send readers | 172 | 6 |
+| Input Sidechain: both Input blocks' captures, the jack readers, every meter | 421 | 57 |
+| Input Sidechain with Input Gate on: the Input gate's four cores | 268 more | 12 more |
+| I/O meters: the K filter, the peaks, every USB out call and meter | 1,976 | 271 (1,582 while I/O Number shows) |
+| Overload guard and load meter: the audio task's wait | 39 | 39 |
+| all | 2,608 (2,876) | 373 (385) |
+
+- That is 2,235 instructions a block less (2,491 with Input Gate on): 1.5% of a block's 150,000 cycles at a cycle an instruction (1.7%).
+- One measure ties instructions to cycles: the empty preset's audio task read 16.29% in a build with the FX Loop gate and Input Sidechain and 15.83% in one without ([fx-gate.md](fx-gate.md)): 0.46%, 690 cycles, for the 593 instructions the two took then. At that 1.16 cycles an instruction the audit's part is 1.7% (1.9%). Two images, so a rough ratio.
+- **None of it scales with the number of blocks.** A block adds to these only through a meter `0x2390` (6 instructions now, 14 before), a gate core or an FX Loop's reader in its composite; of the models counted, only the Send blocks have one meter. So the 1.5 to 2.7% that presets of 9 to 16 blocks read over their sum is not these wrappers growing with the blocks. If those runs' build had the I/O meters (their 1.3% was in no measure) and the gates' wrappers (0.46% measured), that alone is 1.8% in every preset [hypothesis: the builds' flags are not on record here].
+- **The budget is the M4's sum, not the DSP's cycles**: a preset is admitted while 1900 + its models' costs is at most 9500, whatever the DSP does. These savings lower what the unit measures (editor command `0x36`, the Edit view's corner), not that sum. To turn them into room for more blocks, measure the empty preset and a few full ones with this code, then lower the fixed part or the 5% kept under 100% by what they show.
+- The largest term of a preset with a poly pitch model is that model's declared cost: 40.00% for Poly Pitch, measured at 4.28% at rest and kept at its stock cost by `TRUST`. Measured with a signal through it, its real cost would settle how much of that 40% is needed.
+
 ## Not done
 
 - With signal only a sine was played; a model whose load follows its input and reads over 0.7 of its cost at rest is counted at rest.

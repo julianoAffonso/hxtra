@@ -63,11 +63,11 @@ The reply's result is a MessagePack map of six, always these 26 bytes' layout:
 
 | | without | with |
 |---|---|---|
-| Block 3 room beside 2 NAM slots (`tools/block3.py`) | 711 of 2528 words | 1074 (the I/O meters: 363) |
-| Entry 2 | 514,924 bytes | 516,524 of 524,288 (the I/O meters: 1600; 7764 left) |
-| Entry 0 | 985,292 bytes | 1,001,620 (`io_meter.s` 14,916 with its buffers, `numbox.s` 328, `editor_extras.s` 536) |
+| Block 3 room beside 2 NAM slots (`tools/block3.py`) | 651 of 2528 words | 957 (the I/O meters: 306) |
+| Entry 2 | 514,708 bytes | 516,024 of 524,288 (the I/O meters: 1316; 8264 left) |
+| Entry 0 | 985,292 bytes | 1,001,952 (`io_meter.s` with its buffers and the K filter's switch, `numbox.s`, `editor_extras.s`) |
 
-- **DSP time**: the I/O meters' K filter is about 1,300 cycles of a block's 150,000 (0.9%), and the peaks a few dozen more ([io-meters.md](io-meters.md)): about 1% of the DSP [counted, not measured]. `HX_REAL_COSTS`' fixed part (19%) was measured without the meters, so a preset's real load would read about 1% over its counted total; the limit is 95% and Overload Guard holds past 100%. The load this command returns is the way to measure it on a unit.
+- **DSP time** [counted in ssim, not measured on a unit]: with I/O Number Off, the default, the I/O meters take about 270 instructions of a block (0.2% of its 150,000 cycles): the K filter runs only while a number shows, and then they take about 1,580 (1.1%) ([io-meters.md](io-meters.md)). When this build was first made (the numbers before the DSP audit of 2026-12-21: the table's rows above are after it) they took about 1,980 (1.3%) whatever the settings, which `HX_REAL_COSTS`' fixed part (19%, measured without the meters) did not count. The load this command returns is the way to measure it on a unit.
 - The frame words do not meet: the I/O meters use 219..224, the load 249, Overload Guard 252 (`tools/frame_words.py`).
 - The build adds I/O Meters and I/O Number to Global Settings > Displays, both Off by default.
 

@@ -140,7 +140,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **I/O Number** (Off, Live, Max 10s): each side's loudness beside its meter, in LUFS as ITU-R BS.1770 measures it (K-weighted, over the last 400 ms). Live, or the loudest of the last 10 seconds, which starts again when you change preset; below −70 it shows --.-. In the Edit view the meters get shorter to make room; on the Home screen a number gives way to the EXP readout on its side. Off to start with.
 - Input is what reaches path A's Input block, before its gate; output is the Main output as USB 1/2 record it, before Global EQ and the volume knob.
 - With the gain reduction meter at Middle with Mtr Size L or XL, the meters leave the Home screen to it. They also give way to its Number or Show dB readout, and in the Edit view to its meter at Middle; with it at Left or Right, the number on that side gives way.
-- HX Stomp only. Every build has them, and they take 363 words of the DSP's spare memory, so some combinations of DSP features no longer fit on the setup page, such as the largest sets beside 2 NAM A2 Lite blocks.
+- HX Stomp only. Every build has them, and they take 306 words of the DSP's spare memory, so some combinations of DSP features no longer fit on the setup page, such as the largest sets beside 2 NAM A2 Lite blocks.
 
 ### <img src="docs/assets/icons/long-press.svg" width="28" height="28" align="top" alt=""> Virtual Footswitches (FS6-10)
 
