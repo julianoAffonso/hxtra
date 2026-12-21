@@ -4,13 +4,12 @@
 // into a table by reader instance (its state: I0 here, R12's first word there) and hands every other pid to the stock one.
 // tools/patch_gate.py places it in Block 3 (GATE_DM_BASE, GATE_PM_BASE).
 
-.equ PEYEN,   0x200000
-.equ BDCST9,  0x400000
 .equ ORIG,    0x8d872                   // the reader's stock process code
 .equ ORIG_CTRL_2618, 0x60f99a           // and its stock control function (compiled C, VISA code in DDR2)
 .equ GATE_PID, 100                      // Gate (0 or 1), Threshold (dB), Decay (s): past the reader's own pid 1
 .equ N_INST,  8                         // readers tracked: four stereo blocks
 .equ ENT,     6                         // an entry: state, on, threshold (linear), decay coefficient, envelope, gain
+.equ FOUND,   2 * ENT                   // the search leaves I4 this far past the entry it found
 .equ BLOCK,   16                        // samples a call
 .equ ONE,     0x3F800000
 .equ REL,     0x3F7FBBE7                // the envelope's fall a sample: 20 ms at 48 kHz
@@ -22,52 +21,35 @@
 .equ K60,     0x3916E728                // ln 1000 / 48000: the decay coefficient is 1 - K60 / Decay (60 dB in Decay seconds)
 
 .section dm GATE_DM_BASE
-G_I0:     .space 1
 G_I2:     .space 1
-G_SAVE:   .space 13
 G_TAB:    .space 48                     // N_INST entries of ENT words
+G_END:    .space 7                      // the search's sentinel entry (its Gate word stays 0: Off), and the word read past it
 
+// Nothing is saved: the loop that runs the members keeps nothing in a data register, I4 or M4 across a call, and the stock
+// reader loads R0 and R1 before it reads them (docs/research/sharc/app-graph.md, The member loop; tests/test_wrapped_entries.py).
 .section pm GATE_PM_BASE
-ENTRY_2618:
-    DM(G_I0) = I0;
+ENTRY_2618:                             // I0 the reader's state (DM(0, I0) the mono bus it reads), I2 its 16 output words
+    R0 = DM(0, I0);
+    R0 = R0 - 1;
+    IF LE JUMP ORIG;                    // buses 0 and 1: the root's two Send readers, in every preset; no block reads them
     DM(G_I2) = I2;
     CALL ORIG;
-    DM(G_SAVE + 0) = MODE1;
-    BIT CLR MODE1 PEYEN | BDCST9;
-    NOP;
-    DM(G_SAVE + 1) = R0;
-    DM(G_SAVE + 2) = R1;
-    DM(G_SAVE + 3) = R2;
-    DM(G_SAVE + 4) = R3;
-    DM(G_SAVE + 5) = R4;
-    DM(G_SAVE + 6) = R5;
-    DM(G_SAVE + 7) = R6;
-    DM(G_SAVE + 8) = R7;
-    DM(G_SAVE + 9) = R8;
-    DM(G_SAVE + 10) = R9;
-    DM(G_SAVE + 11) = I4;
-    DM(G_SAVE + 12) = L4;
+    R0 = I0;                            // this reader's entry, or the sentinel
+    DM(G_END) = R0;
     L4 = 0;
-    R0 = DM(G_I0);                      // this reader's entry
     I4 = G_TAB;
-    R2 = N_INST;
+    R1 = DM(I4, ENT);
 g_find:
-    R1 = DM(0, I4);
-    COMP(R1, R0);
-    IF EQ JUMP g_have;
-    MODIFY(I4, ENT);
-    R2 = R2 - 1;
+    COMP(R1, R0), R1 = DM(I4, ENT);
     IF NE JUMP g_find;
-    JUMP g_out;                         // no knobs seen for this reader: as stock
-g_have:
-    R1 = DM(1, I4);
+    R1 = DM(1 - FOUND, I4);
     R1 = PASS R1;
-    IF EQ JUMP g_out;                   // Gate Off
-    F3 = DM(2, I4);                     // threshold
-    F4 = DM(3, I4);                     // decay coefficient
-    F5 = DM(4, I4);                     // envelope
-    F6 = DM(5, I4);                     // gain
-    R2 = I4;
+    IF EQ RTS;                          // Gate Off, or no knobs seen for this reader: as stock
+    F3 = DM(2 - FOUND, I4);             // threshold
+    F4 = DM(3 - FOUND, I4);             // decay coefficient
+    F5 = DM(4 - FOUND, I4);             // envelope
+    F6 = DM(5 - FOUND, I4);             // gain
+    R10 = I4;
     R7 = REL;
     R8 = ONE;
     R9 = ATT;
@@ -79,32 +61,16 @@ g_have:
       F5 = MAX(F5, F1);
       F1 = F8 - F6;                     // open: towards 1
       F1 = F1 * F9;
-      F0 = F6 * F4;                     // closed: down by the decay coefficient
+      F2 = F6 * F4;                     // closed: down by the decay coefficient
       F6 = F6 + F1;
       COMP(F5, F3);
-      IF LT F6 = PASS F0;
-      F0 = DM(0, I4);
+      IF LT F6 = PASS F2;
       F0 = F0 * F6;
 g_l:  DM(I4, 1) = F0;
-    I4 = R2;
-    DM(4, I4) = F5;
-    DM(5, I4) = F6;
-g_out:
-    R0 = DM(G_SAVE + 1);
-    R1 = DM(G_SAVE + 2);
-    R2 = DM(G_SAVE + 3);
-    R3 = DM(G_SAVE + 4);
-    R4 = DM(G_SAVE + 5);
-    R5 = DM(G_SAVE + 6);
-    R6 = DM(G_SAVE + 7);
-    R7 = DM(G_SAVE + 8);
-    R8 = DM(G_SAVE + 9);
-    R9 = DM(G_SAVE + 10);
-    I4 = DM(G_SAVE + 11);
-    L4 = DM(G_SAVE + 12);
-    MODE1 = DM(G_SAVE + 0);
-    NOP;
-    RTS;
+    I4 = R10;
+    RTS (DB);
+    DM(4 - FOUND, I4) = F5;
+    DM(5 - FOUND, I4) = F6;
 
 CTRL_2618:                              // (pid R4, the value at R8, the reader's state R12): a C function
     R2 = R4;

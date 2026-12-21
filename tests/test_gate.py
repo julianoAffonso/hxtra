@@ -40,10 +40,15 @@ def u2f(u):
 # ---- the DSP code, in ssim
 
 READER, CTRL, SRC, OUT = 0x90100, 0x90300, 0x7000, 0x7100   # the stand-in reader and control function; its jack and I2
+GOT = 0x6f10                        # where the stand-in reader notes the I0 and I2 it was entered with
+STATES = 0x6800                     # a reader's state word, the mono bus it reads, is at STATES + its number
+L_BUS = 4                           # Return L's bus; 5 is Return R's (docs/research/sharc/cores/gates.md)
 
 
 def dsp():
-    """(sim, symbols) of fx_gate.asm with a stand-in reader copying 16 samples from SRC to I2, and a stand-in control function."""
+    """(sim, symbols) of fx_gate.asm with a stand-in reader copying 16 samples from SRC to I2, and a stand-in control function.
+    The stand-in reader leaves R0 and R1 as the stock one does (0, and the last word it moved) and junk in the registers the
+    loop that runs the members does not keep either (tests/test_wrapped_entries.py)."""
     src = pg.dsp_asm(0xe7a00, 0xe5200)
     for k, v in (('ORIG', READER), ('ORIG_CTRL_2618', CTRL)):
         src, n = re.subn(r'(\.equ %s,\s*)0x[0-9a-fA-F]+' % k, r'\g<1>%#x' % v, src)
@@ -55,11 +60,14 @@ def dsp():
 .section dm 0x6f00
 FAKE_CTRL: .space 1
 .section pm {READER:#x}
+    DM({GOT:#x}) = I0;
+    DM({GOT + 1:#x}) = I2;
     I4 = {SRC:#x};
     I5 = I2;
     LCNTR = 16, DO fr UNTIL LCE;
-      F0 = DM(I4, 1);
-fr:   DM(I5, 1) = F0;
+      F1 = DM(I4, 1);
+fr:   DM(I5, 1) = F1;
+    R0 = 0;
     RTS;
 .section pm {CTRL:#x}
     R0 = 0x777;
@@ -75,7 +83,7 @@ fr:   DM(I5, 1) = F0;
 def ctrl(s, syms, state, pid, value):
     """The control function as the framework calls it: pid R4, a pointer to the value R8, the state R12 (its first word the reader's I0)."""
     s.wr(0x5000, value)
-    s.wr(0x6000, state)
+    s.wr(0x6000, STATES + state)
     s.u[4], s.u[8], s.u[12], s.u[3] = pid, 0x5000, 0x6000, 0x1234
     s.call(syms['CTRL_2618'])
     assert s.u[3] == 0x1234
@@ -88,15 +96,27 @@ def knobs(s, syms, state, on, thr, decay):
 
 
 def block(s, syms, state, samples):
-    """One 16-sample call of the wrapped reader: what it leaves at I2."""
+    """One 16-sample call of the wrapped reader number `state` (an FX Loop or Return block's, on Return L's bus): what it
+    leaves at I2. The stock reader is entered with the call's I0 and I2; L4 and MODE1 are left as they came."""
+    return call(s, syms, state, samples)[0]
+
+
+def call(s, syms, state, samples, bus=L_BUS):
+    """-> (what the reader left at I2, the instructions the call took less the stand-in reader's)."""
     for k, x in enumerate(samples):
         s.wr(SRC + k, f2u(x))
-    s.u[0x10], s.u[0x12] = state, OUT
-    for r in range(1, 10):
+    s.wr(STATES + state, bus)
+    s.u[0x10], s.u[0x12], s.u[0x34] = STATES + state, OUT, 0
+    for r in range(16):
         s.u[r] = 0x100 + r
-    s.call(syms['ENTRY_2618'])
-    assert all(s.u[r] == 0x100 + r for r in range(1, 10)), 'R1..R9 as called'
-    return [u2f(s.rd(OUT + k)) for k in range(16)]
+    mode1 = s.u[ssim.U_MODE1]
+    alone = ssim.Sim()
+    alone.pm, alone.dm = s.pm, dict(s.dm)
+    alone.u[0x10], alone.u[0x12] = s.u[0x10], s.u[0x12]
+    n = s.call(syms['ENTRY_2618']) - alone.call(READER)
+    assert (s.rd(GOT), s.rd(GOT + 1)) == (STATES + state, OUT), 'the stock reader gets the I0 and I2 of the call'
+    assert (s.u[0x34], s.u[ssim.U_MODE1]) == (0, mode1)
+    return [u2f(s.rd(OUT + k)) for k in range(16)], n
 
 
 def db(xs):
@@ -161,7 +181,7 @@ def test_threshold_in_db_becomes_a_level(thr):
     s, syms = dsp()
     knobs(s, syms, 7, True, thr, 0.1)
     tab = syms['G_TAB']
-    assert s.rd(tab) == 7 and s.rd(tab + 1) == 1
+    assert s.rd(tab) == STATES + 7 and s.rd(tab + 1) == 1
     assert 20 * math.log10(u2f(s.rd(tab + 2))) == pytest.approx(thr, abs=0.2)
 
 
@@ -187,7 +207,37 @@ def test_a_full_table_takes_new_readers_in_the_first_entry():
     for k in range(9):
         knobs(s, syms, 100 + k, True, -30.0, 0.1)
     tab = syms['G_TAB']
-    assert [s.rd(tab + 6 * e) for e in range(8)] == [108] + list(range(101, 108))
+    assert [s.rd(tab + 6 * e) - STATES for e in range(8)] == [108] + list(range(101, 108))
+
+
+def test_the_roots_send_readers_cost_three_instructions():
+    """The root's members 85 and 86 read mono buses 0 and 1 (Send L/R) in every block of every preset, and no block's blob
+    writes them a knob: they go straight to the stock reader. Before, each took 86 instructions: 12 registers saved, the table
+    searched, 12 restored. Counted in ssim, not measured on a unit."""
+    s, syms = dsp()
+    rng = random.Random(9)
+    for k in range(8):
+        knobs(s, syms, 100 + k, True, -30.0, 0.1)           # a full table changes nothing for them
+    for bus in (0, 1):
+        x = hiss(rng)
+        out, n = call(s, syms, 50 + bus, x, bus)
+        assert out == pytest.approx(x, abs=1e-9) and n == 3
+    knobs(s, syms, 50, True, 0.0, 0.1)                      # even were one given knobs
+    x = hiss(rng)
+    assert call(s, syms, 50, x, 0)[0] == pytest.approx(x, abs=1e-9)
+
+
+def test_what_a_blocks_reader_costs():
+    """Instructions a call over the stock reader's (counted in ssim, not measured on a unit): Gate Off 15 in the table's first
+    entry, 2 more an entry further (43 before, 4 more an entry); Gate On 221 (264 before); a reader with no knobs yet 31."""
+    s, syms = dsp()
+    rng = random.Random(10)
+    assert call(s, syms, 7, hiss(rng))[1] == 31
+    knobs(s, syms, 7, False, -30.0, 0.1)
+    knobs(s, syms, 8, False, -30.0, 0.1)
+    assert [call(s, syms, k, hiss(rng))[1] for k in (7, 8)] == [15, 17]
+    knobs(s, syms, 7, True, -30.0, 0.1)
+    assert call(s, syms, 7, hiss(rng))[1] == 221
 
 
 def test_other_pids_go_to_the_stock_control_function():
@@ -415,8 +465,8 @@ def test_after_the_metronome_and_before_the_gr_knobs():
 
 
 GATE_BUILT_MD5 = {
-    'HX_FX_GATE': '93e4e7cb699ef89865361235f49875fd',
-    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': '67014bc11c99876eb23050a558b968c7',      # every DSP and model step, and an Entry 0 renamer
+    'HX_FX_GATE': 'a899f7101d88085d2179bf2394708d28',
+    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': '32cf33d6d637fc4ad1503d9fe939a4af',      # every DSP and model step, and an Entry 0 renamer
 }
 
 
