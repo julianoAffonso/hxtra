@@ -34,11 +34,13 @@ f2u = pg.f2u
 CORE, CTRL, JACK, METER = 0x90100, 0x90300, 0x90400, 0x90500    # stand-ins: core, control function, jack reader, meter
 MBUF = 0x7200                           # a meter's input at I1
 SIG, OUT, SEEN = 0x7000, 0x7100, 0x6f10  # a core's [signal, key] at I1, its I2, where the stand-in notes the I1 it got
+L4, L5 = 0x34, 0x35
 
 
 def dsp():
     """(sim, symbols) of gate_sidechain.asm with a stand-in core writing the key it was given (I1 + 16..) to I2, and a stand-in control
-    function."""
+    function. The stand-ins load the registers the stock code loads first (tests/test_wrapped_entries.py), so nothing a wrapper
+    left in them reaches the caller."""
     src = sc.dsp_asm(0xe7a00, 0xe5200)
     for k, v in (('ORIG', CORE), ('ORIG_CTRL_2720', CTRL), ('ORIG_2A94', JACK), ('ORIG_2390', METER)):
         src, n = re.subn(r'(\.equ %s,\s*)0x[0-9a-fA-F]+' % k, r'\g<1>%#x' % v, src)
@@ -68,8 +70,8 @@ fr:   DM(I5, 1) = F3;
     DM(FAKE_CTRL + 1) = R0;
     RTS;
 .section pm {METER:#x}
-    R0 = I1;
-    DM(FAKE_CTRL + 2) = R0;
+    R2 = I1;
+    DM(FAKE_CTRL + 2) = R2;
     RTS;
 """
     secs, syms = sasm.assemble(src, 'gate_sc_test')
@@ -91,55 +93,87 @@ def knob(s, syms, state, on):
     ctrl(s, syms, state, sc.SC_PID, f2u(1.0) if on else 0)
 
 
+def junk(s):
+    """Whatever the member before left: the loop that runs the members keeps no data register, I4 or I5 across a call."""
+    for r in range(16):
+        s.u[r] = 0x200 + r
+    s.u[0x14], s.u[0x15], s.u[L4], s.u[L5] = 0x1234, 0x5678, 0, 0
+
+
+def left_as_found(s, mode1):
+    assert (s.u[L4], s.u[L5], s.u[ssim.U_MODE1]) == (0, 0, mode1)
+
+
 def meter(s, syms, samples):
-    """One call of the wrapped meter on `samples` at I1."""
+    """One call of the wrapped meter on `samples` at I1 -> the instructions the wrapper took."""
     for k, x in enumerate(samples):
         s.wr(MBUF + k, f2u(x))
     s.wr(0x6f02, 0)
+    junk(s)
     s.u[0x11] = MBUF
-    for r in (0, 5, 6, 7):
-        s.u[r] = 0x200 + r
-    saved = {k: s.u[k] for k in (0x14, 0x15, 0x34, 0x35)}     # I4, I5, L4, L5
-    s.call(syms['ENTRY_2390'])
+    mode1 = s.u[ssim.U_MODE1]
+    n = s.call(syms['ENTRY_2390']) - 3
     assert s.rd(0x6f02) == MBUF, 'the stock meter runs on its own I1'
-    assert [s.u[r] for r in (5, 6, 7)] == [0x205, 0x206, 0x207] and all(s.u[k] == v for k, v in saved.items())
+    left_as_found(s, mode1)
     assert [s.rd(MBUF + k) for k in range(16)] == [f2u(x) for x in samples], 'its input is left alone'
+    return n
 
 
 def input_block(s, syms, left, right):
-    """The Input block: its jack readers, then its meters on L and R."""
+    """One Input block: its jack readers, then its meters on L and R."""
     jack(s, syms)
     jack(s, syms)
     meter(s, syms, left)
     meter(s, syms, right)
 
 
+def inputs(s, syms, left, right, b_left=None, b_right=None):
+    """A block's two Input blocks: path B's (root member 0) on its own input, then path A's (member 26)."""
+    input_block(s, syms, b_left or ramp(0.9), b_right or ramp(0.8))
+    input_block(s, syms, left, right)
+
+
 def jack(s, syms):
-    """The Input block's jack reader, ahead of its gate."""
+    """The Input block's jack reader, ahead of its gate -> the instructions the wrapper took."""
     s.wr(0x6f01, 0)
-    s.call(syms['ENTRY_2A94'])
+    junk(s)
+    n = s.call(syms['ENTRY_2A94']) - 3
     assert s.rd(0x6f01) == 0x555, 'the stock reader runs'
+    return n
 
 
-def block(s, syms, state, key):
-    """One 16-sample call of the wrapped core with its own key `key` (its signal 0.5): the key the core used."""
+def core(s, syms, state, key):
+    """One 16-sample call of the wrapped core with its own key `key` (its signal 0.5) -> (the key the core used, the
+    instructions the wrapper took)."""
     for k in range(16):
         s.wr(SIG + k, f2u(0.5))
         s.wr(SIG + 16 + k, f2u(key[k]))
+    junk(s)
     s.u[0x10], s.u[0x11], s.u[0x12] = state, SIG, OUT       # I0, I1, I2
-    for r in (0, 1, 2):
-        s.u[r] = 0x100 + r
-    saved = {k: s.u[k] for k in (0x14, 0x15, 0x24, 0x34, 0x35)}     # I4, I5, M4, L4, L5
-    s.call(syms['ENTRY_2720'])
-    assert [s.u[r] for r in (0, 1, 2)] == [0x100, 0x101, 0x102], 'R0..R2 as called'
-    assert all(s.u[k] == v for k, v in saved.items() if k != 0x14 and k != 0x15), 'M4, L4, L5 as called'
-    assert s.rd(SEEN) == SIG and s.u[0x11] != 0, 'the core gets its own I1'
+    mode1 = s.u[ssim.U_MODE1]
+    n = s.call(syms['ENTRY_2720']) - 39
+    left_as_found(s, mode1)
+    assert s.rd(SEEN) == SIG and (s.u[0x10], s.u[0x12]) == (state, OUT), 'the core gets its own I0, I1 and I2'
     assert [s.rd(SIG + k) for k in range(16)] == [f2u(0.5)] * 16, 'the signal is left alone'
-    return [round(struct.unpack('<f', struct.pack('<I', s.rd(OUT + k)))[0], 6) for k in range(16)]
+    return [round(struct.unpack('<f', struct.pack('<I', s.rd(OUT + k)))[0], 6) for k in range(16)], n
+
+
+def block(s, syms, state, key):
+    return core(s, syms, state, key)[0]
 
 
 def ramp(a):
     return [a + k / 64 for k in range(16)]
+
+
+def capture(s, syms):
+    return [struct.unpack('<f', struct.pack('<I', s.rd(syms['SC_CAP'] + k)))[0] for k in range(16)]
+
+
+def test_the_stand_ins_take_what_the_helpers_take_off():
+    s, syms = dsp()
+    s.u[0x11], s.u[0x12] = SIG, OUT
+    assert (s.call(CORE), s.call(JACK), s.call(METER)) == (39, 3, 3)
 
 
 def test_an_untracked_core_is_as_stock():
@@ -149,23 +183,76 @@ def test_an_untracked_core_is_as_stock():
     assert s.rd(syms['SC_SEQ']) == 0 and s.rd(syms['SC_TICK']) == 0
 
 
-def test_the_input_blocks_meters_capture_half_of_l_plus_r():
+def test_with_no_knob_on_everything_costs_three_instructions():
+    """No Noise Gate with Input Sidechain On (the default, and any preset without one): each gate core (the Input block's own
+    gate has two), each jack reader and each meter of every block takes 3 instructions more than stock, and nothing is
+    captured. Before, a core took 67 (9 registers saved, 16 entries searched, 9 restored) and the two Input blocks' meters
+    captured 4 x 16 samples a block whoever wanted them: 77 and 111 instructions a pair, twice. Counted in ssim, not measured
+    on a unit."""
     s, syms = dsp()
-    input_block(s, syms, ramp(0.2), ramp(0.4))
-    cap = [struct.unpack('<f', struct.pack('<I', s.rd(syms['SC_CAP'] + k)))[0] for k in range(16)]
-    assert cap == pytest.approx([(a + b) / 2 for a, b in zip(ramp(0.2), ramp(0.4))], rel=1e-6)
+    for k in range(6):
+        knob(s, syms, 100 + k, False)                       # Noise Gates of this and earlier presets, the knob Off
+    assert core(s, syms, 100, ramp(0.7)) == (ramp(0.7), 3) and core(s, syms, 7, ramp(0.6)) == (ramp(0.6), 3)
+    assert [jack(s, syms), jack(s, syms), meter(s, syms, ramp(0.2)), meter(s, syms, ramp(0.4))] == [3, 3, 3, 3]
+    assert (s.rd(syms['SC_SEQ']), s.rd(syms['SC_ARM']), s.rd(syms['SC_ON'])) == (0, 0, 0) and not any(capture(s, syms))
+
+
+def test_the_knob_counts_the_cores_with_it_on():
+    s, syms = dsp()
+    on = lambda: s.rd(syms['SC_ON'])
+    knob(s, syms, 9, True)
+    knob(s, syms, 9, True)
+    assert on() == 1
+    knob(s, syms, 10, True)
+    assert on() == 2
+    knob(s, syms, 9, False)
+    knob(s, syms, 9, False)
+    assert on() == 1
+    knob(s, syms, 10, False)
+    assert on() == 0
+
+
+def test_path_as_meters_capture_half_of_l_plus_r_for_a_gate_that_asked():
+    s, syms = dsp()
+    knob(s, syms, 9, True)
+    inputs(s, syms, ramp(0.2), ramp(0.4))
+    assert s.rd(syms['SC_SEQ']) == 0, 'no gate has run yet: nothing asked for the key'
+    block(s, syms, 9, ramp(0.7))
+    inputs(s, syms, ramp(0.2), ramp(0.4))
+    assert capture(s, syms) == pytest.approx([(a + b) / 2 for a, b in zip(ramp(0.2), ramp(0.4))], rel=1e-6)
     assert s.rd(syms['SC_SEQ']) == 1 and s.rd(syms['SC_ARM']) == 0
+
+
+def test_path_bs_input_block_is_not_captured():
+    """Path B's Input block (root member 0) runs before path A's (26), and no block runs between them: its capture was always
+    overwritten before a gate read it. It is left alone now: 10 and 13 instructions for its two meters, not 77 and 111
+    (path A's pair: 65 and 103)."""
+    s, syms = dsp()
+    knob(s, syms, 9, True)
+    block(s, syms, 9, ramp(0.7))
+    jack(s, syms)
+    jack(s, syms)
+    assert [meter(s, syms, ramp(0.9)), meter(s, syms, ramp(0.8))] == [10, 13]
+    assert s.rd(syms['SC_SEQ']) == 0 and not any(capture(s, syms))
+    jack(s, syms)
+    assert [meter(s, syms, ramp(0.2)), meter(s, syms, ramp(0.2))] == [65, 103]
+    assert s.rd(syms['SC_SEQ']) == 1 and capture(s, syms) == pytest.approx(ramp(0.2), rel=1e-6)
+    assert block(s, syms, 9, ramp(0.7)) == ramp(0.2)
 
 
 def test_an_unarmed_meter_is_as_stock():
     s, syms = dsp()
-    meter(s, syms, ramp(0.2))
+    knob(s, syms, 9, True)
+    block(s, syms, 9, ramp(0.7))
+    assert meter(s, syms, ramp(0.2)) == 3
     assert s.rd(syms['SC_SEQ']) == 0 and s.rd(syms['SC_CAP']) == 0
 
 
 def test_the_jack_reader_arms_two_meters_only():
     s, syms = dsp()
-    input_block(s, syms, ramp(0.2), ramp(0.4))
+    knob(s, syms, 9, True)
+    block(s, syms, 9, ramp(0.7))
+    inputs(s, syms, ramp(0.2), ramp(0.4))
     meter(s, syms, ramp(0.9))                               # a block's meter later in the path
     assert s.rd(syms['SC_SEQ']) == 1 and abs(s.rd(syms['SC_CAP']) - f2u(0.3)) <= 1
 
@@ -173,16 +260,28 @@ def test_the_jack_reader_arms_two_meters_only():
 def test_a_sidechained_gate_takes_the_inputs_key():
     s, syms = dsp()
     knob(s, syms, 9, True)
-    input_block(s, syms, ramp(0.2), ramp(0.2))
-    assert block(s, syms, 9, ramp(0.7)) == ramp(0.2)
-    input_block(s, syms, ramp(0.3), ramp(0.1))
-    assert block(s, syms, 9, ramp(0.7)) == ramp(0.2)
+    assert block(s, syms, 9, ramp(0.7)) == ramp(0.7), 'its first block: it asks, and keeps its own key'
+    for a, b in ((0.2, 0.2), (0.3, 0.1), (0.5, 0.1)):
+        inputs(s, syms, ramp(a), ramp(b))
+        assert block(s, syms, 9, ramp(0.7)) == pytest.approx(ramp((a + b) / 2), abs=1e-6)
 
 
-def test_a_noise_gate_disarms_meters_that_didnt_run():
+def test_the_capture_stops_two_blocks_after_the_last_gate_that_asked():
     s, syms = dsp()
-    knob(s, syms, 9, False)
+    knob(s, syms, 9, True)
+    block(s, syms, 9, ramp(0.7))
+    for k in range(5):                                      # the preset changed: the core no longer runs
+        inputs(s, syms, ramp(0.2), ramp(0.2))
+    assert s.rd(syms['SC_SEQ']) == 2 and s.rd(syms['SC_NEED']) == 0 and s.rd(syms['SC_ARM']) == 0
+    assert [jack(s, syms), meter(s, syms, ramp(0.2))] == [3, 3]
+
+
+def test_a_sidechained_gate_disarms_meters_that_didnt_run():
+    s, syms = dsp()
+    knob(s, syms, 9, True)
+    block(s, syms, 9, ramp(0.7))
     jack(s, syms)
+    assert s.rd(syms['SC_ARM']) == 2
     block(s, syms, 9, ramp(0.7))
     meter(s, syms, ramp(0.4))
     assert s.rd(syms['SC_SEQ']) == 0 and s.rd(syms['SC_ARM']) == 0
@@ -191,26 +290,44 @@ def test_a_noise_gate_disarms_meters_that_didnt_run():
 def test_with_the_knob_off_the_gate_keeps_its_own_key():
     s, syms = dsp()
     knob(s, syms, 9, True)
+    knob(s, syms, 10, True)
     knob(s, syms, 9, False)
-    input_block(s, syms, ramp(0.2), ramp(0.2))
-    assert block(s, syms, 9, ramp(0.7)) == ramp(0.7)
+    block(s, syms, 10, ramp(0.5))
+    inputs(s, syms, ramp(0.2), ramp(0.2))
+    assert block(s, syms, 9, ramp(0.7)) == ramp(0.7) and block(s, syms, 10, ramp(0.6)) == ramp(0.2)
 
 
 def test_without_a_fresh_capture_the_gate_keeps_its_own_key():
     s, syms = dsp()
     knob(s, syms, 9, True)
     assert block(s, syms, 9, ramp(0.7)) == ramp(0.7)        # no Input block has run
-    input_block(s, syms, ramp(0.2), ramp(0.2))
+    inputs(s, syms, ramp(0.2), ramp(0.2))
     assert block(s, syms, 9, ramp(0.7)) == ramp(0.2)
-    assert block(s, syms, 9, ramp(0.6)) == ramp(0.6)        # the Input block stopped
+    assert block(s, syms, 9, ramp(0.6)) == ramp(0.6)        # the Input block stopped (no cable: no jack reader)
 
 
 def test_the_stereo_gates_two_cores_both_take_it():
     s, syms = dsp()
     knob(s, syms, 9, True)
     knob(s, syms, 10, True)
-    input_block(s, syms, ramp(0.2), ramp(0.2))
-    assert block(s, syms, 9, ramp(0.7)) == block(s, syms, 10, ramp(0.6)) == ramp(0.2)
+    block(s, syms, 9, ramp(0.7)), block(s, syms, 10, ramp(0.6))
+    for _ in range(3):
+        inputs(s, syms, ramp(0.2), ramp(0.2))
+        assert block(s, syms, 9, ramp(0.7)) == block(s, syms, 10, ramp(0.6)) == ramp(0.2)
+
+
+def test_what_a_noise_gates_core_costs():
+    """Instructions a call over the stock core's, with a knob On somewhere (counted in ssim, not measured on a unit): a core
+    with the knob Off 13 in the table's first entry and 2 more an entry further (44 before, whatever its entry); one with it
+    On 67 in the second entry with a capture to copy (86 before); a core with no entry 45 (67 before)."""
+    s, syms = dsp()
+    knob(s, syms, 9, False)
+    knob(s, syms, 10, True)
+    assert core(s, syms, 9, ramp(0.7))[1] == 13
+    core(s, syms, 10, ramp(0.7))
+    inputs(s, syms, ramp(0.2), ramp(0.2))
+    assert core(s, syms, 10, ramp(0.7)) == (ramp(0.2), 67)
+    assert core(s, syms, 7, ramp(0.7))[1] == 45, 'a core with no entry, the Input block\'s own: past all 16'
 
 
 def test_knob_writes_keep_one_entry_a_core():
@@ -230,7 +347,7 @@ def test_a_full_table_reuses_the_core_idle_longest():
     n = sc_n(syms)
     assert n == 16
     for k in range(n):
-        knob(s, syms, 100 + k, False)
+        knob(s, syms, 100 + k, True)
     for _ in range(3):
         for k in range(n):
             if k != 5:
@@ -238,6 +355,10 @@ def test_a_full_table_reuses_the_core_idle_longest():
     knob(s, syms, 200, True)
     tab = syms['SC_TAB']
     assert [s.rd(tab + 4 * e) for e in range(n)] == [100 + k if k != 5 else 200 for k in range(n)]
+    assert s.rd(syms['SC_ON']) == 16, 'the entry reused counts once'
+    knob(s, syms, 300, False)
+    assert s.rd(syms['SC_ON']) == 15 and 300 in [s.rd(tab + 4 * e) for e in range(n)], 'an On entry reused for an Off core'
+    assert s.rd(syms['SC_END'] + 1) == 0, "the sentinel's knob word stays Off"
 
 
 def test_other_pids_go_to_the_stock_control_function():
@@ -249,14 +370,14 @@ def test_other_pids_go_to_the_stock_control_function():
     assert s.rd(syms['SC_TAB']) == 0
 
 
-def test_mode1_is_restored_before_the_core():
+def test_mode1_is_left_as_it_came():
     s, syms = dsp()
     knob(s, syms, 9, True)
-    s.u[ssim.U_MODE1] = 0x400000                            # BDCST9, which the wrapper clears while it runs
-    input_block(s, syms, ramp(0.2), ramp(0.2))
-    assert s.u[ssim.U_MODE1] == 0x400000
+    s.u[ssim.U_MODE1] = 0x1000
     block(s, syms, 9, ramp(0.7))
-    assert s.u[ssim.U_MODE1] == 0x400000
+    inputs(s, syms, ramp(0.2), ramp(0.2))
+    block(s, syms, 9, ramp(0.7))
+    assert s.u[ssim.U_MODE1] == 0x1000
 
 
 def test_dsp_sits_at_the_bottom_of_the_room():
@@ -445,8 +566,8 @@ def test_after_the_fx_gate_and_before_the_gr_knobs():
 
 
 SC_BUILT_MD5 = {
-    'HX_GATE_SC': '92dae8e91e88e0fdf8d7b178c72722cc',
-    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': 'cdc924a9a45077339f01886f9b406b6f',  # every DSP step
+    'HX_GATE_SC': '6dc580c75f56502e47a17862b093c514',
+    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '69f17d6882dff0dc929b567424f2bf1d',  # every DSP step
 }
 
 

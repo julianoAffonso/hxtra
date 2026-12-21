@@ -1,15 +1,18 @@
 // gate_sidechain.asm - Input Sidechain on the Noise Gate block: its gate keyed by the input, as the Input block's gate hears it (#131).
 // The Noise Gate runs the gate core, primitive 0x2720, which gates the 16 samples at I1 by the key at I1 + 16 into I2.
-// The Input block's jack reader, primitive 0x2a94 (only in the Input block, ahead of its meters), arms SC_ARM: the next two
-// meters, primitive 0x2390, are the Input block's on L and R, and leave (L + R) / 2 in SC_CAP, whether the Input gate runs or
-// not. The core's control function takes the Noise Gate's Input Sidechain knob (tools/patch_sidechain.py's writers, pid
-// SC_PID) into a table by core instance (its state: I0 here, R12's first word there); a core with the knob On gets SC_CAP as
-// its key, if a capture came since its last block (else its own key, as stock). Every other core and meter runs as stock.
+// The core's control function takes the Noise Gate's Input Sidechain knob (tools/patch_sidechain.py's writers, pid SC_PID) into
+// a table by core instance (its state: I0 here, R12's first word there) and counts the entries with the knob On in SC_ON. A
+// core with the knob On gets SC_CAP as its key, if a capture came since its last block (else its own key, as stock), and asks
+// for the next block's capture (SC_NEED). While SC_NEED is not 0, the Input block's jack reader, primitive 0x2a94 (only in the
+// Input block, ahead of its meters), arms SC_ARM: the next two meters, primitive 0x2390, are the Input block's on L and R.
+// The Input block runs twice a block, path B's (root member 0) and then path A's (26), before any block (from member 28): the
+// first armed pair after the gates ran is path B's and is left alone (SC_ALT 0), the second, path A's, leaves (L + R) / 2 in
+// SC_CAP, whether the Input gate runs or not. With no knob On anywhere, every core, jack reader and meter costs 3 instructions.
+// Nothing is saved: the loop that runs the members keeps nothing in a data register, I4, I5 or M4 across a call, and the stock
+// code of all three loads every register before it reads it (docs/research/sharc/app-graph.md, The member loop).
 // tools/patch_sidechain.py places it in Block 3 (SC_DM_BASE, SC_PM_BASE), and CTRL_2720 in the stock code of an unused primitive
 // (SC_CTRL_PM, tools/block3.py STOCK_PM): at most 56 instructions there.
 
-.equ PEYEN,   0x200000
-.equ BDCST9,  0x400000
 .equ ORIG,    0x8e8f2                   // the gate core's stock process code
 .equ ORIG_2A94, 0x8cdbb                 // the jack reader's
 .equ ORIG_2390, 0x8da6a                 // the meter's
@@ -18,111 +21,96 @@
 .equ SC_PID,  100                       // Input Sidechain (0 or 1)
 .equ N_INST,  16                        // cores tracked: eight stereo Noise Gates
 .equ ENT,     4                         // an entry: state, Input Sidechain, last call's tick, captures seen
+.equ FOUND,   2 * ENT                   // the search leaves I4 this far past the entry it found
 .equ BLOCK,   16                        // samples a call
+.equ NEED,    2                         // blocks the capture goes on after the last call of a core with the knob On
 
 .section dm SC_DM_BASE
-SC_SAVE:  .space 9
+SC_ON:    .space 1                      // entries with the knob On (the control function counts them)
+SC_NEED:  .space 1                      // captures still wanted: NEED after a core with the knob On ran, one less a capture
 SC_ARM:   .space 1                      // the Input block's meters still to come: 2 (L), 1 (R)
-SC_TICK:  .space 1                      // calls of any tracked core: entries' ages, for reuse
+SC_ALT:   .space 1                      // 0: the next armed pair of meters is path B's; 1: path A's, the one to capture
+SC_TICK:  .space 1                      // calls of any core with the knob On: entries' ages, for reuse
 SC_SEQ:   .space 1                      // captures so far
 SC_CTMP:  .space 1
 SC_CAP:   .space 16
 SC_TAB:   .space 64                     // N_INST entries of ENT words
-SC_END:   .space 5                      // the search's sentinel entry, and the word it reads past it
+SC_END:   .space 5                      // the search's sentinel entry (its knob word stays 0), and the word it reads past it
 
 .section pm SC_PM_BASE
 ENTRY_2720:
-    DM(SC_SAVE + 0) = MODE1;
-    BIT CLR MODE1 PEYEN | BDCST9;
-    NOP;
-    DM(SC_SAVE + 1) = R0;
-    DM(SC_SAVE + 2) = R1;
-    DM(SC_SAVE + 3) = R2;
-    DM(SC_SAVE + 4) = I4;
-    DM(SC_SAVE + 5) = I5;
-    DM(SC_SAVE + 6) = M4;
-    DM(SC_SAVE + 7) = L4;
-    DM(SC_SAVE + 8) = L5;
-    L4 = 0;
+    R0 = DM(SC_ON);
+    R0 = PASS R0;
+    IF EQ JUMP ORIG;                    // no Noise Gate has the knob On: as stock
     R0 = I0;
     DM(SC_END) = R0;
+    L4 = 0;
     I4 = SC_TAB;
-    M4 = ENT;
-    R1 = DM(I4, M4);
+    R1 = DM(I4, ENT);
 s_find:
-    COMP(R1, R0), R1 = DM(I4, M4);
+    COMP(R1, R0), R1 = DM(I4, ENT);
     IF NE JUMP s_find;
-    MODIFY(I4, -2 * ENT);
-    R1 = I4;
-    R2 = SC_END;
-    COMP(R1, R2);
-    IF EQ JUMP s_out;                   // no knob writes seen: as stock
-    R1 = 0;                             // a Noise Gate: meters still armed for didn't run
-    DM(SC_ARM) = R1;
+    R1 = DM(1 - FOUND, I4);
+    R1 = PASS R1;
+    IF EQ JUMP ORIG;                    // Input Sidechain Off, or no knob write seen (the Input block's own gate): as stock
     R1 = DM(SC_TICK);
     R1 = R1 + 1;
     DM(SC_TICK) = R1;
-    DM(2, I4) = R1;
-    R1 = DM(1, I4);
-    R1 = PASS R1;
-    IF EQ JUMP s_out;                   // Input Sidechain Off
+    DM(2 - FOUND, I4) = R1;
+    R1 = NEED;
+    DM(SC_NEED) = R1;                   // the next block's capture, please
+    R1 = 0;
+    DM(SC_ARM) = R1;                    // meters still armed for didn't run
+    DM(SC_ALT) = R1;                    // the next armed pair is path B's
     R1 = DM(SC_SEQ);
-    R2 = DM(3, I4);
+    R2 = DM(3 - FOUND, I4);
     COMP(R1, R2);
-    IF EQ JUMP s_out;                   // nothing captured since its last block: its own key
-    DM(3, I4) = R1;
+    IF EQ JUMP ORIG;                    // nothing captured since its last block: its own key
+    DM(3 - FOUND, I4) = R1;
     I4 = SC_CAP;
     I5 = I1;
     L5 = 0;
     MODIFY(I5, BLOCK);
-s_copy:
     LCNTR = BLOCK, DO s_c UNTIL LCE;
       R1 = DM(I4, 1);
 s_c:  DM(I5, 1) = R1;
-s_out:
-    R0 = DM(SC_SAVE + 1);
-    R1 = DM(SC_SAVE + 2);
-    R2 = DM(SC_SAVE + 3);
-    I4 = DM(SC_SAVE + 4);
-    I5 = DM(SC_SAVE + 5);
-    M4 = DM(SC_SAVE + 6);
-    L4 = DM(SC_SAVE + 7);
-    L5 = DM(SC_SAVE + 8);
-    MODE1 = DM(SC_SAVE + 0);
-    NOP;
     JUMP ORIG;
 
-ENTRY_2A94:                             // its stock code sets R0 first
+ENTRY_2A94:
+    R0 = DM(SC_NEED);
+    R0 = PASS R0;
+    IF LE JUMP ORIG_2A94;               // no gate asked for the key lately
     R0 = 2;
     DM(SC_ARM) = R0;
     JUMP ORIG_2A94;
 
-ENTRY_2390:                             // its stock code sets R1..R4 before it reads them
+ENTRY_2390:
     R2 = DM(SC_ARM);
     R2 = PASS R2;
     IF EQ JUMP ORIG_2390;
-    DM(SC_SAVE + 0) = MODE1;
-    BIT CLR MODE1 PEYEN | BDCST9;
-    NOP;
-    DM(SC_SAVE + 4) = I4;
-    DM(SC_SAVE + 5) = I5;
-    DM(SC_SAVE + 7) = L4;
-    DM(SC_SAVE + 8) = L5;
+    R1 = R2 - 1;                        // 1 after L, 0 after R
+    DM(SC_ARM) = R1;
+    R3 = DM(SC_ALT);
+    R3 = PASS R3;
+    IF NE JUMP m_take;
+    R1 = PASS R1;                       // path B's pair: path A's comes before any gate reads the capture
+    IF NE JUMP ORIG_2390;
+    R1 = 1;
+    DM(SC_ALT) = R1;                    // after its R: the next pair is path A's
+    JUMP ORIG_2390;
+m_take:
     L4 = 0;
     L5 = 0;
-    R1 = R2 - 1;
-    DM(SC_ARM) = R1;
     I4 = I1;
     I5 = SC_CAP;
     R3 = HALF;
-    R1 = 1;
-    COMP(R2, R1);
+    R1 = PASS R1;
     IF EQ JUMP m_r;
     LCNTR = BLOCK, DO m_l UNTIL LCE;    // L: half of it
       F1 = DM(I4, 1);
       F1 = F1 * F3;
 m_l:  DM(I5, 1) = F1;
-    JUMP m_out;
+    JUMP ORIG_2390;
 m_r:
     LCNTR = BLOCK, DO m_rl UNTIL LCE;   // R: plus half of it, and the capture is whole
       F1 = DM(I4, 1);
@@ -133,13 +121,9 @@ m_rl: DM(I5, 1) = F1;
     R1 = DM(SC_SEQ);
     R1 = R1 + 1;
     DM(SC_SEQ) = R1;
-m_out:
-    I4 = DM(SC_SAVE + 4);
-    I5 = DM(SC_SAVE + 5);
-    L4 = DM(SC_SAVE + 7);
-    L5 = DM(SC_SAVE + 8);
-    MODE1 = DM(SC_SAVE + 0);
-    NOP;
+    R1 = DM(SC_NEED);
+    R1 = R1 - 1;
+    DM(SC_NEED) = R1;
     JUMP ORIG_2390;
 
 .section pm SC_CTRL_PM
@@ -192,7 +176,12 @@ sc_new:
     R1 = DM(SC_SEQ);
     DM(3, I4) = R1;
 sc_set:
+    R1 = DM(1, I4);                     // SC_ON: the entries with the knob On (a reused entry's old word counts out)
     DM(1, I4) = R8;
+    R1 = R8 - R1;
+    R2 = DM(SC_ON);
+    R2 = R2 + R1;
+    DM(SC_ON) = R2;
     R0 = 0;
     I12 = DM(M7, I6);
     JUMP (M14, I12) (DB);
