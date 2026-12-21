@@ -1,9 +1,15 @@
 // io_meter.asm - the I/O meters' DSP side: input and Main output sample peaks and K-weighted sums of squares (ITU-R BS.1770),
 // sent to the M4 (docs/research/features/io-meters.md). tools/patch_iometer.py puts the K filter's KW_ constants in front.
+// The K filter (kw, four calls a block) runs only while the M4 shows a number: the wish comes in USB Input Trim (usbInGain0_1,
+// pid 1 of the app's Level gains [99] and [105]) as the code word trim + 1000 * K, K 50 Off or 51 On (src/m4/io_meter.s kw_send),
+// which the Level gain 0x80's control function, wrapped here outermost, keeps in IO_WANT and does not hand on; every other
+// word goes on to NEXT_CTRL_80 as it came. A filter turned on starts from a clean state.
 
 .equ NEXT_2AAC, 0x8ce11                 // what USB out's writer entered before (stock process code by default)
 .equ NEXT_2390, 0x8da6a                 // the meter's
 .equ NEXT_261A, 0x8d88a                 // the stereo bus reader's
+.equ NEXT_CTRL_80, 0x60f3e2             // the Level gain's control function before ours: another feature's wrapper or stock
+.equ GAIN_PID, 1
 .equ DRY_CH,  5                         // USB out's channel 5 runs only in the I/O composite, right before the Input block's meters
 .equ MAIN_BUS, 2
 .equ BLOCK,   16
@@ -24,6 +30,7 @@ IO_N:     .space 1                      // blocks into the window
 IO_SEQ:   .space 1                      // word 219 as last sent: TAG over the window count (0 at boot: the tag goes on at each send,
 //                                         so the section loads as one zero fill)
 IO_I2:    .space 1
+IO_WANT:  .space 1                      // 1 while the M4 shows a number (CTRL_80; 0 at boot): kw runs while it is
 IO_K:     .space 20                     // per channel (input L, R, output L, R): w1, w2, s1, s2, the window's sum of squares
 
 // Each wrapper first tells whether the call is one of its own and hands every other call on at once. Nothing is saved: the loop
@@ -60,6 +67,9 @@ ENTRY_2390:                             // I1 the meter's 16 samples
       R3 = BCLR R3 BY 31;
 m_peak: R1 = MAX(R1, R3);
     DM(IO_IN) = R1;
+    R1 = DM(IO_WANT);
+    R1 = PASS R1;
+    IF EQ JUMP NEXT_2390;               // no number shows: the peak alone
     I4 = I1;
     R1 = R2 + R2;
     R1 = R1 + R1;
@@ -87,11 +97,15 @@ ENTRY_261A:                             // I0 the instance (DM(0, I0) its bus), 
       R2 = BCLR R2 BY 31;
 b_peak: R1 = MAX(R1, R2);
     DM(IO_OUT) = R1;
+    R0 = DM(IO_WANT);
+    R0 = PASS R0;
+    IF EQ JUMP b_count;                 // no number shows: the peak alone
     I4 = DM(IO_I2);                     // L in words 0..15, R in 16..31
     I5 = IO_K + 10;
     CALL kw;
     I5 = IO_K + 15;
     CALL kw;
+b_count:
     R0 = DM(IO_N);
     R0 = R0 + 1;
     DM(IO_N) = R0;
@@ -194,3 +208,35 @@ k_loop: F14 = F14 + F0;
     DM(3, I5) = F7;
     DM(4, I5) = F14;
     RTS;
+
+CTRL_80:                                // (pid R4, the value at R8, the gain's state R12): a C function, scratch R0-R2 R4 R8 R12 I4
+    R2 = GAIN_PID;
+    COMP(R4, R2);
+    IF NE JUMP NEXT_CTRL_80;
+    I4 = R8;
+    R0 = DM(0, I4);
+    R2 = KWK_LO;
+    COMP(F0, F2);
+    IF LT JUMP NEXT_CTRL_80;
+    R2 = KWK_HI;
+    COMP(F0, F2);
+    IF GE JUMP NEXT_CTRL_80;            // not ours: as it came
+    R1 = 0;
+    R2 = KWK_ON;
+    COMP(F0, F2);
+    IF LT JUMP c_set;                   // Off
+    R2 = DM(IO_WANT);
+    R2 = PASS R2;
+    IF NE JUMP c_ret;                   // On already (the M4 sends it at every preset's load): the filters carry on
+    I4 = IO_K;                          // turned on: the filters start from silence, whatever a state held (a NaN stays for
+    LCNTR = 20, DO c_clean UNTIL LCE;   // good). kw is not running: IO_WANT is 0, and this task does not interrupt the audio task
+c_clean: DM(I4, 1) = R1;
+    R1 = 1;
+c_set:
+    DM(IO_WANT) = R1;
+c_ret:
+    R0 = 0;                             // ours stops here: the M4 sends the plain trim after it
+    I12 = DM(M7, I6);
+    JUMP (M14, I12) (DB);
+    NOP;
+    RFRAME;

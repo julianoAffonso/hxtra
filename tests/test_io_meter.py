@@ -85,8 +85,24 @@ class Watch(ssim.Sim):
 IRPTEN = 0x1000                     # MODE1: interrupts on
 
 
-def build():
-    src = pi.dsp_asm(0xe7a00, 0xe5000, {pi.USB_OUT: NEXT_A, pi.METER: NEXT_M, pi.BUS: BUS_RD})
+NEXT_CTRL = 0x90400                 # a stand-in for the Level gain's control function before ours: it notes the value it got
+CTRL_GOT, CTRL_VALUE = 0x6f10, 0x5000
+
+
+def build(number=False):
+    """(sim, symbols). number: I/O Number as if it had been on since before the first window (the K filter runs)."""
+    src = pi.dsp_asm(0xe7a00, 0xe5000, {pi.USB_OUT: NEXT_A, pi.METER: NEXT_M, pi.BUS: BUS_RD}, NEXT_CTRL)
+    ret = '    I12 = DM(M7, I6);\n    JUMP (M14, I12) (DB);\n    NOP;\n    RFRAME;'
+    assert src.count(ret) == 1
+    src = src.replace(ret, '    RTS;')     # the C return needs the caller's frame
+    src += f"""
+.section pm {NEXT_CTRL:#x}
+    I4 = R8;
+    R0 = DM(0, I4);
+    DM({CTRL_GOT:#x}) = R0;
+    R0 = 0x777;
+    RTS;
+"""
     fill = ''.join(f'\n    R15 = DM({OUT + 0x100 + k:#x});\n    DM({k}, I2) = R15;' for k in range(32))
     src += (counter(NEXT_A, 0, LOADS['ENTRY_2AAC']) + counter(NEXT_M, 1, LOADS['ENTRY_2390'])
             + counter(BUS_RD, 2, LOADS['ENTRY_261A'], fill))
@@ -105,8 +121,27 @@ def build():
     for b in (BUF, BUF + STRIDE):
         s.wr(b, MAGIC)
         s.wr(b + 1, 0x12340000 | 10)    # word 1: a payload of 10 words, from word 2
+    if number:
+        s.wr(syms['IO_WANT'], 1)
     s.log.clear()
     return s, syms
+
+
+def ctrl(s, syms, value, pid=1):
+    """The Level gain's control function as the framework calls it (pid R4, a pointer to the value R8) -> what it returned in
+    R0, and the value the function before ours got (None: it was not called)."""
+    s.wr(CTRL_VALUE, f2u(value))
+    s.wr(CTRL_GOT, 0xdead)
+    s.u[4], s.u[8], s.u[12], s.u[3] = pid, CTRL_VALUE, 0x6000, 0x1234
+    s.call(syms['CTRL_80'])
+    assert s.u[3] == 0x1234 and s.rd(CTRL_VALUE) == f2u(value)
+    return s.u[0], None if s.rd(CTRL_GOT) == 0xdead else u2f(s.rd(CTRL_GOT))
+
+
+def number(s, syms, on, trim=0.0):
+    """I/O Number's wish as the M4 sends it: the code word, then the plain trim."""
+    assert ctrl(s, syms, trim + 1000 * (io.KW_K + on)) == (0, None), 'the code word stops at ours'
+    assert ctrl(s, syms, trim) == (0x777, pytest.approx(trim)), 'the trim goes on'
 
 
 def set_bus(s, values):
@@ -118,6 +153,11 @@ def set_bus(s, values):
 @pytest.fixture
 def dsp():
     return build()
+
+
+@pytest.fixture
+def dsp_on():
+    return build(number=True)
 
 
 def call(s, syms, entry, i0=None, i1=None, i2=None):
@@ -369,9 +409,9 @@ def test_frame_words_are_not_the_gr_meters():
 
 
 def test_size_and_cost():
-    assert pi.dsp_size() == (26, 152)
-    assert block3.cost(io.FLAG) == 3 * 76 + 3 * 9 == 255
-    assert block3.ENTRY2[io.FLAG] == 1068
+    assert pi.dsp_size() == (27, 186)
+    assert block3.cost(io.FLAG) == 3 * 93 + 3 * 9 == 306
+    assert block3.ENTRY2[io.FLAG] == 1316
 
 
 def test_the_data_loads_as_one_zero_fill(dsp):
@@ -379,7 +419,7 @@ def test_the_data_loads_as_one_zero_fill(dsp):
     literals: the arm reads 0 as unarmed, and word 219's tag goes on at each send."""
     secs, _ = sasm.assemble(pi.dsp_asm(0xe7a00, 0xe5000), 'io_meter.asm')
     data = [w for sec in secs if sec.kind == 'dm' for w in sec.words]
-    assert len(data) == 26 and not any(data)
+    assert len(data) == 27 and not any(data)
     s, syms = dsp
     assert s.rd(syms['IO_SEQ']) == 0 and s.rd(syms['IO_ARM']) == 0
     for _ in range(WIN):
@@ -416,10 +456,10 @@ def test_the_arm_is_two_only_after_path_as_channel_5(dsp):
 
 # The K-weighted sums
 
-def test_the_sums_are_the_k_filters_squares(dsp):
+def test_the_sums_are_the_k_filters_squares(dsp_on):
     """Each channel through BS.1770's two biquads as written (in double precision): the DSP's shelf over b0 and the order of its
     operations agree within single precision's reach; the filters carry over from one window to the next."""
-    s, syms = dsp
+    s, syms = dsp_on
     st = {}
     for w in range(2):
         for _ in range(WIN):
@@ -435,9 +475,9 @@ def test_the_sums_are_the_k_filters_squares(dsp):
             assert got == pytest.approx(ref, rel=2e-3), f'window {w}'
 
 
-def test_a_full_scale_997_hz_sine_reads_minus_3_lufs(dsp):
+def test_a_full_scale_997_hz_sine_reads_minus_3_lufs(dsp_on):
     """BS.1770's calibration: a 0 dBFS 997 Hz sine on one channel reads -3.01 LKFS; the second window, past the filters' start."""
-    s, syms = dsp
+    s, syms = dsp_on
     set_bus(s, [0.0] * 32)
     for k in range(16):
         s.wr(IN_R + k, 0)
@@ -453,8 +493,8 @@ def test_a_full_scale_997_hz_sine_reads_minus_3_lufs(dsp):
     assert live_in in (-30, -31) and live_out is None
 
 
-def test_silence_sends_zero_sums(dsp):
-    s, syms = dsp
+def test_silence_sends_zero_sums(dsp_on):
+    s, syms = dsp_on
     set_bus(s, [0.0] * 32)
     for k in range(16):
         s.wr(IN_L + k, 0)
@@ -480,6 +520,108 @@ def test_the_m4s_loudness_offset():
     ms = 0.5                                    # a full-scale sine's mean square on one channel
     assert io.loudness(ms * 16 * io.WINDOW / b0 ** 2, 0)[0] == round(10 * (10 * math.log10(ms) - 0.691))
     assert io.loudness(1e-12, 0) == (None, None)
+
+
+# The K filter runs only while a number shows
+
+def window_blocks(s, syms, n=WIN):
+    """n blocks -> the instructions the last one took."""
+    for _ in range(n):
+        c = s.cycles
+        block(s, syms)
+    return s.cycles - c
+
+
+def test_without_a_number_the_k_filter_does_not_run(dsp):
+    """The default, and what the bars and a USB editor's peaks need: the peaks alone. The four kw calls and what calling them
+    takes are 1,311 of a block's instructions (counted here, not measured on a unit: about 0.9% of a block's 150,000 cycles)."""
+    s, syms = dsp
+    off = window_blocks(s, syms, WIN - 1)
+    assert window_blocks(s, syms, 1) and sent(s) == window(1, peak(X_L + X_R), 0.6) and sums(s) == (0.0, 0.0)
+    assert not any(s.rd(syms['IO_K'] + k) for k in range(20)), 'no filter state moved'
+    s2, syms2 = build(number=True)
+    on = window_blocks(s2, syms2, WIN - 1)
+    assert on - off == 1311
+    assert sums(s2) == (0.0, 0.0) and window_blocks(s2, syms2, 1) and sums(s2)[0] > 0 and sums(s2)[1] > 0
+
+
+def test_the_m4s_code_word_turns_the_filter_on_and_off(dsp):
+    s, syms = dsp
+    window_blocks(s, syms)
+    assert sums(s) == (0.0, 0.0)
+    number(s, syms, 1, trim=-12.5)
+    assert s.rd(syms['IO_WANT']) == 1
+    window_blocks(s, syms)
+    ref, ref_syms = build(number=True)
+    window_blocks(ref, ref_syms)
+    assert sums(s) == sums(ref) and sums(s)[0] > 0, 'a whole window from a clean start, as from boot'
+    number(s, syms, 0)
+    assert s.rd(syms['IO_WANT']) == 0
+    window_blocks(s, syms, 2 * WIN)
+    assert sums(s) == (0.0, 0.0)
+
+
+def test_turning_it_on_starts_the_filters_clean(dsp_on):
+    """A NaN in a filter's state stays there for good (every later sum is NaN: the number shows nothing until a DSP restart):
+    I/O Number off and on again clears every state."""
+    s, syms = dsp_on
+    window_blocks(s, syms)
+    s.wr(syms['IO_K'] + 2, 0x7FC00000)                      # input L's high-pass state
+    window_blocks(s, syms, 2 * WIN)
+    assert math.isnan(sums(s)[0]) and not math.isnan(sums(s)[1])
+    number(s, syms, 0)
+    window_blocks(s, syms)
+    number(s, syms, 1)
+    assert not any(s.rd(syms['IO_K'] + k) for k in range(20)), 'every state and sum'
+    window_blocks(s, syms)
+    ref, ref_syms = build(number=True)
+    window_blocks(ref, ref_syms)
+    assert sums(s) == sums(ref), 'as the first filtered window after boot'
+
+
+def test_the_on_word_again_leaves_a_running_filter_alone(dsp_on):
+    """The M4 sends the wish after every send of path A's destination (a preset's load): the state carries on."""
+    s, syms = dsp_on
+    ref, ref_syms = build(number=True)
+    for k in range(3):
+        number(s, syms, 1)
+        window_blocks(s, syms)
+        window_blocks(ref, ref_syms)
+        assert sums(s) == sums(ref)
+
+
+@pytest.mark.parametrize('value', [0.0, -60.0, 18.0, 500.0, 1012.0, 4006.0, 24018.0, 29940.0, 30018.0, 40000.0, 41018.0, 49499.0,
+                                   51500.0, 99999.5, 130000.0, 134000.5])
+def test_every_other_word_goes_on_as_it_came(dsp, value):
+    """A plain trim, USB monitoring's and the Phones block's K 1..30, Auto-Gain's 40 and 41, DI Blend's band."""
+    s, syms = dsp
+    assert ctrl(s, syms, value) == (0x777, value) and s.rd(syms['IO_WANT']) == 0
+
+
+def test_other_pids_go_on(dsp):
+    s, syms = dsp
+    for pid in (0, 2, 3):
+        assert ctrl(s, syms, 51000.0, pid) == (0x777, 51000.0) and s.rd(syms['IO_WANT']) == 0
+
+
+@pytest.mark.parametrize('trim', [-60.0, 0.0, 18.0])
+def test_the_word_carries_any_trim(dsp, trim):
+    s, syms = dsp
+    number(s, syms, 1, trim)
+    assert s.rd(syms['IO_WANT']) == 1
+    number(s, syms, 0, trim)
+    assert s.rd(syms['IO_WANT']) == 0
+
+
+def test_the_code_words_k_is_free():
+    """K 50 and 51: USB monitoring and the Phones block read K 1..24 and 30, Auto-Gain 40 and 41, DI Blend 99999.5 and up."""
+    import re
+    src = lambda name: open(os.path.join(os.path.dirname(pi.ASM), name)).read()
+    assert io.KW_K == 50
+    assert re.search(r'\.equ K_OFF, 40\b', src('dist_xover.asm')) and re.search(r'\.equ T34_ZERO, 0x46EA6000', src('usb_monitor.asm'))
+    assert re.search(r'\.equ BAND_LO,  0x47C34FC0', src('di_blend.asm'))
+    k = io.kw_constants()
+    assert (k['KWK_LO'], k['KWK_ON'], k['KWK_HI']) == (49500.0, 50500.0, 51500.0)
 
 
 # The setting and the M4 side's constants
@@ -578,11 +720,14 @@ def test_the_wrappers_enter_ours_and_hand_on(monkeypatch, di):
         before = patch_diblend.patch_dsp(before, **quiet)
     rows = {rid: pi.registry_row(_e2(before), rid)[1] for rid, *_ in pi.WRAPS}
     assert all((rows[rid][5] != stock) == di for rid, _, stock, _ in pi.WRAPS)
+    gain = pi.registry_row(_e2(before), pi.GAIN)[1]
+    assert (gain[4] != pi.GAIN_CTRL) == di, "the Level gain's control function: stock, or DI Blend's wrapper"
     new = pi.patch_dsp(before, **quiet)
     dm, pm = pi.dsp_place()
-    _, syms = sasm.assemble(pi.dsp_asm(dm, pm, {rid: rows[rid][5] for rid in rows}), 'x')
+    _, syms = sasm.assemble(pi.dsp_asm(dm, pm, {rid: rows[rid][5] for rid in rows}, gain[4]), 'x')
     for rid, _, _, entry in pi.WRAPS:
         assert pi.registry_row(_e2(new), rid)[1] == rows[rid][:5] + [syms[entry]] + rows[rid][6:]
+    assert pi.registry_row(_e2(new), pi.GAIN)[1] == gain[:4] + [syms['CTRL_80']] + gain[5:], 'ours outermost, handing on to it'
     old, now = pi.pa.l6ia.parse(before), pi.pa.l6ia.parse(new)
     for k, (a, b) in enumerate(zip(old, now)):
         if k != 2:
@@ -659,14 +804,14 @@ def test_homes_number_boxes_clear_grs_middle_band_wherever_the_bars_do():
     assert all(gr.middle_rows(t)[1] < home for t in gr.SIZES if t < io.yield_from())
 
 
-def test_only_path_as_input_block_feeds_the_meters(dsp):
+def test_only_path_as_input_block_feeds_the_meters(dsp_on):
     """Path B's Input composite runs first in every block, with its own channel 5 and meters: its loud input reaches neither the
     input peak nor the K filter, whatever it is set to."""
-    s, syms = dsp
+    s, syms = dsp_on
     for _ in range(WIN):
         block(s, syms)
-    assert sent(s)[1] == f2u(peak(X_L + X_R))
-    s2, syms2 = build()
+    assert sent(s)[1] == f2u(peak(X_L + X_R)) and sums(s)[0] > 0
+    s2, syms2 = build(number=True)
     for _ in range(WIN):                    # the same blocks with path B's Input block on silence
         for k in range(32):
             s2.wr(IN_B + k, 0)

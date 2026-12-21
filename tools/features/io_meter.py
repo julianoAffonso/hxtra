@@ -20,6 +20,12 @@ VIEW_PAINT_LIT, VIEW_PAINT = gr.VIEW_PAINT_LIT, gr.VIEW_PAINT
 LED_TICK_CALL, LED_SLEEP = 0x28db7f44, 0x28e24c58                 # the LED task's 1 ms sleep: the meters' clock
 
 TAG = 0x4E                          # word 219's top byte (src/sharc/io_meter.asm TAG)
+KW_K = 50                           # the K filter's switch to the DSP inside USB Input Trim: trim + 1000 * K, K 50 Off, 51 On, clear
+#                                     of USB monitoring's and the Phones block's K 1..30, Auto-Gain's 40 and 41, DI Blend's 100..134
+SEND_FN = 0x28df5760                # (ctx, app, path, value): a path's destination to the DSP (as features/dist_xover.py)
+REBUILD_SEND_A = 0x28dffcc4         # an app's rebuild: bl SEND_FN for path A
+ROUTE = 0x28e002a8                  # (ctx, path, dsp, value): a path's destination of app dsp, checked, then on to SEND_FN
+ROUTE_STOCK = bytes.fromhex('41f6ff4c')             # movw r12, #0x1cff
 WORD = 219                          # frame words 219..224: tag and window count, input peak, output peak, the XOR of the other five,
 WORDS = 6                           # output's and input's K-weighted sums of squares over the window (L + R, each over b0 squared)
 WINDOW = 1200                       # samples a window at 48 kHz: 25 ms, 16 to the 400 ms of momentary loudness
@@ -57,9 +63,11 @@ def f32(x):
 
 
 def kw_constants():
-    """The K filter as src/sharc/io_meter.asm runs it: the shelf over b0, so a window's sums come out over b0 squared."""
+    """The K filter as src/sharc/io_meter.asm runs it: the shelf over b0, so a window's sums come out over b0 squared; and the
+    bounds of its switch's code words: K's thousand from KWK_LO up to KWK_HI, On from KWK_ON (a trim is far under 500 dB)."""
     b0, b1, b2, a1, a2 = SHELF
-    return {'KW_NA1': -a1, 'KW_NA2': -a2, 'KW_G1': b1 / b0 - a1, 'KW_G2': b2 / b0 - a2, 'KW_NC1': -RLB[0], 'KW_NC2': -RLB[1]}
+    return {'KW_NA1': -a1, 'KW_NA2': -a2, 'KW_G1': b1 / b0 - a1, 'KW_G2': b2 / b0 - a2, 'KW_NC1': -RLB[0], 'KW_NC2': -RLB[1],
+            'KWK_LO': 1000.0 * KW_K - 500, 'KWK_ON': 1000.0 * KW_K + 500, 'KWK_HI': 1000.0 * KW_K + 1500}
 
 
 def offset_tenths():
@@ -99,7 +107,7 @@ def inc(meter=None, exp=False, box=None):
     shown, layout = (meter['data'] + gr.SHOWN, meter['data'] + gr.LAYOUT) if meter else (0, 0)
     values = {'IO_TAG': TAG, 'IO_WORD': 4 * WORD, 'SEG_W': SEG_W, 'PITCH': PITCH, 'X_IN': X[0], 'X_OUT': X[1],
               'HOME_ROW': HOME_ROWS[0], 'HOME_H': HOME_ROWS[1], 'EDIT_ROW': EDIT_ROWS[0], 'EDIT_H': EDIT_ROWS[1],
-              'REQUEST_MS': REQUEST_MS, 'STALE_MS': STALE_MS, 'DECAY_Q8': DECAY_Q8,
+              'REQUEST_MS': REQUEST_MS, 'STALE_MS': STALE_MS, 'DECAY_Q8': DECAY_Q8, 'KW_K': KW_K,
               'UNLIT': rgb565(UNLIT), 'CUR_REF': CUR_REF, 'TENTHS': f32(100 * 0.30102999566398120), 'OFFSET': f32(offset_tenths()),
               'LG0': f32(LG[0]), 'LG1': f32(LG[1]), 'LG2': f32(LG[2]), 'LG3': f32(LG[3]),
               'NUM_W': NUM_BOX[0], 'NUM_H': NUM_BOX[1], 'NUM_X_IN': NUM_X[0], 'NUM_X_OUT': NUM_X[1],
@@ -121,3 +129,7 @@ def apply(p):
     p.chain_ptr(HOME_PAINT_LIT, HOME_PAINT, after=m['io_home'])
     p.chain_ptr(EDIT_PAINT_LIT, EDIT_PAINT, after=m['io_edit_top'])
     p.chain_ptr(VIEW_PAINT_LIT, VIEW_PAINT, after=m['io_edit_params'])
+    for lit, paint in ((HOME_PAINT_LIT, HOME_PAINT), (EDIT_PAINT_LIT, EDIT_PAINT), (VIEW_PAINT_LIT, VIEW_PAINT)):
+        p.chain_ptr(lit, paint, after=m['io_kw_sync'])      # after the meters' own paint, which reads the settings
+    p.chain_bl(REBUILD_SEND_A, SEND_FN, after=m['io_kw_sent'])
+    p.chain_entry(ROUTE, ROUTE_STOCK, after=m['io_kw_routed'])
