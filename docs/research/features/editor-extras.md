@@ -42,18 +42,20 @@ Open, to check on a unit:
 
 One more editor command, `0x36` (its line in `tools/usb_commands.py`; free in stock 3.80, which answers an unregistered command with -45, `mvn r2, #0x2c` at `0x28e16534`). No parameter. `ee_register`, chained after the boot's call of the editor's command registrations (`0x28d96adc`, shared with USB input and the screen mirror), registers it as `{ee_status, 0x28e19205, 0}`.
 
-The reply's result is a MessagePack map of six, always these 26 bytes' layout:
+The reply's result is a MessagePack map of seven, always these 32 bytes' layout (version 1, until 2026-12-21, was the first six keys, 26 bytes; keys 0..5 keep their numbers, types and meanings, so a host that reads them by number and passes over keys it does not know reads both):
 
 | key | type | value |
 |---|---|---|
-| 0 | positive fixint | the version of this reply, 1 (`VERSION`); a key that changes its meaning raises it |
+| 0 | positive fixint | the version of this reply, 2 (`VERSION`); a key that changes its meaning, or a new key, raises it |
 | 1 | positive fixint | flags: 1 a load reading came, 2 a window of peaks came, 4 `0x19` writes virtual settings |
 | 2 | uint 8 (`0xcc`) | the DSP's measured load in per cent, 0..100; 0 until flag 1 |
 | 3 | float 32 (`0xca`) | the input peak, linear: 1.0 is 0 dBFS; 0.0 until flag 2 |
 | 4 | float 32 (`0xca`) | the Main output peak, the same |
 | 5 | uint 32 (`0xce`) | the windows of peaks the M4 has taken since boot |
+| 6 | uint 32 (`0xce`) | the load readings the M4 has taken since boot; 0 until flag 1 (version 2) |
 
-- **Load** (flag 1 only in a build with `HX_DSP_METER=1 HX_LOAD_METER=1 HX_OVERLOAD_GUARD=1`): the DSP meter's `load_now` ([dsp-meter.md](dsp-meter.md)), 100 less the idle task's share, which the DSP sends as a whole per cent every 64 blocks (21 ms). It is the number the Edit view's corner shows. Past 100% the idle task does not run and the word keeps its last value.
+- **Load** (flag 1 only in a build with `HX_DSP_METER=1 HX_LOAD_METER=1 HX_OVERLOAD_GUARD=1`): the DSP meter's `load_now` ([dsp-meter.md](dsp-meter.md)), 100 less the idle task's share, which the DSP sends as a whole per cent every 64 blocks (21 ms). It is the number the Edit view's corner shows. Past 100% the idle task does not run and the word keeps its last value, and so it does after a DSP reset, until the DSP sends again: the load has no age of its own.
+- **Load readings** (key 6): `load_frame` counts every reading it takes (`load_now + 12`), 47 a second while the DSP sends them. A host that sees the count unchanged between two polls 100 ms or more apart holds a stale load and should show none (or 100% and over, when the last ones were near it). The count wraps at 2^32 (2.9 years).
 - **Peaks** (flag 2 only in a build with `HX_IO_METER=1`): the I/O meters' ring of the last 8 windows ([io-meters.md](io-meters.md)), which `io_frame` fills whatever I/O Meters is set to, so the on-screen meters may stay Off. Each window is 25 ms; a peak is the highest |sample| of the window as the DSP's float, input before the Input block's gain and gate, output the Main bus before Global EQ and the VOLUME knob. The reply gives the highest of the windows that came since the last reply, the ring's 8 (200 ms) at most; with no new window, the last one again. So a host polling 5 times a second or faster misses no peak. The command keeps its own count of windows read (`ee_seen`): one host at a time.
 - **No window**: key 5 stops counting (a DSP reset, a preset load). A host that sees it unchanged for 250 ms should show nothing, as the on-screen meters go dark.
 - The reply is built on the stack from `ee_template`; the frame handlers write a ring entry before they count it, so the read takes no lock, as the meters' own tick does.
@@ -74,6 +76,6 @@ The reply's result is a MessagePack map of six, always these 26 bytes' layout:
 
 ## Tests
 
-`tests/test_editor_extras.py`, 76 tests in unicorn. The module alone against stubs: the registration, the reply's bytes and each field, the windows since the last reply, a stock ID's tail call, a virtual ID's checks, store, repaint request and reply, each refusal, the hooks' order. In the build above (the stock file needed): the stock registration and the calls it rests on, the literal and the chain, a write of every value of every setting of the build changing its container's field and reading back through `GET_VALUE`, the other fields of the container kept, a removed choice, values out of range and non-ints refused, a virtual ID with no setting, stock IDs handed on, Volume Off following a write of its setting and of the stock one, and the reply after the build's own `load_frame` and `io_frame` took frames as the DSP sends them.
+`tests/test_editor_extras.py`, 101 tests in unicorn. The module alone against stubs: the registration, the reply's bytes and each field, the windows since the last reply, a stock ID's tail call, a virtual ID's checks, store, repaint request and reply, the value it already has answered with no store, each refusal, the hooks' order, the count of load readings. In the build above (the stock file needed): the stock registration and the calls it rests on, the literal and the chain, a write of every value of every setting of the build changing its container's field and reading back through `GET_VALUE`, the other fields of the container kept, a removed choice, values out of range and non-ints refused, a virtual ID with no setting, stock IDs handed on, Volume Off following a write of its setting and of the stock one, and the reply after the build's own `load_frame` and `io_frame` took frames as the DSP sends them.
 
 Not run in unicorn: the stock `first` (its MessagePack reader allocates from the heap), so the request the tests hand `ee_set` is laid out from the disassembly; the editor's dispatch; the stock sender and error reply (stubs).

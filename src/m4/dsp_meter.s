@@ -61,6 +61,9 @@ load_frame:
     orr r2, r2, #0x10000
     adr.w r0, load_now
     str r2, [r0]                    @ the last reading, whatever the screen shows
+    ldr r3, [r0, #12]
+    adds r3, #1
+    str r3, [r0, #12]               @ and one more reading: a reader tells a fresh load from one the DSP stopped sending
     ldr r3, [r0, #8]
     cbz r3, 1f
     subs r3, #1                     @ held: a redraw was asked for less than LOAD_HOLD readings ago
@@ -872,5 +875,5 @@ total_made:
 .if DSP_LOAD
 .balign 4
 load_now:                           @ 0 the real load in per cent, bit 16 set once one came; 4 the reading the total on screen shows, or 0;
-    .word 0, 0, 0                   @ 8 readings still held back
+    .word 0, 0, 0, 0                @ 8 readings still held back; 12 the readings taken since boot (editor_extras.s reads 0 and 12)
 .endif

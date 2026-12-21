@@ -6,7 +6,7 @@
 @ handler. A setting whose feature acts on a change has a line in EE_HOOKS: its function runs before and after a virtual ID's
 @ store, and after a stock ID's write.
 @ ee_status is one more editor command, CMD: the reply's result is the MessagePack map ee_template, with the DSP's measured load
-@ (src/m4/dsp_meter.s load_now) and the input and Main output peaks (src/m4/io_meter.s's ring) as the build has them.
+@ and how many readings came (src/m4/dsp_meter.s load_now) and the input and Main output peaks (src/m4/io_meter.s's ring) as the build has them.
 @ tools/features/editor_extras.py chains ee_register after the editor's command registration at boot. Position independent.
 .syntax unified
 .thumb
@@ -14,8 +14,8 @@
 .include "extras.inc"               @ EE_VIRT, EE_LOAD, EE_IO and the addresses they need; ERROR_REPLY, SET_STOCK; EE_HOOKS
 
 .equ INT, 2                         @ a setting value's type, as the stock parser 0x28de8ff4 leaves it at request + 0x14
-.equ VERSION, 1                     @ of the reply: raise it when a key changes its meaning
-.equ REPLY, 26                      @ ee_template's bytes
+.equ VERSION, 2                     @ of the reply: raise it when a key changes its meaning or one is added (2: key 6)
+.equ REPLY, 32                      @ ee_template's bytes
 .equ F_LOAD, 1                      @ the flags: a load reading came
 .equ F_PEAKS, 2                     @ a window of peaks came
 .equ F_SET, 4                       @ 0x19 writes virtual settings
@@ -56,11 +56,15 @@ ee_status:                          @ r0 the stream, r1 the request {its bytes, 
     movs r5, #EE_VIRT * F_SET
 .if EE_LOAD
     ldr r0, =LOAD_NOW
+    ldr r1, [r0, #LOAD_READINGS]    @ the readings load_frame has taken: it stores the load, then the count
     ldr r0, [r0]                    @ the load in per cent, bit 16 set once a reading came
-    lsrs r1, r0, #16
+    lsrs r2, r0, #16
     beq 2f
     orr r5, r5, #F_LOAD
     strb r0, [r4, #7]
+    mov r0, r1
+    add.w r1, r4, #28
+    bl put32
 2:
 .endif
 .if EE_IO
@@ -117,7 +121,6 @@ ee_status:                          @ r0 the stream, r1 the request {its bytes, 
     add sp, #44
     pop {r4-r9, pc}
 
-.if EE_IO
 put32:                              @ r0 a word, r1 where: its four bytes, the highest first, as MessagePack takes them; r2, r3 kept
     lsrs r8, r0, #24
     strb.w r8, [r1]
@@ -127,7 +130,6 @@ put32:                              @ r0 a word, r1 where: its four bytes, the h
     strb.w r8, [r1, #2]
     strb r0, [r1, #3]
     bx lr
-.endif
 
 .if EE_VIRT
 .thumb_func
@@ -237,12 +239,13 @@ ee_hooks:                           @ ID, function; -1 ends
     EE_HOOKS
     .word -1
 .endif
-ee_template:                        @ {0: VERSION, 1: flags, 2: the load in per cent, 3: input peak, 4: output peak, 5: windows}
-    .byte 0x86, 0x00, VERSION, 0x01, 0
+ee_template:                        @ {0: VERSION, 1: flags, 2: the load in per cent, 3: input peak, 4: output peak, 5: windows,
+    .byte 0x87, 0x00, VERSION, 0x01, 0  @ 6: load readings}
     .byte 0x02, 0xcc, 0
     .byte 0x03, 0xca, 0, 0, 0, 0
     .byte 0x04, 0xca, 0, 0, 0, 0
     .byte 0x05, 0xce, 0, 0, 0, 0
+    .byte 0x06, 0xce, 0, 0, 0, 0
 ee_nil:
     .byte 0xc0
 .balign 4

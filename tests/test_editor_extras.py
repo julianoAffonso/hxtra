@@ -137,6 +137,12 @@ def test_the_window_count_is_where_the_io_meters_keep_it():
     assert re.search(rf'^\.equ W, {ee.IO_W}\b', src, re.M) and re.search(r'^ring:.*\n\s+\.space 64\b', src, re.M)
 
 
+def test_the_reading_count_is_where_the_dsp_meter_keeps_it():
+    src = open(os.path.join(pm.ROOT, ee.DSP_METER)).read()
+    assert re.search(rf'^    str r3, \[r0, #{ee.LOAD_READINGS}\]', src, re.M)
+    assert re.search(rf'^load_now:.*\n\s+\.word 0, 0, 0, 0\s+@ 8 readings still held back; {ee.LOAD_READINGS} the readings', src, re.M)
+
+
 def test_the_reply_version_is_the_modules():
     src = open(os.path.join(pm.ROOT, ee.MODULE)).read()
     assert re.search(rf'^\.equ VERSION, {ee.VERSION}\b', src, re.M)
@@ -153,17 +159,20 @@ def test_it_registers_its_command(x):
 
 def test_before_any_reading_the_reply_says_so(x):
     assert x.status(x.va('ee_status')) == {'version': ee.VERSION, 'flags': ee.F_SET, 'load': 0, 'input': 0.0, 'output': 0.0,
-                                           'windows': 0}
+                                           'windows': 0, 'readings': 0}
 
 
-def test_the_reply_is_26_bytes_with_fixed_types(x):
+def test_the_reply_is_32_bytes_with_fixed_types(x):
+    """Keys 0..5 are version 1's, byte for byte but the map's count and the version: an app that reads them by number reads on."""
     x.m.u32(LOAD_NOW, 0x10000 | 39)
+    x.m.u32(LOAD_NOW + ee.LOAD_READINGS, 0x01020304)
     x.window(0.5, 0.25)
     x.m.u32(REQUEST + 0xc, 3)
     x.m.call(x.va('ee_status'), STREAM, REQUEST)
     raw = x.sent.pop()[3]
-    assert raw == bytes([0x86, 0, ee.VERSION, 1, 7, 2, 0xcc, 39]) + b'\x03\xca' + struct.pack('>f', 0.5) + b'\x04\xca' \
-        + struct.pack('>f', 0.25) + b'\x05\xce' + struct.pack('>I', 1)
+    assert ee.VERSION == 2 and ee.KEYS[:6] == ('version', 'flags', 'load', 'input', 'output', 'windows')
+    assert raw == bytes([0x87, 0, ee.VERSION, 1, 7, 2, 0xcc, 39]) + b'\x03\xca' + struct.pack('>f', 0.5) + b'\x04\xca' \
+        + struct.pack('>f', 0.25) + b'\x05\xce' + struct.pack('>I', 1) + b'\x06\xce' + struct.pack('>I', 0x01020304)
 
 
 @pytest.mark.parametrize('load', [0, 1, 39, 100])
@@ -171,6 +180,22 @@ def test_the_load_is_the_dsp_meters_reading(x, load):
     x.m.u32(LOAD_NOW, 0x10000 | load)
     r = x.status(x.va('ee_status'))
     assert (r['load'], r['flags'] & ee.F_LOAD) == (load, ee.F_LOAD)
+
+
+@pytest.mark.parametrize('count', [1, 47, 0xffffffff])
+def test_the_readings_count_tells_a_fresh_load_from_a_stale_one(x, count):
+    """The load keeps its last value when the DSP stops sending (a reset, a load past 100%): the count stops with it."""
+    x.m.u32(LOAD_NOW, 0x10000 | 39)
+    x.m.u32(LOAD_NOW + ee.LOAD_READINGS, count)
+    assert [x.status(x.va('ee_status'))['readings'] for _ in range(2)] == [count] * 2
+    x.m.u32(LOAD_NOW + ee.LOAD_READINGS, count + 1)
+    assert x.status(x.va('ee_status'))['readings'] == (count + 1) & 0xffffffff
+
+
+def test_before_a_reading_the_count_is_zero(x):
+    x.m.u32(LOAD_NOW + ee.LOAD_READINGS, 0)
+    r = x.status(x.va('ee_status'))
+    assert (r['readings'], r['flags'] & ee.F_LOAD) == (0, 0)
 
 
 def test_the_peaks_are_the_highest_of_the_windows_since_the_last_reply(x):
@@ -212,7 +237,8 @@ def test_the_window_count_may_wrap(x):
 def test_a_build_without_the_meters_or_the_engine_answers_with_no_flags(m4emu):
     x = Extras(m4emu, virt=False, load=False, io=False)
     assert 'ee_set' not in x.sym
-    assert x.status(x.va('ee_status')) == {'version': ee.VERSION, 'flags': 0, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0}
+    assert x.status(x.va('ee_status')) == {'version': ee.VERSION, 'flags': 0, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0,
+                                           'readings': 0}
 
 
 # set Global Setting
@@ -497,6 +523,10 @@ def test_volume_off_follows_a_write_of_the_stock_volume_controls(b):
     assert b.get(pid) == (0, (INT, 1)) and b.setter == [(0x9d, FLOAT, knob, 0)]
 
 
+# the load's frame word, as the DSP meter's module names it
+LOAD_WORD = int(re.search(r'^\.equ LOAD_WORD, (\d+)', open(os.path.join(pm.ROOT, ee.DSP_METER)).read(), re.M).group(1))
+
+
 def frame(m, words):
     """A frame from the DSP, {word: value}, each word with its halfwords swapped as the M4 reads it."""
     raw = [0] * 256
@@ -510,14 +540,17 @@ def frame(m, words):
 @pytest.mark.firmware
 def test_the_command_returns_what_the_builds_frame_handlers_took(b):
     status = b.sym(ee.MODULE, 'ee_status')
-    assert b.status(status) == {'version': ee.VERSION, 'flags': ee.F_SET, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0}
-    b.m.call(b.sym('src/m4/dsp_meter.s', 'load_frame'), LINK, frame(b.m, {1: 10, 251: 0x10ad << 16 | 61}))
+    assert b.status(status) == {'version': ee.VERSION, 'flags': ee.F_SET, 'load': 0, 'input': 0.0, 'output': 0.0, 'windows': 0,
+                                'readings': 0}
+    for idle in (70, 65, 61):
+        b.m.call(b.sym('src/m4/dsp_meter.s', 'load_frame'), LINK, frame(b.m, {1: 10, LOAD_WORD: 0x10ad << 16 | idle}))
+    b.m.call(b.sym('src/m4/dsp_meter.s', 'load_frame'), LINK, frame(b.m, {1: 10, LOAD_WORD: 0x0bad << 16 | 5}))    # not a reading
     for seq, (pin, pout) in enumerate(((0.25, 0.5), (0.75, 0.125)), 1):
         w = [io_meter.TAG << 24 | seq, f2u(pin), f2u(pout), 0, 0, 0]
         w[3] = w[0] ^ w[1] ^ w[2] ^ w[4] ^ w[5]
         b.m.call(b.sym(io_meter.MODULE, 'io_frame'), LINK, frame(b.m, dict(zip(range(io_meter.WORD, io_meter.WORD + 6), w))))
     assert b.status(status) == {'version': ee.VERSION, 'flags': ee.F_LOAD | ee.F_PEAKS | ee.F_SET, 'load': 39, 'input': 0.75,
-                                'output': 0.5, 'windows': 2}
+                                'output': 0.5, 'windows': 2, 'readings': 3}
 
 
 @pytest.mark.firmware

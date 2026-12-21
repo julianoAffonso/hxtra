@@ -965,6 +965,21 @@ def test_a_frame_that_does_not_carry_the_load_is_left(load, kw):
     assert load.paint().total() == '39%'
 
 
+def test_every_reading_is_counted_and_nothing_else(load):
+    """load_now + 12, which editor command 0x36 hands a host beside the load: a load that stopped coming stops the count."""
+    count = lambda: load.m.u32(CODE + load.sym['load_now'] + 12)
+    assert count() == 0
+    for k in range(3):
+        load.frame(61)
+    assert count() == 3, 'the same reading again is one more reading'
+    for kw in (dict(tag=0x0f5a), dict(words=LOAD_WORD - 1), dict(magic=0x12345678)):
+        load.frame(7, **kw)
+    assert count() == 3
+    load.m.u32(CODE + load.sym['load_now'] + 12, 0xffffffff)
+    load.frame(60)
+    assert count() == 0 and load.paint().total() == '40%', 'the count wraps; the load does not go by it'
+
+
 def test_a_repaint_is_asked_only_while_the_screen_shows_another_reading(load):
     assert not load.frame(61), 'no total drawn yet'
     load.paint()
