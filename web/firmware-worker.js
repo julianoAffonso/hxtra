@@ -28,7 +28,7 @@ var STOCK_MD5 = {
   "329e3a26d60d3de1988b6785fa833ee1": "HX_Stomp_XL",
 };
 var BUILT_MD5 = {
-  "HX_Stomp": "8d921bc3f300a55937a8117d60ca6b57",
+  "HX_Stomp": "53ac214a5b962586ea163edfa8a7fd69",
 };
 
 // build.py's KERNEL, STEPS and E3_MAX (tests/test_web_build.py keeps them equal): the kernel
@@ -100,6 +100,7 @@ var SOURCES = [
   "tools/features/dsp_meter.py",
   "tools/features/exp_display.py",
   "tools/features/footswitch_view.py",
+  "tools/features/fs_xl_ids.py",
   "tools/features/fx_gate.py",
   "tools/features/gate_sidechain.py",
   "tools/features/gr.py",

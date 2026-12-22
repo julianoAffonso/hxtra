@@ -100,6 +100,7 @@ Before writing anything, read [conventions.md](conventions.md): the status tags,
 | [features/hang-guard.md](features/hang-guard.md) | Hang Guard: the key queue's put stops at a `bkpt` (0x28db89ac) when 1000 events fill, for ever; the `nop` that drops the event instead, the XL's stop, the unit check | working on a unit that stops answering, the key queue, or anything that can hold the key task for seconds |
 | [features/overload-guard.md](features/overload-guard.md) | Overload Guard: why a preset write over 100% DSP load stops the unit, the audio task's wait that gives blocks away (`overload_guard.asm`, VISA 0x1763a7), the count in frame word 252, the "DSP Overload!" notice and its 2 s hold, the unit runs | working on DSP load past 100%, the audio task, the DSP link, or the Alert view |
 | [features/save-fix.md](features/save-fix.md) | Save Fix: the stock save's snapshot capture (0x28de3924), its two reads that can fail without writing, the value writer that drops an unknown type, the two before-handlers | working on saving presets, snapshots, or a preset that comes back one byte short |
+| [features/fs-xl-ids.md](features/fs-xl-ids.md) | HX Stomp XL footswitch IDs: HX Edit's Global Settings write notifies every setting; the notification's queue and listener; the footswitch functions' settings handler and its table, whose HX Stomp XL IDs store into the footswitch handler's listener node on the HX Stomp | working on the 0x56 globals write, setting notifications or footswitch functions, or a freeze at the first key press |
 
 ## Other docs
 
