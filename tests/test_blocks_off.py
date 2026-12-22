@@ -587,6 +587,9 @@ def test_xl_stock_load_and_snapshot_contracts():
         (0x28dc24ac, '9df80a102046'), (0x28dc3262, '9df809103046'),
         (0x28e0a824, 'f0b583b004460f461646'), (0x28e162bc, 'f0b5064697b008460c461546'),
         (0x28e2afb8, '5ff800f029130010'),
+        # COLOUR keeps r3 as its out pointer; RGB picks a colour's pair by r0 and its lit one by r1, as the HX Stomp's do
+        (0x28e15514, '2de9f0411e4684b005460c469046'),
+        (0x28dbaf14, '0438122841d8dfe800f0221c1c34282e101010100a0a1616163a0a0a0a001e4b1e48002908bf18467047'),
     ):
         assert read(address, len(bytes.fromhex(expected))) == bytes.fromhex(expected), hex(address)
     assert branch_target(0x28de8ed6, read(0x28de8ed6, 4)) == feature.XL_ADDRESSES['GRAPH']
