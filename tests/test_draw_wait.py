@@ -61,6 +61,53 @@ def test_stock_xl_copy_and_command_center_are_as_the_fix_reads_them():
     assert read(0x28dc1236, 6) == bytes.fromhex('4ff4a072 f023'), 'its first rectangle is 320 (0x140) by 240 (0xf0)'
 
 
+CC_CALLBACK = 0x28dc1029            # the Command Center view's show/hide callback; its show draws through the getter
+GETTER_CALLS = {0x28d942e8: 0x28d9432e, 0x28d9440a: 0x28d9444e, 0x28d9c972: 0x28d9c994, 0x28d9c9d4: 0x28d9c9f6,
+                0x28dc10da: 0x28dc1130}     # each stock call of the getter -> its release's call: Tuner, Global EQ, Command Center
+RELEASE, RECT, IMAGE = 0x28dbb624, 0x28e2ae10, 0x28e2b000
+
+
+def code_segment(e0):
+    hdr, poff, slen, va, _ = pa._parse_e0_segments(e0)[6]
+    return va, e0[poff:poff + slen]
+
+
+def bl_calls(e0, targets, lo=0, hi=1 << 32):
+    """{site: target} of every bl in Entry 0's code segment, from lo to hi, to one of targets."""
+    va, code = code_segment(e0)
+    out = {}
+    for o in range(0, len(code) - 3, 2):
+        h1, h2 = struct.unpack('<2H', code[o:o + 4])
+        if h1 >> 11 == 0x1e and h2 >> 14 == 3 and h2 >> 12 & 1 and lo <= va + o < hi:
+            target = branch_target(va + o, code[o:o + 4])
+            if target in targets:
+                out[va + o] = target
+    return out
+
+
+@pytest.mark.firmware
+def test_no_paint_draws_through_the_getter():
+    """Only the five show draws call the getter, each closed by the release, and nothing holds its address for an indirect call."""
+    e0 = xl_stock()(0)
+    _, code = code_segment(e0)
+    calls = bl_calls(e0, {dw.XL.getter, RELEASE})
+    assert sorted(site for site, target in calls.items() if target == dw.XL.getter) == sorted(GETTER_CALLS)
+    assert sorted(site for site, target in calls.items() if target == RELEASE) == sorted(GETTER_CALLS.values())
+    assert all(0 < release - site < 0x80 for site, release in GETTER_CALLS.items())
+    assert all(code[o:o + 4] != struct.pack('<I', dw.XL.getter | 1) for o in range(0, len(code) - 3, 4))
+    read = reader(e0)
+    assert struct.unpack('<2I', read(0x28d99adc, 8)) == (CC_CALLBACK, 0x28dc0fc1), "the Command Center view's callback beside its paint"
+    assert CC_CALLBACK & ~1 < 0x28dc10da < 0x28dc1130
+
+
+@pytest.mark.firmware
+def test_command_center_draws_only_between_the_getter_and_its_release():
+    """Every CPU draw of the Command Center's show uses the buffer the getter returned, so the getter's wait comes first."""
+    calls = bl_calls(xl_stock()(0), {dw.XL.getter, RELEASE, RECT, IMAGE}, CC_CALLBACK & ~1, 0x28dc1134)
+    assert calls == {0x28dc10da: dw.XL.getter, 0x28dc10ec: RECT, 0x28dc10f8: RECT, 0x28dc1104: RECT,
+                     0x28dc1110: IMAGE, 0x28dc111c: IMAGE, 0x28dc1128: IMAGE, 0x28dc1130: RELEASE}
+
+
 def getter_calls(m4emu, e0):
     hdr, poff, slen, va, _ = pa._parse_e0_segments(e0)[6]
     machine = m4emu.M4(e0[poff:poff + slen], va)
@@ -88,3 +135,14 @@ def test_built_getter_waits_for_the_copy_under_the_view_lock(m4emu):
     assert dw in enabled
     assert getter_calls(m4emu, entries[0]) == [
         (dw.XL.lock, dw.XL.view_lock), (dw.XL.take & ~1, dw.XL.sem), (dw.XL.give & ~1, dw.XL.sem)]
+
+
+@pytest.mark.firmware
+def test_screen_mirror_still_finds_the_getters_framebuffer():
+    """The mirror expects the stock buffer base in the getter's literal pool; the chain's bl sits before it and changes no literal."""
+    load = xl_stock()
+    entries, enabled = pm.menu_entries(load, MODS, {'HX_SCREEN_MIRROR': '1'}, IDS, layout=pm.XL_MENU)
+    assert {'draw_wait', 'screen_mirror'} <= {features.name(m) for m in enabled}
+    stock, read = reader(load(0)), reader(entries[0])
+    assert read(0x28dbb5fc, 4) == stock(0x28dbb5fc, 4) and read(0x28dbb618, 12) == stock(0x28dbb618, 12)
+    assert read(dw.XL.getter, 4) == dw.XL.getter_stock and read(dw.XL.lock_call, 4) != stock(dw.XL.lock_call, 4)
