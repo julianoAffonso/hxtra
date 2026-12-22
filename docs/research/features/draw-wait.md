@@ -2,7 +2,7 @@
 
 Always built on the HX Stomp XL, no setting; the HX Stomp's image is unchanged. `tools/features/draw_wait.py`, `src/m4/draw_wait.s`, `tests/test_draw_wait.py`. Fixes #385.
 
-## The fault [verified offline: disassembly of the stock XL 3.80 image and tests/test_draw_wait.py; the cause read from one unit frame, not yet seen fixed on a unit]
+## The fault [verified offline: disassembly of the stock XL 3.80 image and tests/test_draw_wait.py; verified on unit, 2026-12-22]
 
 - **Three buffers and a copy.** The UI task `0x28dbb0e4` waits for a repaint request, takes the view lock `0x281f5d80`, then takes the semaphore `0x281f5248` (`0x28dbb14c`). It paints the first shown view of each list into buffer `0x28d1f650 + 0x25800 * [0x281f5244]` and shows it (`0x28d9b420`). It then steps the index, starts a DMA copy of the shown buffer into the next one (`0x28da4294` at `0x28dbb1cc`) and lets the view lock go. The copy's end gives `0x281f5248` (`0x28dbb0d8`). So each paint starts from the screen as last shown. The HX Stomp's loop has the same wait at `0x28db8040` ([footswitch-view.md](footswitch-view.md)).
 - **Who waits.** The screen clear `0x28dbb67c` takes the view lock, then `0x281f5248`, and starts a DMA fill of the next buffer. The buffer getter `0x28dbb600` takes only the view lock and returns the next buffer. Its callers draw into it with the CPU straight away. They are the Command Center view's show (`0x28dc10da`), the Tuner's (`0x28d942e8`, `0x28d9440a`, each after a clear) and Global EQ's (`0x28d9c972`, `0x28d9c9d4`). No paint function calls it.
@@ -18,6 +18,17 @@ Always built on the HX Stomp XL, no setting; the HX Stomp's image is unchanged. 
 
 `p.chain_bl` at `0x28dbb604`, the getter's call of the view lock's take (`0x28e2af30`), with `draw_wait` after it. It takes `0x281f5248` (`0x28e2ad28`) and gives it straight back (`0x28e2ad60`). So the copy, or a clear's fill, into the buffer has ended before the caller draws. The order is the paint task's and the clear's: the view lock, then the semaphore. While the caller holds the view lock no paint can start another copy, so no other wait is needed. The build checks the getter's first bytes and its view-lock literal (`0x28dbb618`).
 
-## Unit check
+## On a unit [2026-12-22, HX Stomp XL, RAM runs]
 
-Not run yet. The check opens the Command Center by `hx_input` many times, from the Menu over Play and from Global Settings > VIEW > Menu, and reads each hx_mirror frame's top rows against a clean one.
+Preset 02A, Play in Preset mode, BPM Display and the Breathing Line on. A script opened the Command Center by `hx_input` and compared each hx_mirror frame's top 80 rows with a clean Command Center:
+- A: Menu > Command Center, VIEW to close, on one preset.
+- B: the same, with a preset and a snapshot change before each open.
+- C: Menu > Global Settings, VIEW, then Menu > Command Center.
+
+| | Before the fix (image 182965d0) | With Draw Wait (image 07dc4a53) |
+|--|--|--|
+| A | 5 of 30 | 0 of 30 |
+| B | 1 of 10 | 0 of 10 |
+| C | not run | 0 of 30 |
+
+Before the fix, each hit's frames from 0.3 to 1.4 s after the open were identical, the BPM corner included, with the Command Center's icons on top: stale pixels from the copy, not a live Play paint. At 5 in 30, 30 clean opens by chance is (5/6)^30 ≈ 0.4 %. Global Settings is on the Menu's second page, and paging there steps the hidden footswitch mode (#477), so C stepped it back to Preset before each round.
