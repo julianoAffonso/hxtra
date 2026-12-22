@@ -4,7 +4,8 @@ for build.py; HX Stomp only; never on the web page.
 The M4 admits a block while the preset's total, a fixed part plus each block's Static Model Table cost, stays within a limit
 (docs/research/m4/dsp-cost.md): stock 1500 + costs <= 9000, in hundredths of a per cent. Measured on a unit, the empty preset
 takes 18% (19% of what a full preset takes is not its blocks) and many models more or less than they declare, so a preset the stock sum admits at 90% runs anywhere from 80% to
-past 100% (docs/research/features/real-costs.md). Here each measured model's cost becomes its measured load (tools/model_loads.csv; only while its row still holds the stock
+past 100% (docs/research/features/real-costs.md). Here each measured model's cost becomes the heavier of its measures (tools/model_costs.csv,
+rule(); only while its row still holds the stock
 cost the measure names, so a model another step put on a stock preset ID keeps its own; the DSP steps that add to a row run
 after this one, on what it leaves), the fixed part base() and the limit LIMIT."""
 import csv
@@ -37,9 +38,10 @@ EMPTY_RANGE = (1000, 3000)          # a number outside it is a slip of the hand,
 STOCK_BASE, STOCK_LIMIT = 1500, 9000
 LIMIT_AT = 0x28e01e88               # movw r0, #9000 in the limit check (cmp r1, r0; 1 when at most)
 BASE_AT = (0x28dfa330, 0x28dfa334)  # movw r3, #1500 and addw r3, r3, #1500 in the preset total
-TRUST = 0.7                         # a model measured at rest under this share of its stock cost keeps the stock cost: its load
-                                    # may follow its input (the poly pitch models, the 12 string)
-LOADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'model_loads.csv')
+TRUST = 0.7                         # a model measured at rest under this share of its stock cost has no trusted rest measure:
+                                    # its load may follow its input (the poly pitch models, the 12 string)
+LOADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'model_loads.csv')    # the rest measures, as taken
+COSTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'model_costs.csv')    # both measures and each model's cost
 
 
 movw = pa._encode_thumb_movw        # (rd, imm16)
@@ -50,15 +52,33 @@ def addw(rd, rn, imm):
     return struct.pack('<HH', 0xf200 | (imm >> 11 & 1) << 10 | rn, (imm >> 8 & 7) << 12 | rd << 8 | imm & 0xff)
 
 
+def rule(stock, mine, theirs, ends=()):
+    """A model's cost from its stock cost and its measures (None: none), in hundredths of a per cent, or None for the stock
+    cost. mine: the load at rest, trusted from TRUST of the stock cost up; theirs: the heaviest second over five signals at the
+    default settings (Issue 464); ends: the load with every knob at its minimum and at its maximum. A model with a trusted
+    rest measure costs the heavier of the two measures, any other the heavier of its stock cost and theirs; a cost under the
+    stock one is then raised to the heavier knob end."""
+    trusted = mine is not None and mine >= TRUST * stock
+    if theirs is None:
+        cost = mine if trusted else stock
+    else:
+        cost = max(mine, theirs) if trusted else max(stock, theirs)
+    if cost < stock:
+        cost = max(cost, *ends) if ends else cost
+    return None if cost == stock else cost
+
+
+def costs():
+    """tools/model_costs.csv's rows: (preset ID, stock cost, mine, theirs, knob ends, cost), a blank as None."""
+    num = lambda v: int(v) if v else None
+    with open(COSTS, newline='') as f:
+        return [(int(r['preset_id']), int(r['declared']), num(r['mine']), num(r['theirs']),
+                 tuple(int(r[k]) for k in ('knobs_min', 'knobs_max') if r[k]), num(r['cost'])) for r in csv.DictReader(f)]
+
+
 def loads():
-    """{preset_id: (stock cost, measured load)} in hundredths of a per cent, for the models whose measure is trusted."""
-    out = {}
-    with open(LOADS, newline='') as f:
-        for r in csv.DictReader(f):
-            stock, load = int(r['declared']), int(r['measured'])
-            if load >= TRUST * stock:
-                out[int(r['preset_id'])] = (stock, load)
-    return out
+    """{preset_id: (stock cost, cost)} in hundredths of a per cent, for the models that cost other than their stock cost."""
+    return {pid: (stock, cost) for pid, stock, _, _, _, cost in costs() if cost is not None}
 
 
 def base(on=(), empty=None):
@@ -123,6 +143,6 @@ def apply(p):
     new, left = priced([(pid, cost) for _, pid, _, cost in rows], loads())
     for k, cost in new.items():
         p.put(table + 12 * k + 8, struct.pack('<I', cost), f'model {rows[k][1]}\'s DSP cost')
-    print(f'[+] real costs: fixed part {fixed}, limit {LIMIT}, {len(new)} models at their measured load')
+    print(f'[+] real costs: fixed part {fixed}, limit {LIMIT}, {len(new)} models at their measured cost')
     for pid, why in left:
         print(f'[=] real costs: model {pid} {why}: left as it is')
