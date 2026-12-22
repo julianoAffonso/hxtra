@@ -11,6 +11,14 @@
 .equ VIEW_IS, 0x28d98ce5
 .equ REQUEST_VIEW, 0x28d98eed
 .equ REQUEST_PANEL, 0x28d98f4d
+.equ COMMAND_CENTER, 0x28d98c25     @ () -> the Command Center; a switch's slot is its SWITCH_SLOTS entry + 6
+.equ COMMAND_TYPE, 0x28dec635       @ (cc, slot) -> the slot's command type
+.equ COMMAND_PARAM, 0x28dec71d      @ (cc, slot, p) -> its parameter p; p 1 is Snpsht's and Looper's Behavior
+.equ COMMAND_FS_SLOT, 6
+.equ COMMAND_TAP, 9
+.equ COMMAND_SNAPSHOT, 15
+.equ COMMAND_LOOPER, 16
+.equ PRESS_HOLD, 1                  @ Behavior Prs/Hld: the stock hold (0x28dda2c8) runs the slot's Release side
 
 .balign 4
 .thumb_func
@@ -424,6 +432,9 @@ eligible:
     blx r3
     cmp r0, #0
     bne disabled
+    bl command_keeps_stock
+    cmp r0, #0
+    bne disabled
     ldr r0, [sp]
     b eligible_out
 disabled:
@@ -431,6 +442,39 @@ disabled:
 eligible_out:
     add sp, #16
     pop {r3, pc}
+
+.thumb_func
+command_keeps_stock:                @ r7 switch -> r0 1 when its Command Center command is Snpsht or Looper on Prs/Hld, whose
+    push {r4, r5, r6, lr}           @ hold is stock's own, or Tap, which taps on the press as TAP does
+    ldr r3, =SWITCH_SLOTS
+    ldrb r5, [r3, r7]
+    adds r5, #COMMAND_FS_SLOT
+    ldr r3, =COMMAND_CENTER
+    blx r3
+    mov r4, r0
+    mov r1, r5
+    ldr r3, =COMMAND_TYPE
+    blx r3
+    cmp r0, #COMMAND_TAP
+    beq command_stock
+    cmp r0, #COMMAND_SNAPSHOT
+    beq command_behavior
+    cmp r0, #COMMAND_LOOPER
+    bne command_held
+command_behavior:
+    mov r0, r4
+    mov r1, r5
+    movs r2, #1
+    ldr r3, =COMMAND_PARAM
+    blx r3
+    cmp r0, #PRESS_HOLD
+    beq command_stock
+command_held:
+    movs r0, #0
+    pop {r4, r5, r6, pc}
+command_stock:
+    movs r0, #1
+    pop {r4, r5, r6, pc}
 
 .thumb_func
 toggle_cc:
