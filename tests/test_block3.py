@@ -411,11 +411,11 @@ OWNERS_BLOCK3 = {'HX_FX_GATE': 282, 'HX_GATE_SC': 213, 'HX_IO_METER': 306, 'HX_O
 OWNERS_BLOCK3_LEFT = 1559           # words, of the 2,528 that 2 NAM slots leave
 OWNERS_ENTRY2 = 516072              # bytes
 OWNERS_ENTRY2_LEFT = 8216           # bytes, of the 512 KiB partition
-OWNERS_ENTRIES = {0: 1003252, 2: OWNERS_ENTRY2, 3: 886792, 4: 14609556}    # the payload bytes of each entry a limit counts
-OWNERS_HXF = 45822664               # the .hxf's bytes
+OWNERS_ENTRIES = {0: 1003268, 2: OWNERS_ENTRY2, 3: 886792, 4: 14609556}    # the payload bytes of each entry a limit counts
+OWNERS_HXF = 45822606               # the .hxf's bytes
 OWNERS_FEATURES = ('real_costs, build_info, dsp_meter, edit_keep, fs_xl_ids, fx_gate, gate_sidechain, hang_guard, long_press, '
                    'more_blocks, overload_guard, real_names, save_fix, splash, volume_off, io_meter, editor_extras')
-OWNERS_MD5 = 'c59805aa895bd800414e7d316dee7361'
+OWNERS_MD5 = 'a97cc0c93fb10d47172af7c44b73490f'
 
 
 def test_owners_build_fits_by_block3s_count():
