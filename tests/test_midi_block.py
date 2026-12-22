@@ -410,6 +410,12 @@ EDIT_WRITE, EDIT_WRITE_END = 0x28df03a8, 0x28df0430      # (blob, length): comma
 CALLBACKS_SET, REBUILD = 0x28df1b34, 0x28df2038         # (group) -> nonzero once the boot has set its callback; (blob, length) -> < 0 failed
 
 
+def no_blocks_for_edit_keep(m):
+    """Edit Keep, in every HX Stomp build, reads each block position before the rebuild: here every position is empty."""
+    m.stub(ENGINE, lambda m: m.reg('r0', 0x1234))
+    m.stub(BLOCK, lambda m: m.reg('r0', -1))
+
+
 @pytest.mark.firmware
 @pytest.mark.parametrize('callbacks, post, rebuilt, posted', [
     (1, 0, 0, [0x1003, 0x1103]),
@@ -432,6 +438,7 @@ def test_the_edit_buffer_write_raises_the_flag_around_its_rebuild(m4emu, callbac
     seen, events = [], []
     m.stub(CALLBACKS_SET, lambda m: m.reg('r0', callbacks))
     m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
+    no_blocks_for_edit_keep(m)
     m.stub(mb.GROUP_POST, lambda m: (events.append(struct.unpack('<H', m.read(m.reg('r0'), 2))[0]), m.reg('r0', post)))
     m.stub(REBUILD, lambda m: (seen.append(m.read(flag, 1)[0]), m.reg('r0', rebuilt)))
     m.call(EDIT_WRITE, 0x28a00000, 0x100)
@@ -459,6 +466,7 @@ def test_hx_edits_load_through_more_blocks_raises_the_flag_too(m4emu, callbacks)
     seen = []
     m.stub(CALLBACKS_SET, lambda m: m.reg('r0', callbacks))
     m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
+    no_blocks_for_edit_keep(m)
     m.stub(mb.GROUP_POST, lambda m: m.reg('r0', 0))
     m.stub(REBUILD, lambda m: (seen.append(m.read(flag, 1)[0]), m.reg('r0', 0)))
     hx_load = branch_target(more_blocks.HX_LOAD_CALL, read(more_blocks.HX_LOAD_CALL, 4))
