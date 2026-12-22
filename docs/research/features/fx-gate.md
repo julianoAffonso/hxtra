@@ -15,7 +15,7 @@ Issue #69: a noise gate built into the FX Loop and Return blocks. Status tags as
   | Gate On, Threshold 0 dB (closed) | 1.66% |
   | Gate On, Threshold −96 dB (open on the return's noise) | 1.66% |
 
-  So a reader's gate costs 0.22% of the DSP when On, against the 0.20% `GATE_COST` declares, and 0.06% when Off. The row without the gate is from another image (its empty preset read 15.83%).
+  So a reader's gate costs 0.22% of the DSP when On, against the 0.20% `GATE_COST` declares, and 0.07% when Off. The row without the gate is from another image (its empty preset read 15.83%). The empty preset itself reads 0.46% more on the image with the gate and the sidechain (16.29% against 15.83%): that difference is in none of the figures here and was not attributed. It may be what the two features' code around the Input block and the jack readers takes in every preset, or a difference between the two measuring images; a block's cost says nothing of it either way.
 - The knobs [verified on unit, same run]: the Edit view's second page shows Gate, Thresh and Decay, and the third Trails. Gate On, Threshold −37 dB and Decay 300 ms written with `hx_ctl.py`, saved on the unit (VIEW + ACTION, Save), then preset 120 and back: read back the same.
 - HX Edit 3.82 with the extra knobs [verified on unit, same run, the same build's Input Sidechain beside it; the edit buffer read with `hx_ctl.py` after HX Edit was closed]: HX Edit lists the blocks by its own models, so FX Loop L shows Send, Return, Mix and Trails and the Noise Gate Threshold, Decay and Level: no Gate, Thresh, Decay or Input SC.
   - Opening and closing it, turning Trails on in it, and dragging the Noise Gate from slot 1 to slot 2 kept every value: Gate On, −37 dB, 300 ms, and Input SC On.
