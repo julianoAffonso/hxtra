@@ -498,6 +498,7 @@ def test_xl_a_command_on_another_switch_leaves_the_hold_alone(m4emu):
     assert seen == [(17, 2)]
 
 
+@pytest.mark.firmware
 def test_xl_the_command_check_follows_the_stock_hold():
     """The XL getters read a slot's type at cc + 0x74 + slot and parameter p at cc + 0x84 + 7 * slot + p, and the XL stock hold
     runs Snpsht's or Looper's Release side when Behavior (p 1) is 1, for slot SWITCH_SLOTS[k] + 6."""
