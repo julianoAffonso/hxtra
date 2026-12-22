@@ -8,6 +8,7 @@
 // tests/test_firmware.py's with no features, the release's with them; where the
 // release pins only the image the .hxf holds (its "payload_md5"), the image's MD5
 // is compared. A match means the bytes are the very ones that build makes on a desktop.
+// Where the .hxf misses its pin, a pinned image decides: another zlib (zlib-ng) packs the same image differently.
 //
 // Messages in:  { stock: ArrayBuffer, device: "HX_Stomp" | "HX_Stomp_XL", features: ["HX_BPM", ...], slots: 3 | 2 | 1 | 0 (NAM A2 Lite's blocks; 0: none) }
 // It also lays out the RAM run of the result (tools/hxf_ram.py plan), for
@@ -474,9 +475,14 @@ async function build(stock, flags, slots, requestedUnit) {
   });
   var buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   var pin = pinFor(cache, unit, flags.concat(["HX_NAM_SLOTS=" + slots]).sort().join("+"), outMd5, imageMd5);
+  if (pin.hxf)
+    post({ type: "log", text: ".hxf MD5 " + outMd5 + ", not the pinned " + pin.hxf +
+                              (pin.pinned ? " (the same image, packed by another zlib)\n" : "\n") });
   if (pin.by === "image")
     post({ type: "log",
            text: "image MD5 " + imageMd5 + (pin.pinned ? " (the release's pin)\n" : ", not the release's " + pin.want + "\n") });
+  else if (pin.pinned === false)
+    post({ type: "log", text: ".hxf MD5 " + outMd5 + ", not the pinned " + pin.want + "\n" });
   var name =
     "HXtra" +
     (unit === "HX_Stomp_XL" ? "_XL" : "") +
@@ -487,11 +493,12 @@ async function build(stock, flags, slots, requestedUnit) {
 }
 
 // A release pins every build's image (tools/m4cache.py --payload) but only a sample's whole .hxf.
+// An .hxf pin that misses falls back to the image's pin, with the missed one as "hxf".
 function pinFor(cache, unit, key, outMd5, imageMd5) {
   var want = cache ? (cache.md5[unit] || {})[key] : BUILT_MD5[unit];
-  if (want) return { pinned: outMd5 === want, by: "hxf", want: want };
   var image = (cache && cache.payload_md5 && cache.payload_md5[unit]) || {};
-  if (image[key]) return { pinned: imageMd5 === image[key], by: "image", want: image[key] };
+  if (want && (outMd5 === want || !image[key])) return { pinned: outMd5 === want, by: "hxf", want: want };
+  if (image[key]) return { pinned: imageMd5 === image[key], by: "image", want: image[key], hxf: want };
   return { pinned: null };
 }
 
