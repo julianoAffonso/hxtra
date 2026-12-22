@@ -21,6 +21,8 @@ import patch_gate
 import patch_sidechain
 import patch_usbmon
 import setting_ids
+from features import blocks_off, bpm
+from firmware import branch_target, reader
 
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.firmware
@@ -91,13 +93,22 @@ def test_xl_nam_and_ported_features_build_together(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("hxtra_build", ROOT / "build.py")
     build = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build)
-    flags = {"HX_NAM_SLOTS": "2", "HX_TUNER": "1", "HX_LABEL_COLOR": "1", "HX_REAL_NAMES": "1", "HX_USB_MONITOR": "1", "HX_CLICK": "1",
-             "HX_FX_GATE": "1", "HX_GATE_SC": "1"}
+    flags = {"HX_NAM_SLOTS": "2", "HX_TUNER": "1", "HX_LABEL_COLOR": "1", "HX_REAL_NAMES": "1", "HX_USB_MONITOR": "1",
+             "HX_CLICK": "1", "HX_BPM": "1", "HX_FX_GATE": "1", "HX_GATE_SC": "1"}
     for name in tuple(os.environ):
         if name.startswith("HX_"):
             monkeypatch.delenv(name)
     for name, value in flags.items():
         monkeypatch.setenv(name, value)
+
+    modules, module = {}, pm.Patch.module
+
+    def capture(patch, path, inc=None):
+        result = module(patch, path, inc)
+        modules[path] = result
+        return result
+
+    monkeypatch.setattr(pm.Patch, "module", capture)
 
     def run(*args):
         result = subprocess.run([sys.executable, *map(str, args)], cwd=ROOT, capture_output=True, text=True)
@@ -115,8 +126,7 @@ def test_xl_nam_and_ported_features_build_together(tmp_path, monkeypatch):
     entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index),
                                        features.load(), flags, layout=pm.XL_MENU)
     assert {features.name(feature) for feature in enabled} == {
-        "hang_guard", "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor", "metronome", "fx_gate",
-        "gate_sidechain"}
+        "bpm", "hang_guard", "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor", "metronome", "blocks_off", "fx_gate", "gate_sidechain"}
     menu = tmp_path / "menu.l6ia"
     menu.write_bytes(l6ia.rebuild_archive(archive, entries)[0])
     kernel = tmp_path / "kernel.l6ia"
@@ -130,6 +140,12 @@ def test_xl_nam_and_ported_features_build_together(tmp_path, monkeypatch):
     info = pa.parse_entry3_full(pa.get_entry_swapped(image, 3))
     assert pa.find_model(info, "HD2_DistNAMLite")
     assert pa.find_model(info, patch_click.NAME)
+    read = reader(pa.get_entry_swapped(image, 0))
+    site = bpm.XL.led_send
+    assert branch_target(site, read(site, 4)) == modules[bpm.MODULE]["bpm_ledsend"]
+    site = blocks_off.XL_APPLY_SITE
+    stub = branch_target(site, read(site, 4))
+    assert branch_target(stub + 6, read(stub + 6, 4)) == modules[blocks_off.MODULE]["blocks_off_rec_off"]
     assert "ALL OK" in run("tools/l6ia_verify.py", output, "--e3-max", hex(build.E3_MAX))
 
 
