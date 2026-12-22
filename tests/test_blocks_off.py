@@ -19,7 +19,7 @@ import patch_click
 import patch_hold_sustain as phs
 import patch_menu as pm
 import setting_ids
-from features import blocks_off as feature, hold_sustain
+from features import blocks_off as feature, bpm, hold_sustain, metronome
 from firmware import branch_target, built, reader, stock, stock_e0
 
 MODS = features.load()
@@ -510,6 +510,66 @@ def test_xl_builds_metronome_load_and_snapshot_handlers(m4emu):
         assert (lo[:2], hi[:2]) == ((0xf240, 12), (0xf2c0, 12)) and hi[2] << 16 | lo[2] == original | 1
     _, sites = patch_click.created_off(l6ia.rebuild_archive(archive, entries)[0], 0x1086, log=lambda *a: None)
     assert len(sites) == 2
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('tap_led, ring_is_tap, expected_ring_rgb', [
+    pytest.param(0, True, (0, 0, 0), id='tap-off'),
+    pytest.param(1, True, (255, 0, 0), id='tap-on'),
+    pytest.param(0, False, (0, 13, 6), id='tap-off-non-tap-function'),
+])
+def test_xl_inserted_node_rgb_and_manual_led_packets(m4emu, tap_led, ring_is_tap, expected_ring_rgb):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    entries, _ = pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), MODS,
+                                 {'HX_BPM': '1', 'HX_CLICK': '1'}, IDS, layout=pm.XL_MENU)
+    e0 = entries[0]
+    read = reader(e0)
+    m = m4emu.M4(b'', m4emu.RETURN)
+    for _, offset, size, address, _ in pa._parse_e0_segments(e0):
+        if size and any(base <= address and address + size <= base + length for base, length in (m4emu.RAM, m4emu.ROM)):
+            m.load(address, e0[offset:offset + size])
+
+    addresses = feature.XL_ADDRESSES
+    m.stub(addresses['GRAPH'], lambda m: m.reg('r0', GRAPH_OBJ))
+    m.stub(addresses['BLOCK_INFO'], lambda m: (m.u32(m.reg('r2') + 1, CLICK), m.reg('r0', 0)))
+    m.stub(addresses['BYPASSED'], lambda m: (m.u8(m.reg('r2'), 1), m.reg('r0', 0)))
+    m.stub(addresses['COLOUR'], lambda m: m.u8(m.reg('r3'), metronome.METRONOME))
+    m.stub(feature.XL_LIST_ADD)
+    m.u8(NODE + 9, 1)
+    m.u32(NODE + 0xc, HANDLE)
+    m.write(NODE + 0x20, b'\x01\x00\xff\x80')
+    site = feature.XL_FS_ADD_SITE
+    m.call(branch_target(site, read(site, 4)), LIST, NODE)
+    (list_ptr, inserted, _, _), = m.calls(feature.XL_LIST_ADD)
+    assert (list_ptr, inserted) == (LIST, NODE)
+    assert m.read(inserted + 0x20, 4) == b'\x00\x00\x0d\x06'
+
+    packets = []
+    m.stub(0x28da06a8, lambda m: packets.append(m.read(m.reg('r0'), 6)))
+    xl = bpm.XL
+    m.write(xl.led_send_literal_value, b'\x01\x01')
+    m.u8(xl.fs_functions, 1 if ring_is_tap else 7)
+
+    def get_tap_led(m):
+        m.write(m.reg('r1'), struct.pack('<II', 1, tap_led))
+        m.reg('r0', 0)
+
+    m.stub(xl.get, get_tap_led)
+    site, _ = xl.tap_reads[0]
+    m.call(branch_target(site, read(site, 4)), 26, REC)
+    assert m.u32(REC + 4) == 1
+    node_rgb = int.from_bytes(m.read(inserted + 0x21, 3), 'little')
+    m.call(xl.led_send, xl.ring_id, 0xff if ring_is_tap else node_rgb)
+    m.call(xl.led_send, 1, node_rgb)
+
+    def stock_packet(ring, rgb):
+        """XL sender at 0x28d9bc64 writes [0, ring, 0, R, G, B], scaling each channel to 0..100."""
+        return bytes((0, ring, 0, *(100 * channel // 255 for channel in rgb)))
+
+    assert packets == [stock_packet(7, expected_ring_rgb), stock_packet(1, (0, 13, 6))]
 
 
 @pytest.mark.firmware
