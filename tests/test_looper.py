@@ -5,6 +5,7 @@ double press, the stock values as stock, every other state and gesture as stock,
 Stock, the window after a first press from every other state (opened only by a release that finds the loop playing), a press
 between the overdub's post and the worker task, the four combinations of the two settings; and the firmware it builds."""
 import functools
+import os
 import struct
 
 import pytest
@@ -42,7 +43,7 @@ _code = {}
 
 def code(m4emu):
     if 'looper' not in _code:
-        _code['looper'] = m4emu.assemble('src/m4/looper.s', MODS, IDS)
+        _code['looper'] = m4emu.assemble('src/m4/looper.s', MODS, IDS, inc={'looper.inc': looper.looper_inc()})
     return _code['looper']
 
 
@@ -322,6 +323,56 @@ def calls_to(data, base, target):
 
 
 @pytest.mark.firmware
+@pytest.mark.parametrize('long_press, offset', [(False, 9), (True, 23)])
+def test_xl_builds_looper_settings(long_press, offset):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    env = {'HX_LOOPER': '1'}
+    if long_press:
+        env['HX_LONG_PRESS'] = '1'
+    entries, enabled = pm.menu_entries(lambda i: pa.get_entry_swapped(archive, i), MODS, env, IDS, layout=pm.XL_MENU)
+    assert 'looper' in {features.name(m) for m in enabled}
+    read = reader(entries[0])
+    assert read(looper.XL_STATE_MACHINE, 4) != reader(pa.get_entry_swapped(archive, 0))(looper.XL_STATE_MACHINE, 4)
+    category = pm.XL_MENU.categories['Footswitches'][0]
+    for site in pm.XL_MENU.sites:
+        table = page_table(read, category, site, pm.XL_MENU)
+        assert struct.unpack('<2H', read(table + offset * 2, 4)) == (STOP_PLAY, DBL_PRESS)
+
+
+@pytest.mark.firmware
+def test_xl_stock_state_machine_and_tick_match_stomp():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    xl = pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0)
+    stomp_read, xl_read = reader(stock_e0()), reader(xl)
+    state_calls = ((0x04, GET_LOOPER, 0x28d98c2c), (0x1e, TONE_OF, 0x28d95248),
+                   (0x24, LISTEN, 0x28e0a474), (0x4a, UNDO, 0x28dede84),
+                   (0x72, PLAY, 0x28dedc74), (0x80, REC, 0x28ded7ec),
+                   (0x8e, STOP, 0x28dedd30), (0xb8, STOP, 0x28dedd30),
+                   (0xde, PLAY, 0x28dedc74), (0xe8, ODUB_OFF, 0x28dedb58), (0xee, STOP, 0x28dedd30))
+    tick_calls = ((0x3c, LOCK, 0x28e2ae00), (0x48, UNLOCK, 0x28e2ad88), (0x54, POST, 0x28d99470),
+                  (0x58, LOCK, 0x28e2ae00), (0x64, UNLOCK, 0x28e2ad88), (0x6c, POST, 0x28d99470))
+    for stomp, other, size, calls in ((looper.STATE_MACHINE, looper.XL_STATE_MACHINE, 0x102, state_calls),
+                                       (TICK, 0x28d94a10, 0x74, tick_calls)):
+        left, right = bytearray(stomp_read(stomp, size)), bytearray(xl_read(other, size))
+        for offset, old_target, xl_target in calls:
+            assert branch_target(stomp + offset, left[offset:offset + 4]) == old_target
+            assert branch_target(other + offset, right[offset:offset + 4]) == xl_target
+            left[offset:offset + 4] = right[offset:offset + 4] = bytes(4)
+        assert left == right
+    data, base = code_segment(xl)
+    assert calls_to(data, base, looper.XL_STATE_MACHINE) == [0x28dd9194, 0x28dd9f1a, 0x28dda002]
+    assert xl_read(0x28dd9184, 16) == bytes.fromhex('9df80f00 8af88b00 0125 8af88a50 2946')
+    for check, clear in ((0x28dd9ed4, 0x28dd9f08), (0x28dd9fbc, 0x28dd9fee)):
+        assert xl_read(check, 10) == bytes.fromhex('98f88b30 6678 1133 9e42')
+        assert xl_read(clear, 4) == bytes.fromhex('88f88a30')
+
+
+@pytest.mark.firmware
 def test_the_footswitch_handler_is_the_state_machines_only_caller():
     """Its press (switch, 1), hold (code, 5) and release (code, 2) calls; nothing else reaches it, by a call or its address."""
     data, base = code_segment(stock_e0())
@@ -364,6 +415,7 @@ class Machine:
     def __init__(self, m4emu, e0, settings=None, worker=False):
         data, va = code_segment(e0)
         self.m = m = m4emu.M4(data, va)
+        self.machine, self.tick = looper.STATE_MACHINE, TICK
         self.log = []
         for fn, verb in ((PLAY, self._play), (STOP, self._stop), (REC, self._rec), (ODUB_OFF, self._odub_off), (UNDO, self._undo)):
             m.stub(fn, verb)
@@ -445,10 +497,97 @@ class Machine:
             elif isinstance(s, tuple):
                 for _ in range(s[1]):
                     self.now += 1
-                    self.m.call(TICK, 0, L)
+                    self.m.call(self.tick, 0, L)
             else:
-                self.m.call(looper.STATE_MACHINE, FS1 if s == PRESS else FS1_CODE, s)
+                self.m.call(self.machine, FS1 if s == PRESS else FS1_CODE, s)
         return list(self.log), self.m.read(L, SIZE)
+
+
+class XLMachine(Machine):
+    def __init__(self, m4emu, e0, settings):
+        data, va = code_segment(e0)
+        self.m = m = m4emu.M4(data, va)
+        self.machine, self.tick = looper.XL_STATE_MACHINE, 0x28d94a10
+        self.log, self.worker = [], False
+        for fn, verb in ((0x28dedc74, self._play), (0x28dedd30, self._stop), (0x28ded7ec, self._rec),
+                         (0x28dedb58, self._odub_off), (0x28dede84, self._undo)):
+            m.stub(fn, verb)
+        m.stub(0x28d98c2c, lambda m: m.reg('r0', L))
+        m.stub(0x28d95248, lambda m: m.reg('r0', 0x28480000))
+        m.stub(0x28e0a474, lambda m: self.log.append('listen'))
+        m.stub(0x28e2ae00)
+        m.stub(0x28e2ad88)
+        m.stub(0x28d99470, self._post)
+
+        def get_value(m):
+            value = {STOP_PLAY: settings[0], DBL_PRESS: settings[1]}.get(m.reg('r0'))
+            if value is None:
+                m.reg('r0', -1)
+            else:
+                m.u32(m.reg('r1') + 4, value)
+                m.reg('r0', 0)
+
+        m.stub(pm.XL_MENU.get, get_value)
+        self.pending = None
+        if reader(e0)(self.machine, 4) != looper.STATE_MACHINE_STOCK:
+            _, sym = m4emu.assemble('src/m4/looper.s', MODS, IDS, inc={'looper.inc': looper.looper_inc(True)},
+                                     layout=pm.XL_MENU)
+            veneer = branch_target(self.machine, m.read(self.machine, 4))
+            self.pending = branch_target(veneer + 8, m.read(veneer + 8, 4)) - sym['looper_event'] + sym['pending']
+        self.reset()
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('stop_play,dbl_press', [(PRESS_PLAYS, DBL_STOCK), (RELEASE_PLAYS, DBL_STOCK),
+                                                (PRESS_PLAYS, DBL_RELEASE), (RELEASE_PLAYS, DBL_RELEASE)])
+def test_xl_looper_executes_stock_and_patched_state_machines(m4emu, stop_play, dbl_press):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    original = pa.get_entry_swapped(archive, 0)
+    entries, _ = pm.menu_entries(lambda i: pa.get_entry_swapped(archive, i), MODS, {'HX_LOOPER': '1'}, IDS,
+                                  layout=pm.XL_MENU)
+    stock, patched = XLMachine(m4emu, original, (stop_play, dbl_press)), XLMachine(m4emu, entries[0], (stop_play, dbl_press))
+    stock.run(PRESS)
+    patched.run(PRESS)
+    assert patched.log == ([] if stop_play == RELEASE_PLAYS else stock.log)
+    patched.run(RELEASE)
+    assert patched.log == ['play']
+    assert patched.u8(STATE) == PLAYING
+    assert patched.m.u32(L + WINDOW) == (OVERDUB_TICKS if dbl_press == DBL_RELEASE else WINDOW_TICKS)
+    patched.run(ticks(OVERDUB_TICKS - 1), PRESS)
+    if dbl_press == DBL_RELEASE:
+        assert patched.log == ['play', 'stop']
+    else:
+        assert patched.log != ['play', 'stop']
+    patched.reset()
+    patched.run(PRESS, HOLD)
+    assert patched.log == (['stop'] if stop_play == RELEASE_PLAYS else ['play', 'stop'])
+    assert patched.u8(STATE) == STOPPED and patched.u8(LOOP) == 0
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('state, loop, steps', [
+    (STOPPED, 1, (PRESS, RELEASE, ('tick', 21), PRESS, HOLD)),
+    (STOPPED, 0, (PRESS, RELEASE, ('tick', 21), PRESS, RELEASE)),
+    (PLAYING, 1, (PRESS, RELEASE, ('tick', 19), PRESS, HOLD)),
+    (RECORDING, 1, (PRESS, RELEASE, ('tick', 21))),
+    (OVERDUBBING, 1, (PRESS, RELEASE, ('tick', 21))),
+    (ONCE, 1, (PRESS, RELEASE, ('tick', 21))),
+])
+def test_xl_unset_settings_preserve_stock_behavior(m4emu, state, loop, steps):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    original = pa.get_entry_swapped(archive, 0)
+    entries, _ = pm.menu_entries(lambda i: pa.get_entry_swapped(archive, i), MODS, {'HX_LOOPER': '1'}, IDS,
+                                  layout=pm.XL_MENU)
+    stock, patched = XLMachine(m4emu, original, (None, None)), XLMachine(m4emu, entries[0], (None, None))
+    stock.reset(state=state, loop=loop)
+    patched.reset(state=state, loop=loop)
+    assert patched.run(*steps) == stock.run(*steps)
 
 
 def ticks(n):

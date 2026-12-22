@@ -15,6 +15,7 @@ from features import Setting
 import patch_menu as pm
 
 FLAG = 'HX_LOOPER'
+XL_PORTED = True
 MENU = 'Footswitches'
 SETTINGS = (Setting('stop_play', b'Stop>Ply\nLooper', (b'Press', b'Release')),            # stock behaviour by default
             Setting('dbl_press', b'DblPress\nLooper', (b'Release', b'Stock'), default=1))  # stock behaviour by default
@@ -22,11 +23,19 @@ SETTINGS = (Setting('stop_play', b'Stop>Ply\nLooper', (b'Press', b'Release')),  
 # The 1 Switch Looper's footswitch state machine (switch, event): owned, as a held-back play runs it with another event. The
 # footswitch handler's press (0x28dd1444), hold (0x28dd1c6c) and release (0x28dd1d28) are its only calls.
 STATE_MACHINE, STATE_MACHINE_STOCK = 0x28d92490, bytes.fromhex('38b5 0d46')     # push {r3-r5,lr}; mov r5,r1
+XL_STATE_MACHINE = 0x28d94c3c
+
+
+def looper_inc(xl=False):
+    looper, play = (0x28d98c2c, 0x28dedc74) if xl else (0x28d9609c, 0x28de7c34)
+    return f'.equ LOOPER, {looper | 1:#x}\n.equ PLAY, {play | 1:#x}\n'
 
 
 def apply(p):
-    hook = p.own_entry(STATE_MACHINE, STATE_MACHINE_STOCK, "the 1 Switch Looper's footswitch state machine")
-    m = p.module('src/m4/looper.s')
+    xl = getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base
+    hook = p.own_entry(XL_STATE_MACHINE if xl else STATE_MACHINE, STATE_MACHINE_STOCK,
+                       "the 1 Switch Looper's footswitch state machine")
+    m = p.module('src/m4/looper.s', inc={'looper.inc': looper_inc(xl)})
     a = pm.Asm(p.next())
     a.movw_movt(2, hook.stock | 1)
     a.bw(m['looper_event'])
