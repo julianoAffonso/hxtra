@@ -14,7 +14,7 @@ import features
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import looper
+from features import long_press, looper
 from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0
 from test_hxtra import page_table
 
@@ -527,7 +527,8 @@ class XLMachine(Machine):
                 m.u32(m.reg('r1') + 4, value)
                 m.reg('r0', 0)
 
-        m.stub(pm.XL_MENU.get, get_value)
+        if settings is not None:
+            m.stub(pm.XL_MENU.get, get_value)
         self.pending = None
         if reader(e0)(self.machine, 4) != looper.STATE_MACHINE_STOCK:
             _, sym = m4emu.assemble('src/m4/looper.s', MODS, IDS, inc={'looper.inc': looper.looper_inc(True)},
@@ -588,6 +589,94 @@ def test_xl_unset_settings_preserve_stock_behavior(m4emu, state, loop, steps):
     stock.reset(state=state, loop=loop)
     patched.reset(state=state, loop=loop)
     assert patched.run(*steps) == stock.run(*steps)
+
+
+class XLFootswitch(XLMachine):
+    def __init__(self, m4emu, e0, model):
+        super().__init__(m4emu, e0, None)
+        m = self.m
+        self.event_at, self.home = 0x28600000, 0x28601000
+        functions, assignments, block = 0x28602000, 0x28603000, 0x28604000
+        m.reg('c1_c0_2', 0xf00000)
+        m.reg('fpexc', 0x40000000)
+        read = reader(e0)
+        slots = 0x2800228c
+        m.write(slots, read(slots, 10))
+        rom_memset = 0x10001328
+        m.load(rom_memset, read(rom_memset, 0x6e))
+        m.u8(functions + 6, 2)  # FS2's native Stomp function
+        head = assignments + 0x40
+        m.u32(head, block)
+        m.u32(block, head)
+        m.u8(block + 9, 1)
+        m.u32(block + 0xc, 3)
+
+        def block_info(m):
+            out = m.reg('r2')
+            m.write(out + 1, struct.pack('<H', model))
+            m.u8(out + 0xc, 0x12 if model == 504 else 0)
+            m.reg('r0', 0)
+
+        stock_ui_and_service_queries = (0x28df62bc, 0x28d98ce4, 0x28d98cf8, 0x28de0988, 0x28de46b4)
+        stock_ui_refresh = 0x28dd89cc
+        stock_locks = (0x28e2ad40, 0x28e2adf0, 0x28e2ae80, 0x28e2aef8)
+        stock_controller_services = (0x28d98c1c, 0x28de1d70)
+        for at in stock_ui_and_service_queries:
+            m.stub(at, lambda m: m.reg('r0', 0))
+        for at in (stock_ui_refresh, *stock_locks, *stock_controller_services):
+            m.stub(at)
+        m.stub(0x28d98c0c, lambda m: m.reg('r0', functions))
+        m.stub(0x28d98c14, lambda m: m.reg('r0', assignments))
+        m.stub(0x28e162bc, block_info)
+        m.stub(0x28e2af78, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), m.reg('r2'))))
+        m.stub(0x28e0a8b0, lambda m: self.log.append('bypass'))
+        self.setting_record(19, 2, 0)
+        self.setting_record(21, 2, 0)
+        fs2_hold_record, _, _ = setting_ids.packing()[IDS['long_press.fs2']]
+        self.setting_record(fs2_hold_record, 2, 0)
+
+    def setting_record(self, pid, kind, value):
+        records = pm.XL_MENU.virtual_addresses['RECORDS']
+        self.m.write(records + 40 * pid + 8, struct.pack('<BxxxI', kind, value))
+
+    def event(self, kind):
+        self.log.clear()
+        self.m.write(self.event_at, struct.pack('<BBxxI', 1, 18, kind))
+        self.m.call(long_press.XL_HANDLER, self.event_at, self.home)
+        return self.u8(STATE), self.log[:]
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('patched, model, stop_play, hold, pressed, released', [
+    pytest.param(False, 504, None, False, (PLAYING, ['play']), (PLAYING, []), id='stock'),
+    pytest.param(True, 504, None, False, (PLAYING, ['play']), (PLAYING, []), id='both-features-default'),
+    pytest.param(True, 504, RELEASE_PLAYS, False, (STOPPED, []), (PLAYING, ['play']), id='both-features-release'),
+    pytest.param(True, 32, RELEASE_PLAYS, False, (STOPPED, ['bypass']), (STOPPED, []), id='both-features-non-looper'),
+    pytest.param(False, 504, None, True, (PLAYING, ['play']), (STOPPED, []), id='stock-hold-clears-after-play'),
+    pytest.param(True, 504, PRESS_PLAYS, True, (PLAYING, ['play']), (STOPPED, []), id='hold-clears-after-play'),
+    pytest.param(True, 504, RELEASE_PLAYS, True, (STOPPED, []), (STOPPED, []), id='hold-clears-without-playing'),
+])
+def test_xl_stomp_switch_stop_play_with_hold_off(m4emu, patched, model, stop_play, hold, pressed, released):
+    path = os.environ.get('HX_STOMP_XL_HXF') or pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    load = lambda i: pa.get_entry_swapped(archive, i)
+    if patched:
+        entries, enabled = pm.menu_entries(load, MODS, {'HX_LOOPER': '1', 'HX_LONG_PRESS': '1'}, IDS, layout=pm.XL_MENU)
+        assert {looper, long_press} <= set(enabled)
+        e0 = entries[0]
+    else:
+        e0 = load(0)
+    switch = XLFootswitch(m4emu, e0, model)
+    if stop_play is None:
+        switch.setting_record(CONTAINER, 3, FLOAT_ONE)
+    else:
+        switch.setting_record(CONTAINER, 2, stop_play | DBL_STOCK << 2)
+    assert switch.event(PRESS) == pressed
+    if hold:
+        assert switch.u8(LOOP) == 1
+        assert switch.event(HOLD) == (STOPPED, ['stop'])
+        assert switch.u8(LOOP) == 0
+    assert switch.event(RELEASE) == released
 
 
 def ticks(n):
