@@ -401,3 +401,44 @@ def test_entry2_build_with_the_load_meter(tmp_path, monkeypatch):
     _, out = build(tmp_path, flags)
     got, want = entry2_of(out, flags)
     assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update block3.ENTRY2_LOAD_METER'
+
+
+# ---- the build its owner installs: OWNER and the build info command, every size it is counted by pinned. A change that moves
+# one of them moves it here on purpose; the MD5 is the installed file's, built with these flags and no other.
+
+OWNERS_BUILD = OWNER + ' HX_BUILD_INFO'
+OWNERS_BLOCK3 = {'HX_FX_GATE': 282, 'HX_GATE_SC': 213, 'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 168}    # words; the guard's with the load meter
+OWNERS_BLOCK3_LEFT = 1559           # words, of the 2,528 that 2 NAM slots leave
+OWNERS_ENTRY2 = 516072              # bytes
+OWNERS_ENTRY2_LEFT = 8216           # bytes, of the 512 KiB partition
+OWNERS_ENTRIES = {0: 1003252, 2: OWNERS_ENTRY2, 3: 886792, 4: 14609556}    # the payload bytes of each entry a limit counts
+OWNERS_HXF = 45822664               # the .hxf's bytes
+OWNERS_FEATURES = ('real_costs, build_info, dsp_meter, edit_keep, fs_xl_ids, fx_gate, gate_sidechain, hang_guard, long_press, '
+                   'more_blocks, overload_guard, real_names, save_fix, splash, volume_off, io_meter, editor_extras')
+OWNERS_MD5 = 'c59805aa895bd800414e7d316dee7361'
+
+
+def test_owners_build_fits_by_block3s_count():
+    on = OWNERS_BUILD.split()
+    env = env_of(on[1:], 2)
+    flags, opts = block3.on(env), block3.options(env)
+    assert block3.slots(env) == 2 and opts == ('HX_LOAD_METER',)
+    assert {f: block3.cost(f, flags, opts) for f in flags} == OWNERS_BLOCK3
+    assert block3.words(2) - sum(OWNERS_BLOCK3.values()) == OWNERS_BLOCK3_LEFT
+    assert block3.entry2(2, flags, opts) == OWNERS_ENTRY2 == block3.ENTRY2_MAX - OWNERS_ENTRY2_LEFT
+    assert block3.fits(2, flags, opts) and not block3.fits(3, flags, opts), 'beside 2 NAM slots, and not beside 3'
+
+
+@pytest.mark.firmware
+def test_owners_build(tmp_path):
+    import hashlib
+    import patch_amp as pa
+    stdout, out = build(tmp_path, OWNERS_BUILD)
+    assert 'NAM slots: 2\n' in stdout and 'ALL OK' in stdout
+    assert f'[+] Entry 0: features {OWNERS_FEATURES};' in stdout
+    owners_table(stdout, out)
+    ents = pa.l6ia.parse(pa.load_l6ia_from_any(str(out))[0])
+    assert {i: ents[i]['payload_len'] for i in OWNERS_ENTRIES} == OWNERS_ENTRIES
+    assert entry2_of(out, OWNERS_BUILD) == (OWNERS_ENTRY2, OWNERS_ENTRY2)
+    assert out.stat().st_size == OWNERS_HXF
+    assert hashlib.md5(out.read_bytes()).hexdigest() == OWNERS_MD5
