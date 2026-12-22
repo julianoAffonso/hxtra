@@ -264,6 +264,84 @@ def test_the_load_handlers_follow_the_stock_code():
     assert read(0x28dd11e2, 12) == bytes.fromhex('0388 8278 84f82320 a4f82130'), 'the RGB into +0x21..0x23'
 
 
+@pytest.fixture(params=['stomp', 'xl'])
+def stock_machine(request, m4emu):
+    unit = request.param
+    if unit == 'stomp':
+        e0 = stock_e0()
+    else:
+        path = os.environ.get('HX_STOMP_XL_HXF')
+        if not path:
+            pytest.skip('HX_STOMP_XL_HXF is not set')
+        e0 = pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0)
+    m = m4emu.M4(b'', m4emu.RETURN)
+    for _, offset, size, address, _ in pa._parse_e0_segments(e0):
+        if size and any(base <= address and address + size <= base + length for base, length in (m4emu.RAM, m4emu.ROM)):
+            m.load(address, e0[offset:offset + size])
+    m.reg('sp', m4emu.STACK_TOP)
+    return unit, m
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('kind', ['ordinary', 'input-output'])
+def test_stock_block_info_writers_fit_the_buffer(stock_machine, m4emu, kind):
+    """Run the two stock output builders, including their ROM memset. Only the model metadata lookups are stubbed."""
+    unit, m = stock_machine
+    ordinary, input_output, find_model, read_metadata = {
+        'stomp': (0x28e0fafc, 0x28e0fce4, 0x28e01d30, 0x28de8f28),
+        'xl': (0x28e15f24, 0x28e1610c, 0x28e07e50, 0x28deef68),
+    }[unit]
+    primary, secondary = 0x12340000 | CLICK, 0x56780000 | HOLD
+    keys = {CLICK: 0x1357, HOLD: 0x2468}
+    m.write(REC, bytes(0x50))
+    m.write(NODE, bytes(0x50))
+    m.u8(REC, 1)
+    m.u32(REC + 0xc, primary)
+    m.u32(REC + 0x10, secondary)
+    m.u32(NODE + 0xc, secondary)
+
+    def metadata(m):
+        m.write(m.reg('r1'), struct.pack('<5I', 0, 0, 1, 2, m.reg('r0')))
+        m.reg('r0', 0)
+
+    m.stub(find_model, lambda m: (m.u32(m.reg('r1'), keys[m.reg('r0')]), m.reg('r0', 0)))
+    m.stub(read_metadata, metadata)
+
+    info_size = 0x34
+    info = sum(m4emu.RAM) - info_size
+    m.write(info - 4, b'\xa5' * (info_size + 4))
+    if kind == 'ordinary':
+        assert m.call(ordinary, REC, info) == 0
+    else:
+        assert m.call(input_output, REC, NODE, info) == 0
+    assert [(address, regs[0]) for address, regs in m.log] == [
+        (find_model, CLICK), (read_metadata, keys[CLICK]),
+        (find_model, HOLD), (read_metadata, keys[HOLD])]
+    lookup_calls, metadata_calls = m.calls(find_model), m.calls(read_metadata)
+    assert lookup_calls[0][1] == lookup_calls[1][1]
+    assert all(call[1] == lookup_calls[0][1] + 4 for call in metadata_calls)
+    assert m.read(info - 4, 4) == b'\xa5' * 4
+    assert struct.unpack('<II', m.read(info + 1, 8)) == (primary, secondary)
+    assert m.read(info + 9, 3) == bytes(3)
+    assert (m.u32(info + 0x1c), m.u32(info + 0x30)) == (keys[CLICK], keys[HOLD])
+
+
+@pytest.mark.firmware
+def test_stock_rgb_caller_copies_three_bytes_from_return_pointer(stock_machine):
+    unit, m = stock_machine
+    call = {'stomp': 0x28dd11de, 'xl': 0x28dd9154}[unit]
+    volume_category = 0x0e
+    for lit, rgb in ((0, b'\x00\x0d\x06'), (1, b'\x00\xff\x80')):
+        m.write(NODE + 0x20, b'\xa5' * 5)
+        m.reg('r0', volume_category)
+        m.reg('r1', lit)
+        m.reg('r4', NODE)
+        m.uc.emu_start(call | 1, call + 16, count=100)
+        assert m.stray is None and m.reg('pc') == call + 16
+        assert m.read(m.reg('r0'), 3) == rgb
+        assert m.read(NODE + 0x20, 5) == b'\xa5' + rgb + b'\xa5'
+
+
 @pytest.mark.firmware
 def test_select_sets_each_slot_through_the_one_call_it_hooks():
     """Select's loop over the 20 slots (r6) skips one whose Snapshot Bypass flag (manager +0x72c) is 0 and one whose live state
