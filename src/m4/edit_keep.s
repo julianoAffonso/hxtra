@@ -32,7 +32,7 @@
 .thumb_func
 ek_arm:
     push {r4-r11, lr}
-    sub sp, #0x8c                   @ +0, +4 the reads' stack arguments; +8 the request (0x30); +0x38 the value; +0x40 the info (0x34)
+    sub sp, #0x8c                   @ +0, +4 the reads' stack arguments; +8 the request (0x30); +0x38 the value; +0x40 the info (0x34): each pass clears 0x40 from +8, the value and the info's first 8 bytes with the request
     adr.w r4, ek_notes
     movs r5, #0                     @ the note's number
 1:  cmp r5, #8                      @ positions 1..8 (row A) and 11..18 (row B)
