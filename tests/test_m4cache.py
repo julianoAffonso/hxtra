@@ -68,7 +68,7 @@ def test_web_flags_are_every_feature():
     assert set(m4cache.web_flags()) == {"HX_TUNER", "HX_BPM", "HX_DSP_METER", "HX_BREATHING_LINE", "HX_LONG_PRESS",
                                         "HX_MORE_SNAPSHOTS", "HX_TAP_COLOR", "HX_PRESET_COLOR", "HX_CC_TAP", "HX_LABEL_COLOR",
                                         "HX_LOOPER", "HX_EXP_DISPLAY", "HX_FOOTSWITCH_VIEW", "HX_VOLUME_OFF",
-                                        "HX_MORE_BLOCKS", "HX_CC_SNAP_LIT", "HX_IO_METER"}
+                                        "HX_MORE_BLOCKS", "HX_CC_SNAP_LIT", "HX_IO_METER", "HX_OVERLOAD_GUARD"}
 
 
 def test_web_options_are_the_opt_in_features():
@@ -108,7 +108,7 @@ def test_the_io_meters_count_in_every_combination():
     """Built always (no box), the I/O meters take their Block 3 words and Entry 2 bytes beside every selection: the page offers 2
     NAM slots at most, and beside 3 USB monitoring and DI Blend would each have fit alone."""
     import block3
-    assert m4cache.web_always() == ["HX_IO_METER"] and m4cache.web_always(m4cache.XL_UNIT) == []
+    assert m4cache.web_always() == ["HX_OVERLOAD_GUARD", "HX_IO_METER"] and m4cache.web_always(m4cache.XL_UNIT) == []
     every = m4cache.combos()
     assert all("HX_IO_METER" in c for c in every)
     picked = {(m4cache.flag_env(c)[block3.VAR], tuple(f for f in c if f in m4cache.web_dsp())) for c in every}
