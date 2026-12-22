@@ -1052,9 +1052,12 @@ settings:                           @ GR Meter's settings into data + 52 for the
     pop {r4, pc}
 .endif
 
-slots:                              @ r0 a layout, r1 0 to take every light off, 1 to draw it; r11 the framebuffer
+slots:                              @ r0 a layout, r1 0 to take every light off, 1 to draw it, r2 (XL) Middle's lift; r11 the framebuffer
     push {r4-r9, lr}
     sub sp, #16
+.if GR_XL
+    str r2, [sp, #12]
+.endif
     mov r7, r0
     mov r8, r1
     movs r9, #0                     @ slot j, counting left to right or top to bottom
@@ -1100,6 +1103,10 @@ emid:
     lsrs r3, r3, #1
     adds r3, #0x76
     subs r3, r3, r1
+.if GR_XL
+    ldr r2, [sp, #12]
+    add r3, r2
+.endif
 erect:                              @ x r4, bottom row r3, w r6, h r5
     str r3, [sp, #0]
     mov r0, r9
@@ -1420,6 +1427,8 @@ data:                               @ 0 shown reduction (Q16), 4 frames since a 
 .balign 4
 gr_line_middle:
     .word 0
+gr_drawn_lift:                      @ Middle's lift the drawn lights were placed with, for their erase
+    .word 0
 
 .thumb_func
 gr_play:
@@ -1438,17 +1447,36 @@ gr_xl_paint:
     ldr r0, [r5, #48]
     cbz r0, gr_xl_current
     movs r1, #0
+    adr.w r2, gr_drawn_lift
+    ldr r2, [r2]
     bl slots
     movs r0, #0
     str r0, [r5, #48]
 gr_xl_current:
     ldr r7, [r5, #40]
+    ldr r0, =GR_PANEL
+    ldrb r0, [r0]
+    cbnz r6, gr_xl_edit_panel
+    cbz r0, gr_xl_play
+    cmp r0, #GR_PEDAL_PANEL
+    bne gr_xl_hidden
+gr_xl_play:                         @ Play's middle line sits higher, and its gap above the tiles fits no more than GR_PLAY_MAX
+    ubfx r0, r7, #8, #8
+    cbnz r0, gr_xl_line
+    ubfx r0, r7, #24, #7
+    cmp r0, #GR_PLAY_MAX
+    bls gr_xl_line
+    bic r7, r7, #0x7f000000
+    orr r7, r7, #(GR_PLAY_MAX << 24)
+    b gr_xl_line
+gr_xl_edit_panel:
+    cmp r0, #GR_EDIT_PANEL
+    bne gr_xl_hidden
     cbz r7, gr_xl_line
-    cbz r6, gr_xl_line
     bl selected
-    cmp r0, #0
-    it eq
-    moveq r7, #0
+    cbnz r0, gr_xl_line
+gr_xl_hidden:
+    movs r7, #0
 gr_xl_line:
     adr.w r3, gr_line_middle
     movs r2, #0
@@ -1461,6 +1489,12 @@ gr_xl_line:
 gr_xl_line_store:
     str r2, [r3]
     cbz r7, gr_xl_out
+    movs r2, #0
+    cmp r6, #0
+    it eq
+    moveq r2, #GR_PLAY_LIFT
+    adr.w r3, gr_drawn_lift
+    str r2, [r3]
     mov r0, r7
     movs r1, #1
     bl slots
@@ -1468,6 +1502,7 @@ gr_xl_line_store:
 gr_xl_out:
     mov r0, r4
     pop {r4-r8, r11, pc}
+.ltorg
 .endif
 want:                               @ colour, x, y, w, h
     .space 20

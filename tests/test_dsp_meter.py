@@ -81,6 +81,12 @@ class Meter:
             self.m.u32(DSP + 0x14 + 0x54 * idx, 0xffffffff)     # no block
         for k in range(8):
             self.slot(k, None)
+        if profile is dsp_meter.XL:
+            self.panel(dsp_meter.XL_EDIT_PANEL)
+
+    def panel(self, panel):
+        """The XL panel byte: the view's own panel, or another such as the Menu's 2 over it."""
+        self.m.u8(dsp_meter.XL.panel, panel)
 
     def _get_value(self, m):
         """The settings store: {type, value} for the ID asked, value 0 for an unset one."""
@@ -251,6 +257,47 @@ def test_xl_browser_setting_hides_row_costs_but_not_total(m4emu):
     assert result.numbers() == [] and result.total() == '23/75'
 
 
+XL_MENU_PANEL, XL_OTHER_PANEL = 2, 10       # the Menu, and another panel the view controller shows over a view
+
+
+@pytest.mark.parametrize('panel', [XL_MENU_PANEL, XL_OTHER_PANEL])
+def test_xl_browser_draws_nothing_under_another_panel(m4emu, panel):
+    """The Menu from the browser takes the panel while the browser's paint runs on: its numbers and total stay off the Menu."""
+    browser = Browser(m4emu, dsp_meter.XL)
+    browser.lists[(2, 0)] = [509, 520, 2345, 49, 9950]
+    blocks(browser, 2345)
+    assert browser.paint().numbers() == ['5', '5', '23', '0', '100']
+    browser.panel(panel)
+    result = browser.paint()
+    assert result.fills == [] and result.drawn == [] and result.events == []
+    browser.panel(dsp_meter.XL_BROWSER_PANEL)
+    assert browser.paint().numbers() == ['5', '5', '23', '0', '100']
+
+
+@pytest.mark.parametrize('panel', [XL_MENU_PANEL, XL_OTHER_PANEL])
+def test_xl_edit_draws_nothing_under_another_panel(m4emu, panel):
+    """The Menu from the Edit view: the blocks' numbers and the total stay off it too."""
+    meter = Meter(m4emu, dsp_meter.XL)
+    meter.settings[TOTAL] = T_LARGE
+    blocks(meter, 2345)
+    assert meter.paint().numbers() == ['23']
+    meter.panel(panel)
+    result = meter.paint()
+    assert result.fills == [] and result.drawn == [] and result.events == []
+
+
+def test_stomp_paints_ignore_the_xl_panel_byte(m4emu):
+    """The HX Stomp build never reads the XL's panel byte."""
+    meter = Meter(m4emu)
+    meter.m.u8(dsp_meter.XL.panel, XL_MENU_PANEL)
+    blocks(meter, 2345)
+    assert meter.paint().numbers() == ['23']
+    browser = Browser(m4emu)
+    browser.m.u8(dsp_meter.XL.panel, XL_MENU_PANEL)
+    browser.lists[(2, 0)] = [509, 520, 2345, 49, 9950]
+    assert browser.paint().numbers() == ['5', '5', '23', '0', '100']
+
+
 @pytest.mark.firmware
 def test_xl_builds_edit_blocks_and_total_and_hooks_its_painter():
     path = os.environ.get('HX_STOMP_XL_HXF')
@@ -416,6 +463,8 @@ class Browser(Meter):
         self.show(MODELS, cat=2, sub=0)
         for r in range(5):
             self.icon(r, 0x175)
+        if profile is dsp_meter.XL:
+            self.panel(dsp_meter.XL_BROWSER_PANEL)
 
     def _level(self, m):
         m.u8(m.reg('r0'), self.level)
