@@ -17,7 +17,10 @@ container 112 another build wrote starts at 0 dB. usb_monitor.s sends it to USB 
 above the mode words' K 1..24), just before each mode word and again after a turn, a click or a Global Settings reset, which
 src/sharc/usb_monitor.asm takes as the gain of USB 3/4 into the Send jacks (with the Phones block, its control wrapper
 src/sharc/phones_block.asm hands code 30 on to usb_monitor.asm's). The I/O init copies the app's usbInGain0_1 into USB In 1/2
-Trim's record."""
+Trim's record, and the app may hold the last word sent on it: when the copy is a code word (above 500), USB In 1/2 Trim gets back
+the value it held before the init, or 0 dB when that was a code word too. The build checks each unit's I/O init for the store's
+lock, unlock and addresses that usb_monitor.s takes from its profile."""
+import struct
 import types
 
 from features import Setting
@@ -41,6 +44,7 @@ PAGE = 0x28dce854                   # (view): the Global Settings page repaint, 
 PAGE_STOCK = bytes.fromhex('2de9 f047')             # push.w {r4-r10, lr}
 IO_INIT = 0x28e20368                # (ctx): the I/O store's init, at boot, a Global Settings reset and HX Edit's globals
 IO_INIT_STOCK = bytes.fromhex('2de9 f04f')          # push.w {r4-r11, lr}
+IO_INIT_LOCK, IO_INIT_UNLOCK, IO_INIT_POOL = 0x0e, 0xc4, 0xe0     # in the I/O init: bl lock, bl unlock, then {store lock, records}
 PARAM_SEND = 0x28df35e8             # (ctx, instance, handle, &{type, value}): an app parameter to the DSP
 IO_RESET_CALL, IO_RESET = 0x28dcf346, 0x28e1fe98    # the Global Settings reset's call of the I/O reset (ctx), after the main store's
 STOMP = types.SimpleNamespace(send=SEND_FN, changed=CHANGED, page=PAGE, engine=0x28d92a98, output=0x28e03c68,
@@ -71,7 +75,11 @@ def apply(p):
     m = p.module('src/m4/usb_monitor.s', inc={'usb_monitor.inc': inc})
     p.chain_entry(profile.changed, CHANGED_STOCK, after=m['um_changed'])
     p.chain_entry(profile.page, PAGE_STOCK, after=m['um_page'])
-    p.chain_entry(profile.io_init, IO_INIT_STOCK, before=m['um_io_init_save'], after=m['um_io_init'])
+    init = profile.io_init
+    p.expect(init + IO_INIT_LOCK, pm.bl(init + IO_INIT_LOCK, profile.mutex_lock), "the I/O init's store lock")
+    p.expect(init + IO_INIT_UNLOCK, pm.bl(init + IO_INIT_UNLOCK, profile.mutex_unlock), "the I/O init's store unlock")
+    p.expect(init + IO_INIT_POOL, struct.pack('<2I', profile.store_lock, profile.io_store), "the I/O init's store lock and records")
+    p.chain_entry(init, IO_INIT_STOCK, before=m['um_io_init_save'], after=m['um_io_init'])
     p.chain_bl(profile.io_reset_call, profile.io_reset, after=m['um_io_reset'])
     a = pm.Asm(p.next())
     a.movw_movt(12, hook.stock | 1)

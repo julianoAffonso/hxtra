@@ -318,6 +318,19 @@ def test_xl_built_init_restores_usb12_trim(m4emu, before, copied, expected):
     assert m.calls(um.XL.io_reset)[-1][0] == SCTX
 
 
+@pytest.mark.firmware
+@pytest.mark.parametrize('field', ['mutex_lock', 'mutex_unlock', 'store_lock', 'io_store'])
+def test_xl_build_stops_on_a_wrong_io_store_address(monkeypatch, field):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    monkeypatch.setattr(um.XL, field, getattr(um.XL, field) + 4)
+    with pytest.raises(SystemExit, match='is not at its stock address'):
+        pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), [splash, um], {'HX_USB_MONITOR': '1'}, IDS,
+                        layout=pm.XL_MENU)
+
+
 def test_send_usb_to_usb_only_sends_again(mon):
     mon.value = SEND_USB
     mon.send(CTX, APP, 0, MAIN)

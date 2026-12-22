@@ -3,6 +3,11 @@
 @ sends back on USB 1/2. USB Only also silences the Send jacks: the setting rides to the DSP inside USB Input Trim, sent after each
 @ send of path A's destination as trim + 1000 * (mode + 1), which the DSP splits again (src/sharc/usb_monitor.asm, its mode word;
 @ tools/patch_usbmon.py). Main+Snd keeps path A on Main; the DSP adds Main into the Send jacks (src/sharc/main_send.asm). The swap happens where the destination goes to the DSP, so every preset follows the setting.
+@ USB In 3/4 Trim (a virtual setting, -60..+18 dB in 0.5 dB steps, on the HX Stomp and the HX Stomp XL) goes to USB Input Trim too,
+@ as the trim in dB + 1000 * 30: a code word as the mode's is, which the DSP tells from the mode word by its 30, above every K a mode
+@ word carries (usb_monitor.asm's CTRL_80, or with the Phones block phones_block.asm's, which hands it to usb_monitor.asm's
+@ CTRL_T34). um_mode sends it just before the mode word, 0 dB too, and a turn, a click or a Global Settings reset of it sends both
+@ again, so the mode word is always the last value usbInGain0_1 got.
 .syntax unified
 .thumb
 .include "hxtra.inc"
