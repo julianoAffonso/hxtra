@@ -1,7 +1,8 @@
 """tools/features/midi_block.py, src/m4/midi_block.s and tools/patch_midi.py: the look at the preset's blocks in unicorn (a MIDI block
 turning on or off sends its CC, a PC goes only on turning on, All sends on 16 channels, each load sends again, the same preset's
-too, HX Edit's edit-buffer write sends only what it changed, other blocks and other events are left alone) and the firmware it
-builds (the posts' chains, the stock edit-buffer write around its rebuild, the model)."""
+too, HX Edit's edit-buffer write sends only what it changed, a block just placed sends nothing until it turns, other blocks and
+other events are left alone) and the firmware it builds (the posts' chains, the stock edit-buffer write around its rebuild, the
+model)."""
 import hashlib
 import os
 import struct
@@ -228,7 +229,9 @@ def test_an_edit_buffer_write_sends_what_it_changed(m4emu):
     u.blocks[12] = [mb.MIDI_PID, True, knobs(number=22)]
     u.edit_write(0x11)
     assert u.ticks() == [(CC, 1, 20, 0)], 'the next look: the block it turned off; the removed one sends nothing'
-    assert u.ticks(5 * RESCAN) == [(CC, 1, 22, 127)], 'the added one at the next full look'
+    assert u.ticks(5 * RESCAN) == [], 'the added one neither: it was just placed'
+    u.blocks[12][1] = False
+    assert u.ticks() == [(CC, 1, 22, 0)], 'it sends once it turns'
 
 
 def test_a_failed_edit_buffer_write_lowers_the_flag_too(m4emu):
@@ -321,12 +324,41 @@ def test_between_full_looks_only_the_midi_blocks_are_looked_at(m4emu):
     assert u.ticks() == [(CC, 1, 20, 0)], 'a turn still sends at the next look'
 
 
-def test_a_block_added_sends_within_a_second(m4emu):
+DEFAULTS = {name: p['default_word'] for name, p in zip(KNOBS, patch_midi.PARAMS)}
+
+
+def test_a_block_placed_sends_nothing_until_it_turns(m4emu):
+    """#328: the model browser places the block as its cursor lands on it, with Num 0 and On 127: a Bank Select (CC 0) of 127."""
+    assert DEFAULTS == knobs(number=0, on=127, off=0)
+    u = Unit(m4emu)
+    looked_at(u)
+    u.blocks[12] = [mb.MIDI_PID, True, dict(DEFAULTS)]
+    assert u.ticks(5 * RESCAN) == [], 'not at the next full look, nor the looks after'
+    assert looked_at(u) == [12], 'yet looked at as a MIDI block'
+    u.blocks[12][2]['number'] = 9
+    u.blocks[12][1] = False
+    assert u.ticks() == [(CC, 1, 9, 0)]
+    u.blocks[12][1] = True
+    assert u.ticks() == [(CC, 1, 9, 127)]
+
+
+def test_the_browser_passing_over_the_model_sends_nothing(m4emu):
+    u = Unit(m4emu)
+    looked_at(u)
+    for _ in range(3):                  # the cursor onto MIDI, off to the next model, and back
+        u.blocks[12] = [mb.MIDI_PID, True, dict(DEFAULTS)]
+        assert u.ticks(5 * RESCAN) == []
+        u.blocks[12] = [181, True, dict(DEFAULTS)]
+        assert u.ticks(5 * RESCAN) == []
+
+
+def test_a_block_placed_sends_when_a_preset_loads_with_it(m4emu):
     u = Unit(m4emu)
     looked_at(u)
     u.blocks[12] = [mb.MIDI_PID, True, knobs(number=9)]
-    assert u.ticks(5 * (RESCAN - 1)) == []
-    assert u.ticks() == [(CC, 1, 9, 127)], 'found by the next full look'
+    assert u.ticks(5 * RESCAN) == []
+    u.load()                            # saved, then loaded again
+    assert u.ticks() == [(CC, 1, 9, 127)]
 
 
 def test_a_block_removed_is_no_longer_looked_at(m4emu):
@@ -437,8 +469,8 @@ def test_hx_edits_load_through_more_blocks_raises_the_flag_too(m4emu, callbacks)
 
 
 MIDI_BUILT_MD5 = {
-    'HX_MIDI_BLOCK': '4929f7afac4bc32876697b357bbbd260',
-    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '59111cae309b05c564fa0332656dd887',  # beside every DSP option
+    'HX_MIDI_BLOCK': 'ebdd9456dc14c65c0003211131582517',
+    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '403c8cfe959182565599ed34070bc2c2',  # beside every DSP option
 }
 
 
