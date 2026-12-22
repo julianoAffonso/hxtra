@@ -103,6 +103,7 @@ Before writing anything, read [conventions.md](conventions.md): the status tags,
 | [features/edit-keep.md](features/edit-keep.md) | Edit Keep: what HX Edit's whole-preset write loses of the knobs HXtra adds, an effect's record as `0x28e0cc80` applies it, and the fix | working on HX Edit's writes, a block's values in a preset, or an added knob |
 | [features/editor-extras.md](features/editor-extras.md) | Editor extras: set Global Setting (`0x19`) writing virtual settings, when a write takes effect per setting, the status command `0x36` (the DSP's measured load, input and output peaks) | writing a USB editor for an HXtra build, or changing a setting from a computer |
 | [features/save-fix.md](features/save-fix.md) | Save Fix: the stock save's snapshot capture (0x28de3924), its two reads that can fail without writing, the value writer that drops an unknown type, the two before-handlers | working on saving presets, snapshots, or a preset that comes back one byte short |
+| [features/fs-xl-ids.md](features/fs-xl-ids.md) | HX Stomp XL footswitch IDs: HX Edit's Global Settings write notifies every setting; the notification's queue and listener; the footswitch functions' settings handler and its table, whose HX Stomp XL IDs store into the footswitch handler's listener node on the HX Stomp | working on the 0x56 globals write, setting notifications or footswitch functions, or a freeze at the first key press |
 
 ## Other docs
 
