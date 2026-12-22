@@ -28,7 +28,7 @@ Preset 02A, Play in Preset mode, BPM Display and the Breathing Line on. A script
 | | Before the fix (image 182965d0) | With Draw Wait (image 07dc4a53) |
 |--|--|--|
 | A | 5 of 30 | 0 of 30 |
-| B | 1 of 10 | 0 of 10 |
-| C | not run | 0 of 30 |
+| B | 1 of 17 | 0 of 10 |
+| C | 7 of 30 | 0 of 30 |
 
-Before the fix, each hit's frames from 0.3 to 1.4 s after the open were identical, the BPM corner included, with the Command Center's icons on top: stale pixels from the copy, not a live Play paint. At 5 in 30, 30 clean opens by chance is (5/6)^30 ≈ 0.4 %. Global Settings is on the Menu's second page, and paging there steps the hidden footswitch mode (#477), so C stepped it back to Preset before each round.
+Before the fix, each hit's frames from 0.3 to 1.4 s after the open were identical, the BPM corner included, with the Command Center's icons on top: stale pixels from the copy, not a live Play paint. At 5 in 30, 30 clean opens of A by chance is (5/6)^30 ≈ 0.4 %; at 7 in 30, 30 clean opens of C is under 0.05 %. Global Settings is on the Menu's second page, and paging there steps the hidden footswitch mode (#477), so C stepped it back to Preset before each round.
