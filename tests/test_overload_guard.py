@@ -26,6 +26,7 @@ FRAME0, FRAME_STEP = 0xc4cc5, 0xc4cc7
 F0, STEP = 0xc3eb6, 0x100
 RX_ARG, RX_FREE, LINK = 0xc4cc9, 24, 0xc3c00
 TAG = po.TAG << 16
+HOLD = 2048                             # overload_guard.asm's own: the dropped blocks a hold lasts
 IDLE, LWORD, LTAG, LEVERY = 0xc2fd5, 249, 0x10AD0000, 64       # HX_LOAD_METER=1: the real load for the DSP meter's total
 RUN, SLEEP = 0xd0001, 0x8ebf0           # the audio task's code after its wait; the RTOS's reschedule
 KEEP = (3, 5, 6, 7, 9, 10, 11, 13, 14, 15, 0x10, 0x11, 0x12, 0x13, 0x15, 0x18, 0x19)
@@ -68,9 +69,10 @@ def image():
 
 
 def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 10), free=7, most=8, link=LINK, idle=None,
-         left=0):
+         left=0, hold=0):
     """(sim, symbols) after ay_wait called with the semaphore's count at 1: stopped where the audio task runs, or sleeps.
-    free: the link's free receive buffers now; most: the most the guard has seen. By default one holds a message."""
+    free: the link's free receive buffers now; most: the most the guard has seen. By default one holds a message.
+    hold: the blocks of the hold left."""
     secs, syms = po.assembled(DM_AT, PM_AT)
     s = Clock(hle={RUN: lambda c: False, SLEEP: lambda c: False})
     s.load(secs)
@@ -91,6 +93,7 @@ def wait(image, bucket, third=True, worker_busy=False, frame0=F0, lengths=(10, 1
         s.wr(F0 + k * STEP + po.WORD, 0)
     s.wr(RX_ARG, link), s.wr(LINK + RX_FREE, free)
     s.wr(syms['AY_M'], most)
+    s.wr(syms['AY_H'], hold)
     if idle is not None:                # HX_LOAD_METER=1: the stock load word, and the blocks left until the next write
         s.wr(IDLE, struct.unpack('<I', struct.pack('<f', idle))[0]), s.wr(syms['AY_C'], left)
         for k in range(len(lengths)):
@@ -158,6 +161,31 @@ def test_a_held_receive_buffer_drops_the_block(image, free):
     s, syms = wait(image, 5, free=free)
     assert s.pc == SLEEP
     assert (s.rd(syms['AY_N']), s.rd(syms['AY_M'])) == (1, 8)
+
+
+def test_a_held_receive_buffer_starts_the_hold(image):
+    assert f'.equ HOLD,       {HOLD} ' in open(po.SRC if hasattr(po, 'SRC') else 'src/sharc/overload_guard.asm').read()
+    s, syms = wait(image, 5, free=7, hold=3)
+    assert s.pc == SLEEP and s.rd(syms['AY_H']) == HOLD
+
+
+@pytest.mark.parametrize('hold', [HOLD, 2, 1])
+def test_the_hold_drops_blocks_after_the_messages_were_taken(image, hold):
+    """All receive buffers free again, but the M4's last messages were taken fewer than HOLD dropped blocks ago: the tasks that
+    do what they asked for are under the audio task too."""
+    s, syms = wait(image, 5, free=8, hold=hold)
+    assert s.pc == SLEEP and s.rd(F0 + po.WORD) == TAG | 1
+    assert (s.rd(syms['AY_N']), s.rd(syms['AY_H'])) == (1, hold - 1)
+
+
+def test_the_hold_over_runs_the_block_and_stays_over(image):
+    s, syms = wait(image, 5, free=8, hold=0)
+    assert s.pc == RUN and (s.rd(syms['AY_N']), s.rd(syms['AY_H']), s.rd(syms['AY_B'])) == (0, 0, 0)
+
+
+def test_a_block_that_runs_on_its_bucket_leaves_the_hold(image):
+    s, syms = wait(image, 1_280_000, free=8, hold=9)
+    assert s.pc == RUN and s.rd(syms['AY_H']) == 9
 
 
 def test_the_most_free_buffers_seen_is_learned(image):
@@ -247,9 +275,9 @@ def test_a_block_that_runs_takes_few_instructions(image, monkeypatch):
 
 def test_load_meter_is_left_out_without_its_flag(monkeypatch):
     monkeypatch.delenv('HX_LOAD_METER', raising=False)
-    assert po.dsp_size() == (6, 78) and 'AY_C' not in po.assembled(DM_AT, PM_AT)[1]
+    assert po.dsp_size() == (7, 83) and 'AY_C' not in po.assembled(DM_AT, PM_AT)[1]
     monkeypatch.setenv('HX_LOAD_METER', '1')
-    assert po.dsp_size() == (8, 97)
+    assert po.dsp_size() == (9, 102)
 
 
 def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):
@@ -266,10 +294,10 @@ def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):
 
 
 def test_its_size_is_what_block3_counts(monkeypatch):
-    assert block3.size(po.FLAG) == po.dsp_size() == (6, 78)
+    assert block3.size(po.FLAG) == po.dsp_size() == (7, 83)
     with_meter = block3.size(po.FLAG, option=True)
     monkeypatch.setenv('HX_LOAD_METER', '1')            # block3's count does not follow the environment of whoever asks
-    assert block3.size(po.FLAG) == (6, 78) and with_meter == po.dsp_size() == block3.size(po.FLAG, option=True)
+    assert block3.size(po.FLAG) == (7, 83) and with_meter == po.dsp_size() == block3.size(po.FLAG, option=True)
     assert block3.options({'HX_LOAD_METER': '1'}) == ('HX_LOAD_METER',) and block3.options({}) == ()
 
 

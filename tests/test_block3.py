@@ -67,7 +67,7 @@ def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 282, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 213, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
-                                                        'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 123}
+                                                        'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 135}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -267,8 +267,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 12            # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_FX_GATE', 'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_OVERLOAD_GUARD'])
+ENTRY2_LEFT = 36            # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_USB_MONITOR', 'HX_GATE_SC', 'HX_HOLD_SUSTAIN'])
 
 
 def test_entry2_has_every_features_bytes():
@@ -386,7 +386,7 @@ def test_the_load_meter_counts_beside_the_guard_by_the_build_not_the_environment
     assert off == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_OVERLOAD_GUARD']
     assert block3.entry2(2, guard, opts) == off + block3.ENTRY2_LOAD_METER
     assert block3.entry2(2, ['HX_FX_GATE'], opts) == block3.ENTRY2_BASE[2] + block3.ENTRY2['HX_FX_GATE'], 'nothing without the guard'
-    assert block3.cost('HX_OVERLOAD_GUARD') == 123 < block3.cost('HX_OVERLOAD_GUARD', guard, opts)
+    assert block3.cost('HX_OVERLOAD_GUARD') == 135 < block3.cost('HX_OVERLOAD_GUARD', guard, opts)
     assert block3.cost('HX_FX_GATE', guard, opts) == block3.cost('HX_FX_GATE')
     plain, metered = env_of(guard + ['HX_FX_GATE'], 2), env_of(guard + ['HX_FX_GATE', 'HX_LOAD_METER'], 2)
     assert block3.place('HX_OVERLOAD_GUARD', plain)[1] - block3.place('HX_OVERLOAD_GUARD', metered)[1] == \
