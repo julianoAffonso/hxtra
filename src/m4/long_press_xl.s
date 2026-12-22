@@ -19,6 +19,15 @@
 .equ COMMAND_SNAPSHOT, 15
 .equ COMMAND_LOOPER, 16
 .equ PRESS_HOLD, 1                  @ Behavior Prs/Hld: the stock hold (0x28dda2c8) runs the slot's Release side
+.equ BYPASS_LISTS, 0x28d98c15       @ () -> the bypass assignment lists; a switch's head is at + 0x20 * (its SWITCH_SLOTS entry + 1)
+.equ WIDGET_LOCK, 0x28e2ad41
+.equ WIDGET_UNLOCK, 0x28e2adf1
+.equ MEMSET, 0x28e2afb9
+.equ TONE, 0x28d95249
+.equ BLOCK_INFO, 0x28e162bd         @ (tone, block, info) -> < 0 when it fails
+.equ IS_LOOPER, 0x28ded7c1          @ (preset ID) -> 1 for the 1 Switch Looper, 504/505
+.equ IS_SHUFFLING_LOOPER, 0x28ded7d1    @ (preset ID) -> 1 for the Shuffling Looper, 570/571 and 616/617
+.equ INFO_SIZE, 0x34                @ a block's info, as the stock press clears it; preset model ID at +1
 
 .balign 4
 .thumb_func
@@ -435,6 +444,9 @@ eligible:
     bl command_keeps_stock
     cmp r0, #0
     bne disabled
+    bl hosts_looper
+    cmp r0, #0
+    bne disabled
     ldr r0, [sp]
     b eligible_out
 disabled:
@@ -475,6 +487,58 @@ command_held:
 command_stock:
     movs r0, #1
     pop {r4, r5, r6, pc}
+
+.thumb_func
+hosts_looper:                       @ r7 switch -> r0 1 when a looper is among its blocks: it latches on the press and holds only then
+    push {r4-r7, lr}
+    sub sp, #INFO_SIZE
+    ldr r3, =SWITCH_SLOTS
+    ldrb r4, [r3, r7]
+    movs r7, #0
+    ldr r3, =WIDGET_LOCK            @ as the stock press walks the list under it (0x28dd8f12)
+    blx r3
+    ldr r3, =BYPASS_LISTS
+    blx r3
+    adds r4, #1
+    add.w r6, r0, r4, lsl #5        @ the switch's list head, as 0x28ddfb70 finds it
+    mov r5, r6
+walk:
+    ldr r5, [r5]
+    cmp r5, r6
+    beq walked
+    ldrb r0, [r5, #9]
+    cmp r0, #1                      @ a block's node
+    bne walk
+    mov r0, sp
+    movs r1, #0
+    movs r2, #INFO_SIZE
+    ldr r3, =MEMSET                 @ cleared first, as the stock press does: the lookup can succeed without filling it
+    blx r3
+    ldr r3, =TONE
+    blx r3
+    ldr r1, [r5, #0xc]
+    mov r2, sp
+    ldr r3, =BLOCK_INFO
+    blx r3
+    cmp r0, #0
+    blt walk
+    ldrh.w r0, [sp, #1]
+    ldr r3, =IS_LOOPER
+    blx r3
+    cbnz r0, found
+    ldrh.w r0, [sp, #1]
+    ldr r3, =IS_SHUFFLING_LOOPER
+    blx r3
+    cmp r0, #0
+    beq walk
+found:
+    movs r7, #1
+walked:
+    ldr r3, =WIDGET_UNLOCK
+    blx r3
+    mov r0, r7
+    add sp, #INFO_SIZE
+    pop {r4-r7, pc}
 
 .thumb_func
 toggle_cc:
