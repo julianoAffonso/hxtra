@@ -247,7 +247,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
   - **Send/USB**: to your computer on USB 3/4, so you monitor through your DAW. Main and the phones play what the computer sends back. The Send jacks get it too.
   - **USB Only**: to your computer only; the Send jacks stay silent.
   - **Main+Snd**: Main L/R as usual, plus a copy to the Send jacks and USB 3/4, taken before Global EQ and the Volume knob: a front-of-house feed.
-- **USB In 3/4 Trim**, right after Path A Out: the level of the computer's USB 3/4 playback on the Send jacks, and on the phones when Phones Monitor is Send (−60 … +18 dB in 0.5 dB steps; 0 dB leaves the sound as before). HX Stomp only: the HX Stomp XL has Path A Out alone.
+- **USB In 3/4 Trim**, right after Path A Out: the level of the computer's USB 3/4 playback on the Send jacks, and on the phones when Phones Monitor is Send (−60 … +18 dB in 0.5 dB steps; 0 dB leaves the sound as before). The HX Stomp XL port has been tested offline, but not yet on an XL unit.
 - Don't use Send/USB or Main+Snd in a preset with an FX Loop block: it feeds back.
 
 ### <img src="docs/assets/icons/footswitch-view.svg" width="28" height="28" align="top" alt=""> Footswitch View
@@ -466,7 +466,7 @@ One person chose every feature and decided how each should look, feel and behave
 *Yes, with fewer features and much less testing than on the HX Stomp.*
 
 - Pick HX Stomp XL in the setup page's first step and give it your own HX Stomp XL 3.80.0 firmware file. The page builds every feature the HX Stomp XL has, with 2 NAM A2 Lite blocks; Real block names is the one choice.
-- **On the HX Stomp XL**: NAM A2 Lite, BPM Display, Breathing Line, DSP Usage Display, the gain reduction meter (without its GR Meter section), Label Color, Foot Switch Long Press and Virtual Footswitches, More Snapshots (1–4 and 5–8), Lit Snapshot Switches, Preset Mode LED Color, Real Block Names, TAP LED Color, Tap Command, the tuner settings, Volume Off, USB & Send Routing (Path A Out alone), the Metronome, FX Loop Noise Gate and Noise Gate Input Sidechain.
+- **On the HX Stomp XL**: NAM A2 Lite, BPM Display, Breathing Line, DSP Usage Display, the gain reduction meter (without its GR Meter section), Label Color, Foot Switch Long Press and Virtual Footswitches, More Snapshots (1–4 and 5–8), Lit Snapshot Switches, Preset Mode LED Color, Real Block Names, TAP LED Color, Tap Command, the tuner settings, Volume Off, USB & Send Routing, the Metronome, FX Loop Noise Gate and Noise Gate Input Sidechain.
 - **HX Stomp only**: EXP Display, I/O Meters, Footswitch View, the Looper settings, More Blocks, the MIDI and Phones blocks, Hold Sustain, DI Blend and Distortion Mix.
 - **Less tested**: HX Stomp XL builds have had far fewer hours on a real unit. They're checked by automated tests and by the test runs HX Stomp XL owners report on [#272](https://github.com/wisemandenny/hxtra/issues/272). Its open issues are under [Known issues](#known-issues).
 
