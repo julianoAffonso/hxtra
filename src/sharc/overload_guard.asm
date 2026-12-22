@@ -7,6 +7,9 @@
 // A block is dropped only while the link task has messages from the M4 that it has not taken: the link's receive callback
 // counts its free receive buffers, and fewer than the most ever seen means some are held. With all of them free the block runs
 // and the bucket stays at 0, so a load just past 100% sounds as stock does until the M4 sends something.
+// What a message asks for (a preset to apply) is done by tasks under the audio task after the link task has taken it, with the
+// count back at its most: so the next HOLD blocks that would have been dropped are dropped too, counted from the last one
+// dropped for a held message.
 .equ SEM,        0xc5b3c                // the audio task's semaphore
 .equ READY,      0xc75ed                // the RTOS's ready list: head {first, last}; a node is TCB + 2
 .equ WAIT,       0x8eaf4                // the stock wait
@@ -21,6 +24,7 @@
 .equ RX_ARG,     0xc4cc9                // the receive callback's argument: the link's state, 0 until the link is set up
 .equ RX_FREE,    24                     // there: the count the callback takes 1 off for each message it queues (0x173c6a)
 .equ TAG,        0x0F5A0000             // word WORD: TAG | the count's low 16 bits
+.equ HOLD,       2048                   // blocks still dropped after the link task has taken the M4's messages
 .equ IRPTEN,     0x1000                 // MODE1: interrupts on
 //{LM
 .equ IDLE,       0xc2fd5                // the stock load word: the idle task's share of the DSP's time in per cent, a float
@@ -37,6 +41,7 @@ AY_F:   .space 1                        // DM(WORKER_Q) when the wait began
 AY_B:   .space 1                        // needs no boot value: clamped above, and reset whenever nobody waits
 AY_N:   .space 1                        // blocks dropped
 AY_M:   .space 1                        // the most free receive buffers seen
+AY_H:   .space 1                        // blocks of the hold left
 //{LM
 AY_C:   .space 1                        // blocks until the load is written again
 AY_S:   .space 1                        // R4 while ay_put uses it
@@ -110,9 +115,16 @@ ay_go:
     R2 = MAX(R0, R2);
     DM(AY_M) = R2;                      // the most ever seen: all of them
     COMP(R0, R2);
-    IF LT JUMP ay_drop;                 // some hold messages from the M4 that the link task has not taken
+    IF LT JUMP ay_held;                 // some hold messages from the M4 that the link task has not taken
+    R0 = DM(AY_H);
+    R0 = R0 - 1;
+    IF GE JUMP ay_hold;                 // none held, but the last ones were taken a moment ago: their work is still owed
     DM(AY_B) = M5;                      // none held: run the block; 0, so no debt builds up while nothing is dropped
     JUMP WAIT_RET;
+ay_held:
+    R0 = HOLD;
+ay_hold:
+    DM(AY_H) = R0;
 ay_drop:
     R0 = DM(AY_N);                      // drop it
     R0 = R0 + 1;
