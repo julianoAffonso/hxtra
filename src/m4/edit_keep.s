@@ -14,10 +14,11 @@
 .syntax unified
 .thumb
 
-.equ CONTEXT, 0x28d92a99            @ () -> the block model's context
-.equ BLOCK_INFO, 0x28e0fe95         @ (context, position, &info[0x34]): < 0 for none; the model's preset ID at info + 1
-.equ PARAM_READ, 0x28e11339         @ (context, position, &{-2, index, u8 list}, &{u8 type, u32 value}, [sp] 0, [sp + 4] 0)
-.equ MEMSET, 0x28e24b79
+.include "keep.inc"                 @ the stock functions, from tools/features/edit_keep.py CALLED, which asserts their bytes:
+                                    @ CONTEXT () -> the block model's context
+                                    @ BLOCK_INFO (context, position, &info[0x34]): < 0 for none; the model's preset ID at info + 1
+                                    @ PARAM_READ (context, position, &{-2, index, u8 list}, &{u8 type, u32 value}, [sp] 0, [sp + 4] 0)
+                                    @ MEMSET (dst, byte, count)
 .equ FIRST, 24                      @ the most values of a first list noted
 .equ NOTE, 4 + 5 * FIRST            @ a note: u16 the preset ID, u8 its first list's count, u8 used, the values
 .equ NOTES, 16
