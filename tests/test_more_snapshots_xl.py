@@ -840,7 +840,8 @@ def test_xl_snapshot_cameras_get_more_than_3_only_from_cc69_out():
             else:
                 assert read(at, len(source) // 2) == bytes.fromhex(source)
             # r1 straight from the source (mov r1, r0, or ldrb r1, [r3, #4]), or via r4, which the view test between keeps
-            assert call in (at + 8, at + 2) if then == '0146' or source == '1979' else read(call - 2, 2) == bytes.fromhex('2146')
+            direct = then == '0146' or source == '1979'
+            assert call in (at + 8, at + 2) if direct else read(call - 4, 4)[:2] == bytes.fromhex('2146')   # mov r1, r4; mov r0, rN
     assert sites[0x28df66c0] == [0x28de911a]
     assert branch_target(0x28de911a, reader(patch.entry0())(0x28de911a, 4)) == patch.modules[ms.XL_MODULE]['snaps_cc69_out']
     writers = []
