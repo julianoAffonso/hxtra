@@ -55,6 +55,9 @@ frame:                              @ r1 the frame
     ror.w r1, r1, #16
     str r1, [r4, #32]
     ldr.w r1, [r7, #1000]           @ word 250: a stopped core's words stay in the stock send buffer, marker and all
+.if GR_XL
+    ror.w r1, r1, #16               @ as the measurement below keeps it in data + 24
+.endif
     ldr r2, [r4, #24]
     cmp r1, r2
     beq count
