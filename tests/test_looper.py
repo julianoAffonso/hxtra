@@ -343,6 +343,18 @@ def test_xl_builds_looper_settings(long_press, offset):
 
 
 @pytest.mark.firmware
+@pytest.mark.parametrize('field', ['looper', 'play'])
+def test_xl_build_stops_on_a_wrong_looper_address(monkeypatch, field):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    monkeypatch.setattr(looper.XL, field, getattr(looper.XL, field) + 4)
+    with pytest.raises(SystemExit, match='is not at its stock address'):
+        pm.menu_entries(lambda i: pa.get_entry_swapped(archive, i), MODS, {'HX_LOOPER': '1'}, IDS, layout=pm.XL_MENU)
+
+
+@pytest.mark.firmware
 def test_xl_stock_state_machine_and_tick_match_stomp():
     path = os.environ.get('HX_STOMP_XL_HXF')
     if not path:
