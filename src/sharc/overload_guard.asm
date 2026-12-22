@@ -5,11 +5,20 @@
 // with a third task ready (audio and idle always are), the release just taken is dropped and the task sleeps again. Each drop
 // is counted, and the count goes to the M4 (src/m4/overload_guard.s) in word WORD of both outgoing SPI frames.
 // A block is dropped only while the link task has messages from the M4 that it has not taken: the link's receive callback
-// counts its free receive buffers, and fewer than the most ever seen means some are held. With all of them free the block runs
-// and the bucket stays at 0, so a load just past 100% sounds as stock does until the M4 sends something.
-// What a message asks for (a preset to apply) is done by tasks under the audio task after the link task has taken it, with the
-// count back at its most: so the next HOLD blocks that would have been dropped are dropped too, counted from the last one
-// dropped for a held message.
+// counts its free receive buffers, and fewer than the most ever seen means some are held. With all of them free the block
+// runs, so a load just past 100% sounds nearly as stock does until the M4 sends something.
+// A dropped block's time is the sleep to the next release: a whole block when the task had waited for this one, the rest
+// of a block when it runs more than a block late and its wait returned at once. And what a message asks for (its answer, a
+// preset to apply) is done by tasks under the audio task after the link task has taken it, with the count back at its most.
+// So a block dropped for the tasks under this one leaves the bucket LATCH + FILL in debt, and with the debt past LATCH the
+// next block is dropped too, whatever the count says: until nobody waits any more (the bucket is put back to BSERVED: the
+// work is done), or the sleeps have paid FILL, 3 blocks and a little. A whole first block is followed by 3 more at most, a
+// short one by 3 or 4. While messages stay held (other work of the tasks under this one before the link task's), each
+// block puts the debt back and is dropped: every block until they are taken, where the bucket alone gave one in about 17.
+// Nothing held and somebody waiting, the block runs and the bucket is put back to 0, as before; but one such block in NET is
+// dropped for them without any message: the one whose wait ended with EMUCLK's bits NET_AT.. all 0, which no memory has to
+// count. That keeps the DSP's own timers and what they send going when the M4 has gone quiet: the quiet DSP is what left a
+// preset written later waiting for seconds (issue 441).
 .equ SEM,        0xc5b3c                // the audio task's semaphore
 .equ READY,      0xc75ed                // the RTOS's ready list: head {first, last}; a node is TCB + 2
 .equ WAIT,       0x8eaf4                // the stock wait
@@ -24,7 +33,12 @@
 .equ RX_ARG,     0xc4cc9                // the receive callback's argument: the link's state, 0 until the link is set up
 .equ RX_FREE,    24                     // there: the count the callback takes 1 off for each message it queues (0x173c6a)
 .equ TAG,        0x0F5A0000             // word WORD: TAG | the count's low 16 bits
-.equ HOLD,       2048                   // blocks still dropped after the link task has taken the M4's messages
+.equ LATCH,      0x40000                // cycles of debt from which a block is dropped whatever the count says: far past
+//                                         the share of the blocks between two waits
+.equ FILL,       460000                 // cycles of sleep that end the debt: 3 blocks (150,000 each) and 10,000, so that
+//                                         the third whole block after a whole one is still dropped
+.equ NET_BITS,   9                      // NET is 512: of the blocks with somebody waiting and nothing held, one in NET goes
+.equ NET_AT,     4                      // EMUCLK's bits NET_AT.. are read: a wait ends on a cycle that differs block by block
 .equ IRPTEN,     0x1000                 // MODE1: interrupts on
 //{LM
 .equ IDLE,       0xc2fd5                // the stock load word: the idle task's share of the DSP's time in per cent, a float
@@ -41,7 +55,6 @@ AY_F:   .space 1                        // DM(WORKER_Q) when the wait began
 AY_B:   .space 1                        // needs no boot value: clamped above, and reset whenever nobody waits
 AY_N:   .space 1                        // blocks dropped
 AY_M:   .space 1                        // the most free receive buffers seen
-AY_H:   .space 1                        // blocks of the hold left
 //{LM
 AY_C:   .space 1                        // blocks until the load is written again
 AY_S:   .space 1                        // R4 while ay_put uses it
@@ -106,6 +119,9 @@ ay_go:
     DM(AY_B) = R0;
     R0 = PASS R0;
     IF GT JUMP WAIT_RET;                // run this block
+    R1 = -LATCH;
+    COMP(R0, R1);
+    IF LT JUMP ay_drop;                 // in debt past LATCH: somebody still waits after the blocks dropped just before
     R1 = DM(RX_ARG);                    // the bucket is empty and somebody waits: has the link task messages to take?
     R1 = PASS R1;
     IF EQ JUMP ay_drop;                 // no link yet: nothing to read
@@ -115,16 +131,15 @@ ay_go:
     R2 = MAX(R0, R2);
     DM(AY_M) = R2;                      // the most ever seen: all of them
     COMP(R0, R2);
-    IF LT JUMP ay_held;                 // some hold messages from the M4 that the link task has not taken
-    R0 = DM(AY_H);
-    R0 = R0 - 1;
-    IF GE JUMP ay_hold;                 // none held, but the last ones were taken a moment ago: their work is still owed
+    IF LT JUMP ay_fill;                 // some hold messages from the M4 that the link task has not taken
+    R0 = DM(AY_L);                      // EMUCLK when this wait ended
+    R0 = FEXT R0 BY NET_AT:NET_BITS;
+    IF SZ JUMP ay_fill;                 // none held, somebody waiting: one such block in NET goes to them all the same
     DM(AY_B) = M5;                      // none held: run the block; 0, so no debt builds up while nothing is dropped
     JUMP WAIT_RET;
-ay_held:
-    R0 = HOLD;
-ay_hold:
-    DM(AY_H) = R0;
+ay_fill:
+    R0 = -(LATCH + FILL);
+    DM(AY_B) = R0;
 ay_drop:
     R0 = DM(AY_N);                      // drop it
     R0 = R0 + 1;
