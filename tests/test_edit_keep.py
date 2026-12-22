@@ -1,16 +1,17 @@
 """src/m4/edit_keep.s in unicorn: what it notes of the edit buffer's blocks before HX Edit's whole-preset write, and what it puts
 into a block's record as the stock loader applies it; its hooks in a build."""
+import os
+import re
 import struct
 
 import pytest
 
 import features
+import patch_amp as pa
 import patch_menu as pm
 import setting_ids
 from features import edit_keep as ek
 from firmware import built, menu_entry0, reader, stock_e0
-
-pytestmark = pytest.mark.firmware
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -19,6 +20,8 @@ CODE, RECORD, KIND, MODEL = 0x28e60000, 0x28600000, 0x28610000, 0x28449000
 CONTEXT, BLOCK_INFO, PARAM_READ, MEMSET = (va for _, va, _, _ in ek.CALLED)     # written in the feature only
 FLOAT, BOOL = 3, 1
 FX_LOOP, NOISE_GATE = 141, 123
+EQU = dict(re.findall(r'^\.equ (\w+), (\d+)', open(os.path.join(pm.ROOT, ek.MODULE)).read(), re.M))
+FIRST, MOST = int(EQU['FIRST']), int(EQU['MOST'])
 
 
 def value(kind, v):
@@ -100,8 +103,13 @@ def test_hx_edits_noise_gate_gets_input_sc(keep):
     assert keep.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0)) == (4, 4, GATE)
 
 
-def test_a_knob_changed_in_hx_edit_stays_changed(keep):
-    assert keep.apply(NOISE_GATE, 3, values(-12.0, 0.25, 0.0)) == (4, 4, values(-12.0, 0.25, 0.0, True))
+def test_a_record_no_note_holds_is_left_alone(keep):
+    """An imported or pasted preset keeps the defaults the load gives it, and the note still serves its own block."""
+    theirs = values(-12.0, 0.25, 0.0)
+    assert keep.apply(NOISE_GATE, 3, theirs) == (3, 3, theirs)
+    theirs = values(-6.0, 0.0, 1.0) + TRAILS
+    assert keep.apply(FX_LOOP, 3, theirs) == (4, 3, theirs)
+    assert keep.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0)) == (4, 4, GATE)
 
 
 def test_a_record_with_every_knob_is_left_alone(keep):
@@ -163,6 +171,50 @@ def test_a_record_that_would_grow_past_its_buffer_is_left_alone(m4emu):
     assert k.apply(NOISE_GATE, 3, theirs) == (40, 3, theirs)
 
 
+def test_a_note_holds_the_first_list_up_to_its_cap(m4emu):
+    long = values(*[float(i) for i in range(30)])
+    k = Keep(m4emu, {1: (NOISE_GATE, long)})
+    k.arm()
+    assert len([r for r in k.m.calls(PARAM_READ) if r[1] == 1]) == FIRST
+    assert k.apply(NOISE_GATE, 20, long[:20]) == (FIRST, FIRST, long[:FIRST])
+
+
+@pytest.mark.parametrize('extra, grows', [(MOST - FIRST, True), (MOST - FIRST + 1, False)])
+def test_a_record_grows_to_its_most_values_and_no_further(m4emu, extra, grows):
+    note = values(*[float(i) for i in range(FIRST)])
+    k = Keep(m4emu, {1: (NOISE_GATE, note)})
+    k.arm()
+    second = values(*[100.0 + i for i in range(extra)])
+    theirs = note[:3] + second
+    want = (MOST, FIRST, note + second) if grows else (len(theirs), 3, theirs)
+    assert k.apply(NOISE_GATE, 3, theirs) == want
+
+
+@pytest.mark.firmware
+def test_every_added_knob_is_last_in_its_models_first_list():
+    """ek_apply adds the noted values past the record's own: HX Edit's record holds the stock list, so the knobs the FX Loop
+    gate, Input SC and GR add must follow it, with nothing after them, as build.py's steps leave them."""
+    import patch_click
+    import patch_comp as pc
+    import patch_gate as pg
+    import patch_sidechain as sc
+    from test_gate import QUIET, entries, stock_l6ia, ui_counts
+    stock = stock_l6ia()
+    added, _ = patch_click.add_click(stock, **QUIET)
+    out = pc.patch_comp(sc.patch_sidechain(pg.patch_gate(added, **QUIET), **QUIET), **QUIET)
+    before, after = entries(stock)[0], entries(out)[0]
+    knobs = [(pg.MODELS, [k[0] for k in pg.KNOBS]), (sc.MODELS, [sc.KNOB]),
+             ([m for m, _ in pc.COMP_MODELS], [k[0] for k in pc.GR_KNOBS])]
+    for models, names in knobs:
+        for model in models:
+            old, new = pa.find_model(before, model)['params'], pa.find_model(after, model)
+            n = len(old) + len(names)
+            assert [(p['name'], p['slot']) for p in new['params']] == [(p['name'], p['slot']) for p in old] + \
+                [(name, len(old) + 1 + k) for k, name in enumerate(names)], model
+            assert ui_counts(out, new['words'][2]) == (n, n, n), model
+
+
+@pytest.mark.firmware
 def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
     seen, modules = {}, {}
     real_finish, real_module = pm.Patch.finish_chains, pm.Patch.module
@@ -176,7 +228,7 @@ def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
         return modules[path]
     monkeypatch.setattr(pm.Patch, 'finish_chains', finish)
     monkeypatch.setattr(pm.Patch, 'module', module)
-    menu_entry0(stock_e0(), None, {ek.FLAG: '1'})
+    menu_entry0(stock_e0(), None, {})
     m = modules[ek.MODULE]
     assert seen[ek.REBUILD_CALL] == ('bl', ek.REBUILD, [m['ek_arm']], [m['ek_disarm']])
     assert seen[ek.APPLY] == ('entry', ek.APPLY_STOCK, [m['ek_apply']], [])
@@ -184,8 +236,6 @@ def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
 
 def test_the_called_functions_are_written_once_with_their_stock_bytes():
     """The module has no address of its own: keep.inc carries the feature's CALLED, each with bytes the build asserts."""
-    import os
-    import re
     src = open(os.path.join(pm.ROOT, ek.MODULE)).read()
     assert '.include "keep.inc"' in src and not re.search(r'^\.equ \w+, 0x(28|10)[0-9a-f]{6}\b', src, re.M)
     assert [n for n, _, _, _ in ek.CALLED] == ['CONTEXT', 'BLOCK_INFO', 'PARAM_READ', 'MEMSET']
@@ -204,4 +254,4 @@ def test_the_stock_file_has_those_bytes_and_a_build_without_them_stops(monkeypat
         wrong = ek.CALLED[:k] + ((name, va, 'ffff' + stock.replace(' ', '')[4:], what),) + ek.CALLED[k + 1:]
         monkeypatch.setattr(ek, 'CALLED', wrong)
         with pytest.raises(SystemExit, match='is not at its stock address'):
-            built({ek.FLAG: '1'})
+            built({})
