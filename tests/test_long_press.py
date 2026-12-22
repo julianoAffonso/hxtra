@@ -628,6 +628,7 @@ def test_xl_the_looper_check_follows_the_stock_press():
         'subw r3, r0, #570; sub.w r0, r0, #616'
 
 
+@pytest.mark.firmware
 def test_xl_the_command_check_follows_the_stock_hold():
     """The XL getters read a slot's type at cc + 0x74 + slot and parameter p at cc + 0x84 + 7 * slot + p, and the XL stock hold
     runs Snpsht's or Looper's Release side when Behavior (p 1) is 1, for slot SWITCH_SLOTS[k] + 6."""
@@ -1450,7 +1451,7 @@ def test_each_label_entry_reads_its_callers_node(h, m4emu):
 @pytest.mark.firmware
 def test_build_owns_the_handler_and_hands_lp_event_the_stock_handler():
     read, on = built({'HX_LONG_PRESS': '1'})
-    assert on == ['long_press', 'save_fix', 'splash']
+    assert on == ['fs_xl_ids', 'long_press', 'save_fix', 'splash']
     veneer = branch_target(long_press.HANDLER, read(long_press.HANDLER, 4))
     hw = struct.unpack('<4H', read(veneer, 8))
     imm = lambda a, b: ((a & 0xf) << 12) | (((a >> 10) & 1) << 11) | (((b >> 12) & 7) << 8) | (b & 0xff)
@@ -1497,7 +1498,7 @@ def test_without_the_flag_the_handler_stays_stock():
 @pytest.mark.firmware
 def test_builds_alongside_the_tuner_bpm_and_dsp_meter():
     _, on = built({'HX_LONG_PRESS': '1', 'HX_BPM': '1', 'HX_DSP_METER': '1', 'HX_TUNER': '1'})
-    assert on == ['tuner', 'bpm', 'dsp_meter', 'long_press', 'save_fix', 'splash']
+    assert on == ['tuner', 'bpm', 'dsp_meter', 'fs_xl_ids', 'long_press', 'save_fix', 'splash']
 
 
 # Hold Time (src/m4/hold_time.inc)
