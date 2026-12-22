@@ -118,5 +118,5 @@ def test_build_lists_the_features_on_and_their_settings(monkeypatch):
     flags = {'HX_BUILD_INFO': '1', 'HX_DSP_METER': '1', 'HX_BPM': '1'}
     pm.menu_entry0(load(0), features.load(), flags, None, others=load)
     names, nam, settings = seen['args']
-    assert names == ['bpm', 'build_info', 'dsp_meter', 'splash'] and nam == 0, 'splash has no flag: always built'
+    assert names == ['bpm', 'build_info', 'dsp_meter', 'fs_xl_ids', 'hang_guard', 'save_fix', 'splash'] and nam == 0, 'the four with no flag are always built'
     assert [s[0] for s in settings if s[0].startswith('dsp_meter.')] == ['dsp_meter.browser', 'dsp_meter.blocks', 'dsp_meter.total']

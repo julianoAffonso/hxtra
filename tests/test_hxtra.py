@@ -319,7 +319,7 @@ def test_each_feature_is_a_category_with_its_title_and_icon():
     """BPM and breathing line are categories 6 and 7 (in ORDER), each with its TITLE, ICON, page count and own table; long press
     stays in Footswitches; navigation now ends at 7."""
     read, on = built({'HX_BPM': '1', 'HX_LONG_PRESS': '1', 'HX_BREATHING_LINE': '1'})
-    assert on[:4] == ['bpm', 'breathing_line', 'fs_xl_ids', 'hang_guard', 'long_press']
+    assert on[:5] == ['bpm', 'breathing_line', 'fs_xl_ids', 'hang_guard', 'long_press']
     arrays = {key: struct.unpack('<I', read(lits[0], 4))[0] for key, (_, lits) in pm.ARRAYS.items()}
     names = [read(struct.unpack('<I', read(arrays['names'] + 4 * cat, 4))[0], pm.TITLE_LEN).split(b'\0')[0] for cat in range(8)]
     assert names == [b'Ins/Outs', b'Preferences', b'Footswitches', b'EXP Pedals', b'MIDI/Tempo', b'Displays', b'BPM Display',
