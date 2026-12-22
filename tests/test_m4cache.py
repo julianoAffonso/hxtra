@@ -65,7 +65,7 @@ def test_cached_reads_the_cache_once_until_it_changes(tmp_path, monkeypatch):
 
 
 def test_web_flags_are_every_feature():
-    assert set(m4cache.web_flags()) == {"HX_TUNER", "HX_BPM", "HX_DSP_METER", "HX_BREATHING_LINE", "HX_LONG_PRESS",
+    assert set(m4cache.web_flags()) == {"HX_TUNER", "HX_BPM", "HX_BUILD_INFO", "HX_DSP_METER", "HX_BREATHING_LINE", "HX_LONG_PRESS",
                                         "HX_MORE_SNAPSHOTS", "HX_TAP_COLOR", "HX_PRESET_COLOR", "HX_CC_TAP", "HX_LABEL_COLOR",
                                         "HX_LOOPER", "HX_EXP_DISPLAY", "HX_FOOTSWITCH_VIEW", "HX_VOLUME_OFF",
                                         "HX_MORE_BLOCKS", "HX_CC_SNAP_LIT", "HX_IO_METER", "HX_OVERLOAD_GUARD"}
