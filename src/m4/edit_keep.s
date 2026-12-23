@@ -11,7 +11,8 @@
 @ (type 6: the model's preset ID at +6, its values' count at +0x10, its first list's at +0x11, the values as {u8 type, u32 value}
 @ from +0x12) whose first list is shorter than the one noted for the same model gets the noted values past its own put in, its
 @ second list moved up, and both counts raised. Each noted block serves one record: the one whose values it holds as far as the
-@ record's first list goes, so two blocks of one model keep their own values when they trade places, or else the first of the model.
+@ record's first list goes, so two blocks of one model keep their own values when they trade places. A record no note holds (an
+@ imported or pasted preset) is left alone: a block never takes another's values.
 @ ek_disarm, after that call.
 @ Position independent, assembled by tools/m4asm.py.
 .syntax unified
@@ -23,7 +24,7 @@
                                     @   its first list's count at info + 0x1c
                                     @ PARAM_READ (context, position, &{-2, index, u8 list}, &{u8 type, u32 value}, [sp] 0, [sp + 4] 0)
                                     @ MEMSET (dst, byte, count)
-.equ FIRST, 24                      @ the most values of a first list noted
+.equ FIRST, 24                      @ the most values of a first list noted: an added knob past them keeps its default
 .equ NOTE, 4 + 5 * FIRST            @ a note: u16 the preset ID, u8 its first list's count, u8 used, the values
 .equ NOTES, 16
 .equ MOST, 48                       @ the most values a record may hold after the change (its buffer is 0x122 bytes)
@@ -36,7 +37,7 @@
 .thumb_func
 ek_arm:
     push {r4-r11, lr}
-    sub sp, #0x8c                   @ +0, +4 the reads' stack arguments; +8 the request (0x30); +0x38 the value; +0x40 the info (0x34)
+    sub sp, #0x8c                   @ +0, +4 the reads' stack arguments; +8 the request (0x30); +0x38 the value; +0x40 the info (0x34): each pass clears 0x40 from +8, the value and the info's first 8 bytes with the request
     adr.w r4, ek_notes
     movs r5, #0                     @ the note's number
 1:  cmp r5, #8                      @ positions 1..8 (row A) and 11..18 (row B)
@@ -135,16 +136,13 @@ ek_apply:
     bne 9f                          @ no model, or not one a note holds
     ldrb r6, [r2, #0x11]            @ the record's first list's count
     add r7, r6, r6, lsl #2          @ its bytes
-    movs r8, #1                     @ the first pass: a note whose values are the record's, as far as the record's first list goes
-0:  adr.w r4, ek_notes
+    adr.w r4, ek_notes              @ an unused note of the model holding the record's values, as far as its first list goes
     movs r5, #NOTES
 1:  ldrh r1, [r4]
     cmp r1, r0
     bne 2f
     ldrb r1, [r4, #3]
     cbnz r1, 2f
-    cmp r8, #0
-    beq 3f                          @ the second pass: any note of the model not used yet
     ldrb r1, [r4, #2]
     cmp r1, r6
     blo 2f
@@ -161,8 +159,6 @@ ek_apply:
 2:  adds r4, #NOTE
     subs r5, #1
     bne 1b
-    subs r8, #1
-    beq 0b
     b 9f
 3:  movs r1, #1
     strb r1, [r4, #3]               @ used, whether it gives values or not

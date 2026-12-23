@@ -1,13 +1,10 @@
-"""Edit Keep: the knobs HXtra adds to stock models (the FX Loop gate's, the Noise Gate's Input SC) keep their values when HX Edit
-writes the whole preset. HX Edit does that when a drag makes another block change places, from its own copy, which has only its own
-model list's knobs, and the unit then leaves the added ones at their defaults (issue #447). src/m4/edit_keep.s notes each block's
-first list of values before that write rebuilds the preset and puts the missing ones into the block's record as it is applied
-(docs/research/features/edit-keep.md). HX_EDIT_KEEP for build.py; HX Stomp only; not on the web page yet."""
+"""Edit Keep: the knobs HXtra adds to stock models (the FX Loop gate's, the Noise Gate's Input SC, GR's) keep their values when
+HX Edit writes the whole preset. HX Edit does that when a drag makes another block change places, from its own copy, which has only
+its own model list's knobs, and the unit then leaves the added ones at their defaults (issue #447). src/m4/edit_keep.s notes each
+block's first list of values before that write rebuilds the preset and puts the missing ones into the record of the block whose
+values it holds (docs/research/features/edit-keep.md). In every HX Stomp build, no setting."""
 
-FLAG = 'HX_EDIT_KEEP'
-STOMP_ONLY = True
-MENU = False
-WEB = False
+STOMP_ONLY = True                   # the HX Stomp XL's addresses are not looked up
 MODULE = 'src/m4/edit_keep.s'
 
 REBUILD_CALL, REBUILD = 0x28df03bc, 0x28df2038      # in 0x28df03a8 (editor command 0x15's parse): its call of the rebuild

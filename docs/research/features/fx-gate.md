@@ -15,8 +15,8 @@ Issue #69: a noise gate built into the FX Loop and Return blocks. Status tags as
   | Gate On, Threshold 0 dB (closed) | 1.66% |
   | Gate On, Threshold −96 dB (open on the return's noise) | 1.66% |
 
-  So a reader's gate costs 0.22% of the DSP when On, against the 0.20% `GATE_COST` declares, and 0.06% when Off. The row without the gate is from another image (its empty preset read 15.83%).
-- **What the wrapper costs since the audit** [verified offline: counted in ssim, `tests/test_gate.py`; not measured on a unit, where the 0.06% and 0.22% above are from the wrapper before it]. Instructions a call over the stock reader's:
+  So a reader's gate costs 0.22% of the DSP when On, against the 0.20% `GATE_COST` declares, and 0.07% when Off. The row without the gate is from another image (its empty preset read 15.83%). The empty preset itself reads 0.46% more on the image with the gate and the sidechain (16.29% against 15.83%): that difference is in none of the figures here and was not attributed. It may be what the two features' code around the Input block and the jack readers takes in every preset, or a difference between the two measuring images; a block's cost says nothing of it either way.
+- **What the wrapper costs since the audit** [verified offline: counted in ssim, `tests/test_gate.py`; not measured on a unit, where the 0.07% and 0.22% above are from the wrapper before it]. Instructions a call over the stock reader's:
 
   | reader | before | now |
   |---|---|---|

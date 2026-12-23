@@ -14,7 +14,7 @@ One way there: a preset written over USB while the DSP needs more than 100%. The
 
 The `bkpt` at `0x28db89ac` becomes a `nop`. The put has already let the lock go there, so it returns as it does after an event that fit: the event is dropped and the key task's semaphore is not given. The put's other `bkpt`, at `0x28db8936`, runs only when the write under the lock writes less than the free bytes it was checked against; it is left alone.
 
-The stop is found by the instructions around it (`ldr r0, [pc, #n]`; `bl`; `bkpt #0`; `add sp, #0x2c`; `pop {r4-r7, pc}`), which occur once in each image. On the HX Stomp the find must be `0x28db89ac` (an assert). The HX Stomp XL's put (`0x28dbba24`) is the same code at other addresses, and its stop is at `0x28dbbad4`. Where the find fails, the build prints a note and leaves the guard out.
+Each unit's stop is a fixed address in the module's layout: `0x28db89ac` on the HX Stomp, `0x28dbbad4` on the HX Stomp XL, whose put (`0x28dbba24`) is the same code at other addresses [verified offline: tests/test_hang_guard.py]. The build expects the stock `bkpt #0`; `add sp, #0x2c`; `pop {r4-r7, pc}` there and fails if they differ.
 
 ## On a unit [2026-12-20, HX Stomp, RAM run]
 

@@ -10,7 +10,7 @@ import features
 import patch_amp as pa
 import patch_menu as pm
 from features import hang_guard as hg
-from firmware import built_e0, reader, stock_e0
+from firmware import built_e0, menu_entry0, reader, stock_e0
 
 pytestmark = pytest.mark.firmware
 
@@ -18,7 +18,6 @@ PUT, PUT_END = 0x28db88fc, 0x28db8a18         # the key queue's put, with its li
 LOCK, FREE, WRITE, UNLOCK, GIVE = 0x28e249a0, 0x28db9a58, 0x28db9b20, 0x28e24a30, 0x28e24960
 QUEUE_LOCK, QUEUE, WAKE = 0x281f5d10, 0x281f3db0, 0x281f5d18    # WAKE: the semaphore the key task waits on
 EVENT = 0x28600000
-XL_STOP = 0x28dbbad4                          # the stop in the HX Stomp XL 3.80's put (0x28dbba24)
 
 
 @functools.lru_cache(maxsize=None)
@@ -48,7 +47,7 @@ def test_every_build_has_it():
 def test_the_built_stop_is_a_nop():
     read = reader(built_image())
     assert read(hg.STOP, 2) == hg.NOP
-    assert reader(stock_e0())(hg.STOP, 2) == bytes.fromhex('00be')
+    assert reader(stock_e0())(hg.STOP, len(hg.STOCK)) == hg.STOCK
     stock, at = reader(stock_e0())(PUT, PUT_END - PUT), hg.STOP - PUT
     assert read(PUT, PUT_END - PUT) == stock[:at] + hg.NOP + stock[at + 2:]     # the rest of the put is stock
 
@@ -83,5 +82,13 @@ def test_the_xl_put_has_the_stop_too():
     entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index), features.load(), {}, None,
                                        layout=pm.XL_MENU)
     assert 'hang_guard' in {features.name(m) for m in enabled}
-    assert reader(pa.get_entry_swapped(archive, 0))(XL_STOP, 2) == bytes.fromhex('00be')
-    assert reader(entries[0])(XL_STOP, 2) == hg.NOP
+    assert reader(pa.get_entry_swapped(archive, 0))(hg.XL.stop, len(hg.STOCK)) == hg.STOCK
+    assert reader(entries[0])(hg.XL.stop, 2) == hg.NOP
+
+
+def test_a_put_that_is_not_stock_fails_the_build():
+    e0 = bytearray(stock_e0())
+    at = pa._e0_vaddr_to_foff(pa._parse_e0_segments(e0), hg.STOP, 2)
+    e0[at:at + 2] = hg.NOP
+    with pytest.raises(SystemExit, match="the key queue's stop is not"):
+        menu_entry0(bytes(e0), [hg], {})
