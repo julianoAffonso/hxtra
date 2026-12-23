@@ -144,10 +144,71 @@ def test_hx_edits_noise_gate_gets_input_sc(keep):
     assert keep.write({2: (NOISE_GATE, 3, HX_GATE)}) == {2: (4, 4, GATE)}
 
 
-def test_a_record_no_note_holds_is_left_alone(keep):
-    """An imported or pasted preset keeps the defaults the load gives it, and the note still serves its own block."""
+def test_a_record_no_note_holds_is_left_alone_when_its_cells_note_serves_another(keep):
+    """The note serves its own block, which is at another cell now, and the record keeps the defaults the load gives it."""
     theirs = values(-12.0, 0.25, 0.0)
     assert keep.write({2: (NOISE_GATE, 3, theirs), 3: (NOISE_GATE, 3, HX_GATE)}) == {2: (3, 3, theirs), 3: (4, 4, GATE)}
+
+
+# ---- a stock knob changed in the write: the note of the same cell (the owner's choice for this build, 2026-12-23)
+
+def test_a_stock_knob_changed_keeps_the_added_knobs_at_the_same_cell(keep):
+    """An FX Loop's Mix and a Noise Gate's Threshold changed in the write: the record's stock values, the unit's added ones."""
+    loop, gate = values(0.0, 0.0, 0.5), values(-12.0, 0.25, 0.0)
+    assert keep.write({1: (FX_LOOP, 3, loop + TRAILS), 2: (NOISE_GATE, 3, gate)}) == {
+        1: (7, 6, loop + LOOP[3:] + TRAILS), 2: (4, 4, gate + GATE[3:])}
+
+
+@pytest.mark.parametrize('position', [1, 3, 12])
+def test_a_note_of_the_model_at_another_cell_is_not_inherited(keep, position):
+    """Another free cell, the cell of a block of another model, and the second row's cell of the same column."""
+    theirs = values(-12.0, 0.25, 0.0)
+    assert keep.write({position: (NOISE_GATE, 3, theirs)}) == {position: (3, 3, theirs)}
+
+
+@pytest.mark.parametrize('order', [(14, 14, 3), (3, 14), (14, 3)])
+def test_two_gates_on_two_rows_changed_each_keep_their_own(m4emu, order):
+    upper, lower = values(-41.0, 0.25, 0.0, True), values(-41.0, 0.25, 0.0, False)
+    a, b = values(-12.0, 0.25, 0.0), values(-13.0, 0.25, 0.0)
+    k = Keep(m4emu, {3: (NOISE_GATE, upper), 14: (NOISE_GATE, lower)})
+    k.arm()
+    assert k.write({3: (NOISE_GATE, 3, a), 14: (NOISE_GATE, 3, b)}, order=order) == {
+        3: (4, 4, a + upper[3:]), 14: (4, 4, b + lower[3:])}
+
+
+def test_a_changed_second_rows_block_applied_at_both_cells(m4emu):
+    """The loader applies a second row's record at its column's first-row cell too: it is not grown twice there and does not
+    take that cell's note, which is of its model as well."""
+    upper, lower = values(-41.0, 0.25, 0.0, True), values(-20.0, 0.5, 0.0, False)
+    a, b = values(-12.0, 0.25, 0.0), values(-13.0, 0.25, 0.0)
+    k = Keep(m4emu, {4: (NOISE_GATE, upper), 14: (NOISE_GATE, lower)})
+    k.arm()
+    k.image({4: (NOISE_GATE, 3, a), 14: (NOISE_GATE, 3, b)})
+    assert k.apply(14, at=4) == (3, 3, b)
+    assert k.apply(14) == (4, 4, b + lower[3:])
+    assert k.apply(14, at=4) == (4, 4, b + lower[3:])
+    assert k.apply(4) == (4, 4, a + upper[3:])
+
+
+def test_a_note_that_holds_a_records_values_goes_before_the_cells_own(m4emu):
+    """The first gate's block is now at the second cell and unchanged; the record at the first cell, of other values, finds
+    that cell's note given, though it comes first in the cells' order, and takes neither note."""
+    one, two = values(-41.0, 0.25, 0.0, True), values(-20.0, 0.5, 0.0, True)
+    theirs = values(-12.0, 0.25, 0.0)
+    k = Keep(m4emu, {1: (NOISE_GATE, one), 2: (NOISE_GATE, two)})
+    k.arm()
+    assert k.write({1: (NOISE_GATE, 3, theirs), 2: (NOISE_GATE, 3, one[:3])}) == {1: (3, 3, theirs), 2: (4, 4, one)}
+
+
+def test_a_changed_record_grows_to_its_blocks_own_count_and_no_further(m4emu):
+    """The read goes on past the list and the values are changed: a whole record stays as it is, a short one gets the block's
+    own count, a longer one is not touched."""
+    k = Keep(m4emu, {4: (FX_LOOP, LOOP + TRAILS), 5: (DELAY_ID, DELAY + values(False)), 6: (NOISE_GATE, GATE)})
+    k.counts.update({4: 6, 5: 12})
+    k.arm()
+    loop, delay, gate = values(0.0, 0.0, 0.5), values(0.5) + DELAY[1:] + values(True), values(-1.0, 0.5, 0.0, True, 1.0)
+    assert k.write({4: (FX_LOOP, 3, loop + TRAILS), 5: (DELAY_ID, 12, delay), 6: (NOISE_GATE, 5, gate)}) == {
+        4: (7, 6, loop + LOOP[3:] + TRAILS), 5: (13, 12, delay), 6: (5, 5, gate)}
 
 
 def test_a_record_with_every_knob_is_left_alone(keep):

@@ -13,8 +13,9 @@
 @ ID at +6, its values' count at +0x10, its first list's at +0x11, the values as {u8 type, u32 value} from +0x12) the note it
 @ will take values from: in the cells' order, the first note of its model not given yet whose values are the record's as far as
 @ the record's first list goes. So a block keeps its own values wherever it went, and blocks of one model with the same stock
-@ values keep theirs in their order. A record no note holds (an imported or pasted preset) gets none and is left alone: a block
-@ never takes another's values.
+@ values keep theirs in their order. Then, with every such note given, a record that has none takes the note of its own cell, if
+@ that is of its model and was not given: a block still where it was, with a stock knob changed in the write, keeps its added
+@ knobs. Any other record gets none and is left alone: a block never takes the values of a block at another cell that are not its.
 @ ek_apply, before 0x28e0cc80(model, &{kind, cell}, record), which applies one block's record: while armed, an effect's record
 @ (kind 6) whose first list is shorter than its cell's note gets the noted values past its own put in, its second list moved up,
 @ and both counts raised. The note is the cell's however often and in whatever order the cells are applied; a record applied
@@ -142,7 +143,8 @@ ek_plan:
     adds r2, #1                     @ a position's record is at this + ENTRY * position
     adr.w r3, ek_records
     str r2, [r3]
-    movs r5, #0                     @ the cell
+    mov.w r11, #0                   @ the pass: 0 the notes that hold the records' values, 1 the cells' own
+0:  movs r5, #0                     @ the cell
 1:  cmp r5, #8
     ite lo
     addlo r0, r5, #1
@@ -159,6 +161,8 @@ ek_plan:
     ldrb r7, [r6, #6]               @ the preset ID, unaligned
     ldrb r1, [r6, #7]
     orr r7, r7, r1, lsl #8
+    cmp.w r11, #0
+    bne 7f
     ldrb.w r8, [r6, #0x11]          @ the record's first list's count
     add r9, r8, r8, lsl #2          @ its bytes
     adr.w r4, ek_notes
@@ -194,7 +198,26 @@ ek_plan:
 6:  adds r5, #1
     cmp r5, #NOTES
     blo 1b
-    pop {r4-r11, pc}
+    cmp.w r11, #0
+    it ne
+    popne {r4-r11, pc}
+    mov.w r11, #1
+    b 0b
+7:  adr.w r3, ek_cells              @ the second pass
+    ldrb r0, [r3, r5]
+    cmp r0, #NONE
+    bne 6b                          @ the cell has its note
+    adr.w r4, ek_notes
+    movs r0, #NOTE
+    mla r4, r5, r0, r4              @ the note taken at this cell
+    mov r10, r5
+    ldrh r0, [r4]
+    cmp r0, r7
+    bne 6b                          @ another model was here
+    ldrb r0, [r4, #3]
+    cmp r0, #0
+    bne 6b                          @ its block is at another cell now
+    b 4b
 
 @ ek_apply(model, &{u8 kind, u32 cell}, record): before 0x28e0cc80
 .thumb_func

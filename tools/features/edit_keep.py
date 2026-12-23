@@ -2,7 +2,8 @@
 HX Edit writes the whole preset. HX Edit does that when a drag makes another block change places, from its own copy, which has only
 its own model list's knobs, and the unit then leaves the added ones at their defaults (issue #447). src/m4/edit_keep.s notes each
 block's first list of values before that write rebuilds the preset and puts the missing ones into the record of the block whose
-values it holds (docs/research/features/edit-keep.md). In every HX Stomp build, no setting."""
+values it holds, or, where none does, of the same model's block at the same cell (docs/research/features/edit-keep.md). In every
+HX Stomp build, no setting."""
 
 STOMP_ONLY = True                   # the HX Stomp XL's addresses are not looked up
 MODULE = 'src/m4/edit_keep.s'
