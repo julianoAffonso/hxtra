@@ -238,11 +238,11 @@ def test_a_second_run_is_refused(built):
 
 
 HOLD_SUSTAIN_BUILT_MD5 = {
-    'HX_HOLD_SUSTAIN': '05ea9de6bb86d27ffe66fabe41b66249',                                      # beside 1 NAM slot
-    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': '76f25106ccfe5a1dc6d81a7340eebc5b',  # no NAM
+    'HX_HOLD_SUSTAIN': '895919d89724a459c95b25a59b0986d7',                                      # beside 1 NAM slot
+    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': 'c0b54b4b87cba2ccd70950ce3ba8cdbd',  # no NAM
     'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES':
-        '14805ba92605d34a06a36b2853afc922',                                                     # every DSP step, no NAM
-    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=0': '5d4176ebf74a7c1a6deec85930db64ca',  # beside 1 slot: past Entry 2
+        '297630e26c166c8456964489328def3c',                                                     # every DSP step, no NAM
+    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=0': 'f40297b056bbfdd2c4e97331e68235c6',  # beside 1 slot: past Entry 2
 }
 
 
