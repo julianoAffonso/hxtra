@@ -217,13 +217,13 @@ def test_build_py_refuses_what_the_xl_has_not_before_any_step(flag, capsys, monk
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '2a59540e2612c5706122f014e30eabea',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'a791d4605f1454adcab9b0f2a81ab8dc',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '688799f870240cf2f73e5f29b0c61454',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'a4b38994740951ed6c0c5f067fefc61d',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '2409d43ba022f1529d9a3502bc230e6a',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': 'bb842a6feebb3d463d2c42ab23245d83',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'ab6879bd6cb1af75857d2211dc38009a',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'e55ed726bf663adc587587d499621f94',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'bbf7826487e7b5df0dba8423dd0b8b94',
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '4f0cdea3711ba58c0620192bb976938e',      # patch_sidechain.py's strings, after patch_gate.py's
     # the page's default with the two DSP features every HX Stomp page build carries
-    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': 'b219335172429fb8d617a80d2322daca',
+    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '9ae41512249c7ca017f6d39bde8e7487',
 }
 
 
@@ -413,11 +413,11 @@ OWNERS_BLOCK3 = {'HX_FX_GATE': 282, 'HX_GATE_SC': 213, 'HX_IO_METER': 306, 'HX_O
 OWNERS_BLOCK3_LEFT = 1559           # words, of the 2,528 that 2 NAM slots leave
 OWNERS_ENTRY2 = 516072              # bytes
 OWNERS_ENTRY2_LEFT = 8216           # bytes, of the 512 KiB partition
-OWNERS_ENTRIES = {0: 1003268, 2: OWNERS_ENTRY2, 3: 886792, 4: 14609556}    # the payload bytes of each entry a limit counts
-OWNERS_HXF = 45822606               # the .hxf's bytes
+OWNERS_ENTRIES = {0: 1003252, 2: OWNERS_ENTRY2, 3: 886792, 4: 14609556}    # the payload bytes of each entry a limit counts
+OWNERS_HXF = 45822628               # the .hxf's bytes
 OWNERS_FEATURES = ('real_costs, build_info, dsp_meter, edit_keep, fs_xl_ids, fx_gate, gate_sidechain, hang_guard, long_press, '
                    'more_blocks, overload_guard, real_names, save_fix, splash, volume_off, io_meter, editor_extras')
-OWNERS_MD5 = 'a97cc0c93fb10d47172af7c44b73490f'
+OWNERS_MD5 = 'fde9bca4b40a88d334c966520eb03249'
 
 
 def test_owners_build_fits_by_block3s_count():
