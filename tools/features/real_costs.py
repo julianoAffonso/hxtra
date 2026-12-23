@@ -56,15 +56,14 @@ def rule(stock, mine, theirs, ends=()):
     """A model's cost from its stock cost and its measures (None: none), in hundredths of a per cent, or None for the stock
     cost. mine: the load at rest, trusted from TRUST of the stock cost up; theirs: the heaviest second over five signals at the
     default settings (Issue 464); ends: the load with every knob at its minimum and at its maximum. A model with a trusted
-    rest measure costs the heavier of the two measures, any other the heavier of its stock cost and theirs; a cost under the
-    stock one is then raised to the heavier knob end."""
+    rest measure costs the heavier of the two measures, any other the heavier of its stock cost and theirs; where the knob ends
+    were measured, the cost is then raised to the heavier one."""
     trusted = mine is not None and mine >= TRUST * stock
     if theirs is None:
         cost = mine if trusted else stock
     else:
         cost = max(mine, theirs) if trusted else max(stock, theirs)
-    if cost < stock:
-        cost = max(cost, *ends) if ends else cost
+    cost = max(cost, *ends) if ends else cost
     return None if cost == stock else cost
 
 

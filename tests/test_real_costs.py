@@ -50,7 +50,7 @@ def test_the_rule():
     assert rc.rule(4000, 2000, 4100) == 4100 and rc.rule(1000, None, 990) is None and rc.rule(1000, None, 1010) == 1010
     assert rc.rule(1000, 900, 950, (980, 940)) == 980     # a cost under stock goes up to the heavier knob end
     assert rc.rule(1000, 900, 950, (1040, 940)) == 1040 and rc.rule(1000, 900, 950, (930, 940)) == 950
-    assert rc.rule(1000, 1100, 1050, (1300, 1400)) == 1100        # a cost at or over stock is left alone
+    assert rc.rule(1000, 1100, 1050, (1030, 1140)) == 1140       # and so does one over it
     assert rc.rule(1000, 900, 950, (1000, 0)) is None     # raised to exactly the stock cost: the stock cost
     assert rc.rule(1000, 900, None) == 900 and rc.rule(1000, 600, None) is None
 
