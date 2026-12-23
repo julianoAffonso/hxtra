@@ -1,7 +1,5 @@
 """src/m4/edit_keep.s in unicorn: what it notes of the edit buffer's blocks before HX Edit's whole-preset write, and what it puts
 into a block's record as the stock loader applies it; its hooks in a build."""
-import os
-import re
 import struct
 
 import pytest
@@ -13,15 +11,17 @@ import setting_ids
 from features import edit_keep as ek
 from firmware import built, menu_entry0, reader, stock_e0
 
+pytestmark = pytest.mark.firmware
+
 MODS = features.load()
 IDS = setting_ids.by_name()
 
-CODE, RECORD, KIND, MODEL = 0x28e60000, 0x28600000, 0x28610000, 0x28449000
+CODE, IMAGE, KIND, MODEL = 0x28e60000, 0x28600000, 0x28610000, 0x28449000
 CONTEXT, BLOCK_INFO, PARAM_READ, MEMSET = (va for _, va, _, _ in ek.CALLED)     # written in the feature only
 FLOAT, BOOL = 3, 1
 FX_LOOP, NOISE_GATE = 141, 123
-EQU = dict(re.findall(r'^\.equ (\w+), (\d+)', open(os.path.join(pm.ROOT, ek.MODULE)).read(), re.M))
-FIRST, MOST = int(EQU['FIRST']), int(EQU['MOST'])
+ENTRY, POSITIONS = 0x122, 20            # the decoded image the blocks are applied from: a record for each grid position
+ROW_A, ROW_B = range(1, 9), range(11, 19)
 
 
 def value(kind, v):
@@ -33,9 +33,14 @@ def values(*vs):
     return [value(BOOL if isinstance(v, bool) else FLOAT, v) for v in vs]
 
 
+def cell(position):
+    """The cell the loader names a grid position by: 0..7 row A's, 8..15 row B's."""
+    return position - 1 if position < 10 else position - 3
+
+
 class Keep:
     """edit_keep.s with the block model stubbed: blocks is {position: (preset ID, the first list's values)}, or with a third
-    item, the values the read gives past that list (seen on a unit: one more, on a block with a second list)."""
+    item, the values the read gives past that list when it follows a tempo pair (seen on a unit: one more)."""
 
     def __init__(self, m4emu, blocks):
         code, self.sym = m4emu.assemble('src/m4/edit_keep.s', MODS, IDS, inc=ek.keep_inc())
@@ -59,9 +64,11 @@ class Keep:
     def param(self, m):
         request = m.reg('r2')
         assert m.u32(request) == 0xfffffffe and m.read(request + 8, 1) == b'\0', 'a parameter by its index, in the first list'
-        assert m.stack_args(2) == [0, 0]
+        assert m.read(request, 0x30)[8:] == bytes(0x28), 'the request is cleared'
+        zero, zero2, follow, one = m.stack_args(4)
+        assert (zero, zero2, one) == (0, 0, 1)
         block = self.blocks[m.reg('r1')]
-        vals = block[1] + (block[2] if len(block) > 2 else [])
+        vals = block[1] + (block[2] if len(block) > 2 and follow else [])
         index = m.u32(request + 4)
         self.read.append((m.reg('r1'), index))
         if index >= len(vals):
@@ -75,22 +82,50 @@ class Keep:
     def disarm(self):
         self.m.call(CODE + self.sym['ek_disarm'])
 
-    def apply(self, pid, first, vals, kind=6):
-        """The record of a block (its values, the first `first` of them its first list) after ek_apply: (count, first, values)."""
-        body = b''.join(vals)
-        self.m.write(RECORD, bytes([kind]) + bytes(5) + struct.pack('<I', pid & 0xffffffff) + bytes(6)
-                     + bytes([len(vals), first]) + body + b'\xee' * (0x122 - 0x12 - len(body)))
-        self.m.call(CODE + self.sym['ek_apply'], MODEL, KIND, RECORD)
-        raw = self.m.read(RECORD, 0x122)
-        assert raw[:0x10] == bytes([kind]) + bytes(5) + struct.pack('<I', pid & 0xffffffff) + bytes(6), 'the record\'s head is kept'
+    def record(self, position):
+        return IMAGE + 1 + ENTRY * position
+
+    def image(self, records, plan=True):
+        """The decoded image of a preset, {position: (preset ID, its first list's count, values)} or with a fourth item, the
+        record's type; then ek_plan as the blocks section's apply is about to run."""
+        self.m.write(IMAGE, b'\x5a' + b'\xee' * (ENTRY * POSITIONS))
+        self.heads = {}
+        for position, (pid, first, vals, *kind) in records.items():
+            body = b''.join(vals)
+            self.heads[position] = bytes(kind or [6]) + bytes(5) + struct.pack('<I', pid & 0xffffffff) + bytes(6)
+            self.m.write(self.record(position), self.heads[position] + bytes([len(vals), first]) + body)
+        if plan:
+            before = self.m.read(IMAGE, 1 + ENTRY * POSITIONS)
+            self.m.call(CODE + self.sym['ek_plan'], 0x1234, 0, IMAGE)
+            assert self.m.read(IMAGE, 1 + ENTRY * POSITIONS) == before, 'the plan writes nothing into the image'
+
+    def apply(self, position, kind=6, at=None):
+        """The record at a grid position after ek_apply (the loader naming the cell of position at, its own unless given):
+        (count, first, values)."""
+        self.m.write(KIND, bytes([kind]) + b'\xee' * 3 + struct.pack('<I', cell(position if at is None else at)))
+        before = self.m.read(IMAGE, 1 + ENTRY * POSITIONS)
+        self.m.call(CODE + self.sym['ek_apply'], MODEL, KIND, self.record(position))
+        after = self.m.read(IMAGE, 1 + ENTRY * POSITIONS)
+        lo, hi = 1 + ENTRY * position, 1 + ENTRY * (position + 1)
+        assert after[:lo] == before[:lo] and after[hi:] == before[hi:], 'no other record is written'
+        raw = after[lo:hi]
+        assert raw[:0x10] == self.heads[position], 'the record\'s head is kept'
         n = raw[0x10]
-        assert raw[0x12 + 5 * n:] == b'\xee' * (0x122 - 0x12 - 5 * n), 'nothing past the values is written'
+        assert raw[0x12 + 5 * n:] == b'\xee' * (ENTRY - 0x12 - 5 * n), 'nothing past the values is written'
         return n, raw[0x11], [raw[0x12 + 5 * i: 0x17 + 5 * i] for i in range(n)]
+
+    def write(self, records, order=None):
+        """A whole preset written: the plan, then each record applied (in the grid's order, or the positions of order, which
+        may repeat: the last result of each)."""
+        self.image(records)
+        return {position: self.apply(position) for position in (order or sorted(records))}
 
 
 LOOP = values(0.0, 0.0, 1.0, True, -37.0, 0.3)          # Send, Return, Mix, Gate, Thresh, Decay; Trails is its second list
 GATE = values(-41.0, 0.25, 0.0, True)                   # Threshold, Decay, Level, Input SC
 TRAILS = values(False)
+HX_LOOP = values(0.0, 0.0, 1.0) + TRAILS                # as HX Edit writes them: its own knobs only
+HX_GATE = values(-41.0, 0.25, 0.0)
 
 
 @pytest.fixture
@@ -102,101 +137,189 @@ def keep(m4emu):
 
 def test_hx_edits_fx_loop_gets_the_gates_knobs_before_its_second_list(keep):
     theirs = values(0.0, 0.0, 1.0) + values(True)       # Send, Return, Mix; Trails turned on in HX Edit
-    assert keep.apply(FX_LOOP, 3, theirs) == (7, 6, LOOP + values(True))
+    assert keep.write({1: (FX_LOOP, 3, theirs)}) == {1: (7, 6, LOOP + values(True))}
 
 
 def test_hx_edits_noise_gate_gets_input_sc(keep):
-    assert keep.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0)) == (4, 4, GATE)
+    assert keep.write({2: (NOISE_GATE, 3, HX_GATE)}) == {2: (4, 4, GATE)}
 
 
 def test_a_record_no_note_holds_is_left_alone(keep):
     """An imported or pasted preset keeps the defaults the load gives it, and the note still serves its own block."""
     theirs = values(-12.0, 0.25, 0.0)
-    assert keep.apply(NOISE_GATE, 3, theirs) == (3, 3, theirs)
-    theirs = values(-6.0, 0.0, 1.0) + TRAILS
-    assert keep.apply(FX_LOOP, 3, theirs) == (4, 3, theirs)
-    assert keep.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0)) == (4, 4, GATE)
+    assert keep.write({2: (NOISE_GATE, 3, theirs), 3: (NOISE_GATE, 3, HX_GATE)}) == {2: (3, 3, theirs), 3: (4, 4, GATE)}
 
 
 def test_a_record_with_every_knob_is_left_alone(keep):
     theirs = values(-6.0, 0.5, 1.0, False)
-    assert keep.apply(NOISE_GATE, 4, theirs) == (4, 4, theirs)
+    assert keep.write({2: (NOISE_GATE, 4, theirs)}) == {2: (4, 4, theirs)}
 
 
 def test_nothing_without_the_whole_preset_write(m4emu):
     k = Keep(m4emu, {1: (NOISE_GATE, GATE)})
-    theirs = values(-41.0, 0.25, 0.0)
-    assert k.apply(NOISE_GATE, 3, theirs) == (3, 3, theirs)
+    assert k.write({1: (NOISE_GATE, 3, HX_GATE)}) == {1: (3, 3, HX_GATE)}, 'a load that is not the whole-preset write'
     k.arm()
     k.disarm()
-    assert k.apply(NOISE_GATE, 3, theirs) == (3, 3, theirs)
+    assert k.write({1: (NOISE_GATE, 3, HX_GATE)}) == {1: (3, 3, HX_GATE)}, 'after the write'
+    k.arm()
+    k.image({1: (NOISE_GATE, 3, HX_GATE)}, plan=False)
+    assert k.apply(1) == (3, 3, HX_GATE), 'a record applied before the blocks section\'s apply gave it a note'
 
 
 def test_only_an_effects_record_of_a_model_that_was_there(keep):
-    theirs = values(-41.0, 0.25, 0.0)
-    assert keep.apply(NOISE_GATE, 3, theirs, kind=1) == (3, 3, theirs)
-    assert keep.apply(122, 3, theirs) == (3, 3, theirs)
-    assert keep.apply(-1, 3, theirs) == (3, 3, theirs)
+    assert keep.write({2: (NOISE_GATE, 3, HX_GATE, 7)}) == {2: (3, 3, HX_GATE)}, 'a record that is not an effect\'s'
+    assert keep.write({2: (122, 3, HX_GATE)}) == {2: (3, 3, HX_GATE)}
+    assert keep.write({2: (-1, 3, HX_GATE)}) == {2: (3, 3, HX_GATE)}
+    assert keep.write({2: (NOISE_GATE | 0x10000, 3, HX_GATE)}) == {2: (3, 3, HX_GATE)}
+    keep.image({2: (NOISE_GATE, 3, HX_GATE)})
+    assert keep.apply(2, kind=1) == (3, 3, HX_GATE), 'a record applied to what is not an effect\'s cell'
+    assert keep.apply(2) == (4, 4, GATE)
 
 
 def test_a_noted_block_serves_one_record(keep):
-    assert keep.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0))[0] == 4
-    theirs = values(-41.0, 0.25, 0.0)
-    assert keep.apply(NOISE_GATE, 3, theirs) == (3, 3, theirs)
+    assert keep.write({2: (NOISE_GATE, 3, HX_GATE), 5: (NOISE_GATE, 3, HX_GATE)}) == {2: (4, 4, GATE), 5: (3, 3, HX_GATE)}
 
 
 def test_two_blocks_of_a_model_that_trade_places_keep_their_own(m4emu):
     first, second = values(-41.0, 0.25, 0.0, True), values(-20.0, 0.5, 0.0, False)
     k = Keep(m4emu, {1: (NOISE_GATE, first), 2: (NOISE_GATE, second)})
     k.arm()
-    assert k.apply(NOISE_GATE, 3, second[:3]) == (4, 4, second)
-    assert k.apply(NOISE_GATE, 3, first[:3]) == (4, 4, first)
+    assert k.write({1: (NOISE_GATE, 3, second[:3]), 2: (NOISE_GATE, 3, first[:3])}) == {1: (4, 4, second), 2: (4, 4, first)}
 
 
 def test_both_rows_positions_are_noted_and_an_empty_one_is_not(m4emu):
-    k = Keep(m4emu, {8: (FX_LOOP, LOOP), 11: (NOISE_GATE, GATE), 18: (NOISE_GATE, values(-20.0, 0.5, 0.0, False))})
+    other = values(-20.0, 0.5, 0.0, False)
+    k = Keep(m4emu, {8: (FX_LOOP, LOOP), 11: (NOISE_GATE, GATE), 18: (NOISE_GATE, other)})
     k.arm()
-    assert sorted(regs[1] for regs in k.m.calls(BLOCK_INFO)) == list(range(1, 9)) + list(range(11, 19))
-    assert k.apply(FX_LOOP, 3, values(0.0, 0.0, 1.0) + TRAILS) == (7, 6, LOOP + TRAILS)
-    assert k.apply(NOISE_GATE, 3, values(-20.0, 0.5, 0.0)) == (4, 4, values(-20.0, 0.5, 0.0, False))
+    assert sorted(regs[1] for regs in k.m.calls(BLOCK_INFO)) == list(ROW_A) + list(ROW_B)
+    assert k.write({8: (FX_LOOP, 3, HX_LOOP), 11: (NOISE_GATE, 3, other[:3]), 18: (NOISE_GATE, 3, HX_GATE), 3: (122, 3, HX_GATE)}) == {
+        8: (7, 6, LOOP + TRAILS), 11: (4, 4, other), 18: (4, 4, GATE), 3: (3, 3, HX_GATE)}
 
 
 def test_a_second_write_notes_the_blocks_again(keep):
-    keep.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0))
+    keep.write({2: (NOISE_GATE, 3, HX_GATE)})
     keep.blocks = {5: (NOISE_GATE, values(-9.0, 0.1, 0.0, False))}
     keep.arm()
-    assert keep.apply(NOISE_GATE, 3, values(-9.0, 0.1, 0.0)) == (4, 4, values(-9.0, 0.1, 0.0, False))
-    theirs = values(0.0, 0.0, 1.0) + TRAILS
-    assert keep.apply(FX_LOOP, 3, theirs) == (4, 3, theirs)
+    assert keep.write({5: (NOISE_GATE, 3, values(-9.0, 0.1, 0.0)), 1: (FX_LOOP, 3, HX_LOOP)}) == {
+        5: (4, 4, values(-9.0, 0.1, 0.0, False)), 1: (4, 3, HX_LOOP)}
 
 
 def test_a_record_that_would_grow_past_its_buffer_is_left_alone(m4emu):
     k = Keep(m4emu, {1: (NOISE_GATE, values(*[float(i) for i in range(24)]))})
     k.arm()
     theirs = values(*[float(i) for i in range(40)])
-    assert k.apply(NOISE_GATE, 3, theirs) == (40, 3, theirs)
+    assert k.write({1: (NOISE_GATE, 3, theirs)}) == {1: (40, 3, theirs)}
 
+
+# ---- the loader's order: on a unit (2026-12-22) row B's cells are applied before row A's, and a row B record twice (the
+# second time at row A's cell of its column)
+
+def test_a_cell_applied_twice_keeps_its_values_and_takes_no_other_blocks_note(m4emu):
+    """A second apply of a cell finds its record as the first left it, and the cell's note is still the cell's."""
+    upper, lower = values(-41.0, 0.25, 0.0, True), values(-41.0, 0.25, 0.0, False)
+    k = Keep(m4emu, {3: (NOISE_GATE, upper), 14: (NOISE_GATE, lower)})
+    k.arm()
+    assert k.write({3: (NOISE_GATE, 3, HX_GATE), 14: (NOISE_GATE, 3, HX_GATE)}, order=(14, 14, 3)) == {14: (4, 4, lower), 3: (4, 4, upper)}
+
+
+def test_a_second_rows_block_keeps_its_knobs(m4emu):
+    k = Keep(m4emu, {2: (NOISE_GATE, GATE), 14: (FX_LOOP, LOOP)})
+    k.arm()
+    assert k.write({2: (NOISE_GATE, 3, HX_GATE), 14: (FX_LOOP, 3, HX_LOOP)}, order=(14, 14, 2)) == {14: (7, 6, LOOP + TRAILS), 2: (4, 4, GATE)}
+
+
+def test_a_second_rows_record_applied_at_its_columns_first_row_cell_is_left_alone(m4emu):
+    """Seen on a unit: inside the apply of a second-row record the loader applies the same record at the first-row cell of its
+    column (the call at 0x28e0cb66). Until 2026-12-22 that apply took the note of another block of the model, and a first-row
+    block of the model of a second-row one lost its added knobs."""
+    upper, lower = values(-41.0, 0.25, 0.0, True), values(-20.0, 0.5, 0.0, True)
+    k = Keep(m4emu, {7: (NOISE_GATE, upper), 18: (NOISE_GATE, lower)})
+    k.arm()
+    k.image({7: (NOISE_GATE, 3, upper[:3]), 18: (NOISE_GATE, 3, lower[:3])})
+    assert k.apply(18) == (4, 4, lower)
+    assert k.apply(18, at=8) == (4, 4, lower)
+    assert k.apply(7) == (4, 4, upper)
+
+
+def test_a_record_with_no_note_takes_none_at_another_cell(m4emu):
+    """Both rows of a column with a block of one model (More Blocks), the second row's with no note: its record applied at
+    the first row's cell does not take the first row's."""
+    k = Keep(m4emu, {4: (NOISE_GATE, GATE)})
+    k.arm()
+    k.image({4: (NOISE_GATE, 3, HX_GATE), 14: (NOISE_GATE, 3, values(-9.0, 0.25, 0.0))})
+    assert k.apply(14) == (3, 3, values(-9.0, 0.25, 0.0))
+    assert k.apply(14, at=4) == (3, 3, values(-9.0, 0.25, 0.0))
+    assert k.apply(4) == (4, 4, GATE)
+
+
+@pytest.mark.parametrize('order', [(1, 2, 13), (13, 13, 1, 2), (2, 13, 1), (13, 2, 1, 13, 2, 1)])
+def test_the_order_the_cells_are_applied_in_changes_nothing(m4emu, order):
+    one, two, three = values(-41.0, 0.25, 0.0, True), values(-41.0, 0.25, 0.0, False), values(-9.0, 0.25, 0.0, True)
+    k = Keep(m4emu, {1: (NOISE_GATE, one), 2: (NOISE_GATE, two), 13: (NOISE_GATE, three)})
+    k.arm()
+    theirs = {1: (NOISE_GATE, 3, one[:3]), 2: (NOISE_GATE, 3, two[:3]), 13: (NOISE_GATE, 3, three[:3])}
+    assert k.write(theirs, order=order) == {1: (4, 4, one), 2: (4, 4, two), 13: (4, 4, three)}
+
+
+def test_blocks_of_a_model_with_the_same_stock_values_keep_theirs_in_their_order(m4emu):
+    """Another block dragged in front of them: each is one cell further, the second now where the first was."""
+    one, two = values(-41.0, 0.25, 0.0, True), values(-41.0, 0.25, 0.0, False)
+    k = Keep(m4emu, {1: (NOISE_GATE, one), 2: (NOISE_GATE, two), 3: (FX_LOOP, LOOP)})
+    k.arm()
+    assert k.write({1: (FX_LOOP, 3, HX_LOOP), 2: (NOISE_GATE, 3, HX_GATE), 3: (NOISE_GATE, 3, HX_GATE)}, order=(3, 2, 1)) == {
+        1: (7, 6, LOOP + TRAILS), 2: (4, 4, one), 3: (4, 4, two)}
+
+
+def test_blocks_of_a_model_with_the_same_stock_values_that_trade_places_are_not_told_apart(m4emu):
+    """The limit: HX Edit's two records are the same, so nothing says the blocks traded places, and the added knobs stay in
+    the blocks' order."""
+    one, two = values(-41.0, 0.25, 0.0, True), values(-41.0, 0.25, 0.0, False)
+    k = Keep(m4emu, {1: (NOISE_GATE, one), 2: (NOISE_GATE, two)})
+    k.arm()
+    assert k.write({1: (NOISE_GATE, 3, HX_GATE), 2: (NOISE_GATE, 3, HX_GATE)}) == {1: (4, 4, one), 2: (4, 4, two)}
+
+
+def test_a_block_whose_values_changed_takes_no_other_blocks(m4emu):
+    one, two = values(-41.0, 0.25, 0.0, True), values(-20.0, 0.5, 0.0, False)
+    k = Keep(m4emu, {1: (NOISE_GATE, one), 2: (NOISE_GATE, two)})
+    k.arm()
+    theirs = values(-1.0, 0.25, 0.0)
+    assert k.write({4: (NOISE_GATE, 3, theirs), 5: (NOISE_GATE, 3, one[:3])}) == {4: (3, 3, theirs), 5: (4, 4, one)}
+
+
+# ---- where a block's first list ends
 
 DELAY = values(0.375, 0.48, True, 0.28, 0.2, 0.0, 1.0, 0.272, 0.1, 3.0, 5.0, True)     # a delay's twelve; Trails is its second list
 DELAY_ID = 86
 
 
-def test_a_read_that_goes_on_past_the_first_list_is_not_noted(m4emu):
-    """A unit's own preset written back whole (2026-12-22): the read gave a delay's thirteenth value, the record's twelve looked
-    short, one was put in, and the loader dropped the whole preset."""
+def test_the_read_is_asked_not_to_follow_a_tempo_pair_and_ends_with_the_list(m4emu):
+    """A unit's own preset written back whole (2026-12-22): the read that follows a tempo pair gave a delay's thirteenth
+    value, the record's twelve looked short, one was put in, and the loader dropped the whole preset."""
     k = Keep(m4emu, {13: (DELAY_ID, DELAY, values(False))})
     k.arm()
     assert k.read == [(13, i) for i in range(12)], 'as many reads as the info counts'
     theirs = DELAY + values(False)
-    assert k.apply(DELAY_ID, 12, theirs) == (13, 12, theirs)
+    assert k.write({13: (DELAY_ID, 12, theirs)}) == {13: (13, 12, theirs)}
+
+
+def test_a_read_that_goes_on_past_the_first_list_is_not_noted(m4emu):
+    """The info's count ends the note whatever the read does."""
+    k = Keep(m4emu, {13: (DELAY_ID, DELAY + values(False))})
+    k.counts[13] = 12
+    k.arm()
+    assert k.read == [(13, i) for i in range(12)]
+    theirs = DELAY + values(False)
+    assert k.write({13: (DELAY_ID, 12, theirs)}) == {13: (13, 12, theirs)}
 
 
 def test_the_added_knobs_are_kept_where_the_read_goes_on_too(m4emu):
-    k = Keep(m4emu, {4: (FX_LOOP, LOOP, TRAILS), 5: (DELAY_ID, DELAY, values(False))})
+    k = Keep(m4emu, {4: (FX_LOOP, LOOP + TRAILS), 5: (DELAY_ID, DELAY + values(False))})
+    k.counts.update({4: 6, 5: 12})
     k.arm()
-    assert k.apply(FX_LOOP, 3, values(0.0, 0.0, 1.0) + values(True)) == (7, 6, LOOP + values(True))
     theirs = DELAY + values(True)
-    assert k.apply(DELAY_ID, 12, theirs) == (13, 12, theirs)
+    assert k.write({4: (FX_LOOP, 3, values(0.0, 0.0, 1.0) + values(True)), 5: (DELAY_ID, 12, theirs)}) == {
+        4: (7, 6, LOOP + values(True)), 5: (13, 12, theirs)}
 
 
 def test_a_read_that_fails_before_the_infos_count_ends_the_note(m4emu):
@@ -204,26 +327,25 @@ def test_a_read_that_fails_before_the_infos_count_ends_the_note(m4emu):
     k.counts[1] = 9
     k.arm()
     assert k.read == [(1, i) for i in range(5)]
-    assert k.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0)) == (4, 4, GATE)
+    assert k.write({1: (NOISE_GATE, 3, HX_GATE)}) == {1: (4, 4, GATE)}
 
 
 def test_a_note_holds_the_first_list_up_to_its_cap(m4emu):
     long = values(*[float(i) for i in range(30)])
     k = Keep(m4emu, {1: (NOISE_GATE, long)})
     k.arm()
-    assert len([r for r in k.m.calls(PARAM_READ) if r[1] == 1]) == FIRST
-    assert k.apply(NOISE_GATE, 20, long[:20]) == (FIRST, FIRST, long[:FIRST])
+    assert k.read == [(1, i) for i in range(24)]
+    assert k.write({1: (NOISE_GATE, 20, long[:20])}) == {1: (24, 24, long[:24])}
 
 
-@pytest.mark.parametrize('extra, grows', [(MOST - FIRST, True), (MOST - FIRST + 1, False)])
-def test_a_record_grows_to_its_most_values_and_no_further(m4emu, extra, grows):
-    note = values(*[float(i) for i in range(FIRST)])
+@pytest.mark.parametrize('extra, grows', [(24, True), (25, False)])
+def test_a_record_grows_to_48_values_and_no_further(m4emu, extra, grows):
+    note = values(*[float(i) for i in range(24)])
     k = Keep(m4emu, {1: (NOISE_GATE, note)})
     k.arm()
     second = values(*[100.0 + i for i in range(extra)])
     theirs = note[:3] + second
-    want = (MOST, FIRST, note + second) if grows else (len(theirs), 3, theirs)
-    assert k.apply(NOISE_GATE, 3, theirs) == want
+    assert k.write({1: (NOISE_GATE, 3, theirs)}) == {1: (48, 24, note + second) if grows else (len(theirs), 3, theirs)}
 
 
 @pytest.mark.firmware
@@ -250,7 +372,6 @@ def test_every_added_knob_is_last_in_its_models_first_list():
             assert ui_counts(out, new['words'][2]) == (n, n, n), model
 
 
-@pytest.mark.firmware
 def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
     seen, modules = {}, {}
     real_finish, real_module = pm.Patch.finish_chains, pm.Patch.module
@@ -267,18 +388,21 @@ def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
     menu_entry0(stock_e0(), None, {})
     m = modules[ek.MODULE]
     assert seen[ek.REBUILD_CALL] == ('bl', ek.REBUILD, [m['ek_arm']], [m['ek_disarm']])
+    assert seen[ek.BLOCKS_CALL] == ('bl', ek.BLOCKS, [m['ek_plan']], [])
     assert seen[ek.APPLY] == ('entry', ek.APPLY_STOCK, [m['ek_apply']], [])
 
 
 def test_the_called_functions_are_written_once_with_their_stock_bytes():
     """The module has no address of its own: keep.inc carries the feature's CALLED, each with bytes the build asserts."""
+    import os
+    import re
     src = open(os.path.join(pm.ROOT, ek.MODULE)).read()
     assert '.include "keep.inc"' in src and not re.search(r'^\.equ \w+, 0x(28|10)[0-9a-f]{6}\b', src, re.M)
     assert [n for n, _, _, _ in ek.CALLED] == ['CONTEXT', 'BLOCK_INFO', 'PARAM_READ', 'MEMSET']
     assert ek.keep_inc()['keep.inc'].splitlines()[1:] == [f'.equ {n}, {va | 1:#x}' for n, va, _, _ in ek.CALLED]
     assert all(stock for _, _, stock, _ in ek.CALLED)
     assert {n: stock.replace(' ', '') for n, _, stock, _ in ek.CALLED} == {
-        'CONTEXT': '7cf074b8', 'BLOCK_INFO': 'f0b5064697b0', 'PARAM_READ': '2de9f04385b0', 'MEMSET': '5ff800f029130010'}
+        'CONTEXT': '7cf074b8', 'BLOCK_INFO': 'f0b5064697b0', 'PARAM_READ': '2de9f04786b0', 'MEMSET': '5ff800f029130010'}
 
 
 @pytest.mark.firmware
