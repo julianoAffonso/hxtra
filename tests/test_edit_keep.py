@@ -322,6 +322,26 @@ def test_the_order_the_cells_are_applied_in_changes_nothing(m4emu, order):
     assert k.write(theirs, order=order) == {1: (4, 4, one), 2: (4, 4, two), 13: (4, 4, three)}
 
 
+@pytest.mark.parametrize('changed', [False, True])
+def test_sixteen_blocks_each_keep_their_own(m4emu, changed):
+    """Both rows full (More Blocks takes such a write over such a preset): sixteen gates of the same stock values, every second
+    with Input SC on, in the loader's order: row B's cells, each also at row A's of its column, then row A's. Unchanged, and with
+    every Threshold changed in the write."""
+    cells = [*ROW_A, *ROW_B]
+    had = {p: values(-41.0, 0.25, 0.0, k % 2 == 0) for k, p in enumerate(cells)}
+    theirs = {p: values(-1.0 - k, 0.25, 0.0) if changed else had[p][:3] for k, p in enumerate(cells)}
+    k = Keep(m4emu, {p: (NOISE_GATE, v) for p, v in had.items()})
+    k.arm()
+    k.image({p: (NOISE_GATE, 3, v) for p, v in theirs.items()})
+    got = {}
+    for p in ROW_B:
+        assert k.apply(p, at=p - 10) == (3, 3, theirs[p]), 'the other row\'s cell gives it nothing'
+        got[p] = k.apply(p)
+        assert k.apply(p, at=p - 10) == got[p]
+    got.update((p, k.apply(p)) for p in ROW_A)
+    assert got == {p: (4, 4, theirs[p] + had[p][3:]) for p in cells}
+
+
 def test_blocks_of_a_model_with_the_same_stock_values_keep_theirs_in_their_order(m4emu):
     """Another block dragged in front of them: each is one cell further, the second now where the first was."""
     one, two = values(-41.0, 0.25, 0.0, True), values(-41.0, 0.25, 0.0, False)

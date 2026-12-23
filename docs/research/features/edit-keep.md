@@ -63,13 +63,13 @@ On the unit, the owner's build with this module as it was before the second pass
 | two gates of the same stock values on row A; another block dragged in front of them | not run | kept |
 | two gates of the same stock values that trade places | not run | each has the other's (the limit above) |
 | an FX Loop or a gate on row B with two gates on row A; two gates on row B | not run | kept |
-| two gates in one column, one on each row (a build without `HX_MORE_BLOCKS`, which refuses the write, below) | not run | kept |
+| two gates in one column, one on each row (a build without `HX_MORE_BLOCKS`, which refused the write then, below) | not run | kept |
 
 The same build, each of the unit's 126 presets written twice over the empty slot's edit buffer, so that the second write notes the first's blocks: 126 of 126 hold the blocks written, the second read the same bytes as the first. (With only the count bounding the read, bc216a3: 126 of 126 in three orders.)
 
 An FX Loop whose Mix alone differs between the edit buffer and the write: on the unit its gate knobs went to their defaults (Gate Off, −48 dB, 100 ms) with d6d5555, which had upstream's rule there, and were kept with bc216a3, whose second choice was any note of the model. With the second pass they are kept [verified offline: `tests/test_edit_keep.py`; not yet run on a unit]. HX Edit sends a knob's change by its own command, so its copy and the edit buffer agree when it writes the preset whole [inference from the commands logged in [m4/usb-editor.md](../m4/usb-editor.md); not tried with HX Edit].
 
-A preset with both rows of a column taken keeps its old state after `0x15` on a build with `HX_MORE_BLOCKS=1`, with Edit Keep or without: that is More Blocks refusing the write ([more-blocks.md](more-blocks.md), "Whole-preset writes refused"), not this feature. On the unit (a drive at A1, a delay at A3 and the same at B3; written with the drive taken out): the old preset stays with bc216a3, with this module and with no Edit Keep; it is taken without More Blocks, and with the second delay at B5.
+A preset with both rows of a column taken keeps its old state after a `0x15` that has no such column and no serial or tail flag (until 2026-12-23: after any `0x15`) on a build with `HX_MORE_BLOCKS=1`, with Edit Keep or without: that is More Blocks refusing the write ([more-blocks.md](more-blocks.md), "Whole-preset writes refused"), not this feature. On the unit (a drive at A1, a delay at A3 and the same at B3; written with the drive taken out): the old preset stays with bc216a3, with this module and with no Edit Keep; it is taken without More Blocks, and with the second delay at B5.
 
 ## Limits and what is open
 
