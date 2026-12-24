@@ -884,6 +884,8 @@ class Sim:
             i = (w >> 41 & 7) + 8 * (w >> 44 & 1)
             lw = bool(w >> 39 & 1)
             a = self.pre(i, s32(w))
+            if self.u[0x10 + i] < 0x80000 <= a and not self.byte_mode:    # seen on a unit: such a store is lost, such a load reads 0
+                raise SimError(f"a base in the instruction and a bare index in I{i} (pc {pc:#x})")
             if lw:
                 ws = self.wstep
                 if w >> 40 & 1:
