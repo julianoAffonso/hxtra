@@ -19,22 +19,22 @@ The audio task's wait is the `CJUMP 0x8eaf4 (DB)` at VISA `0x1763a7`. A tag-3 LD
 
 Below 100% the tasks under the audio task get far more than 1/16, so the bucket stays full and nothing is given away. 86 instructions and 6 data words in Block 3 (`tools/block3.py`: 135 words; Entry 2: 556 bytes); #442's code took 63 and 5 (102 words, 424 bytes). So 3 more of the setup page's 226 selections beside 2 NAM slots stop fitting (14 against #442's 11) and 2 more of the 252 beside 1 slot (6 against 4) [verified offline: `block3.fits` over the page's DSP boxes]. The count goes out through one routine, `ay_put`, with the word's index in M4, which the stock DSP code uses as scratch too. A block that runs on its bucket takes 35 of the guard's instructions (counted in ssim, `tests/test_overload_guard.py`; not measured on a unit).
 
-## Only while the link task has messages to take [on unit, 2026-12-20, on julianoAffonso's fork; offline: disassembly, `tests/test_overload_guard.py`]
+## Only while the link task has messages to take [on unit, 2026-12-20, the first unit, another build; offline: disassembly, `tests/test_overload_guard.py`]
 
 Giving 1/16 away all the time past 100% costs dropouts while nothing is being written (3.8% of blocks at about 102%, below), and only a write needs the link. So with the bucket at 0 or less and a third task ready, a block is given away only while the link task has messages from the M4 that it has not taken:
 
-- **The count** [verified offline: disassembly]. The link's receive callback takes a buffer for each incoming message (`0x1742f9`), takes 1 off the count at `+24` of the link's state (`0x173c6a`: `DM(19, I3)`, `I3` the state + 5), copies the payload in and queues it for the link task (`0x17493e`); where it gives the buffer back at once it puts the 1 back (`0x173cb2..0x173cbb`). The state is the callback's argument, kept at `DM(0xc4cc9)`. A buffer is counted back in the buffer's return (`0x1739f0`), which the link task calls (kazt81's reading, issue 441).
+- **The count** [verified offline: disassembly]. The link's receive callback takes a buffer for each incoming message (`0x1742f9`), takes 1 off the count at `+24` of the link's state (`0x173c6a`: `DM(19, I3)`, `I3` the state + 5), copies the payload in and queues it for the link task (`0x17493e`); where it gives the buffer back at once it puts the 1 back (`0x173cb2..0x173cbb`). The state is the callback's argument, kept at `DM(0xc4cc9)`. A buffer is counted back in the buffer's return (`0x1739f0`), which the link task calls (a reading in issue 441).
 - `ay_wait` keeps the most that count has ever been (`AY_M`): all the buffers free. A count under it means the link task holds messages it has not taken, and the block is given away.
 - With the count at its most, the block runs and the bucket is put back to 0, so no debt builds up for the first write to pay. Two cases give a block away all the same, both in the next section: the blocks right after one given away, while somebody still waits, and one waiting block in 512.
 - With no link yet (`DM(0xc4cc9)` 0), the block is given away as before.
 
-What did not work [on unit, 2026-12-20, the fork]: reading the M4's incoming frames instead, a block given away when a frame's header (word 1, the payload's length in its low half) had a length, first for 64 more blocks, then latched until nobody else was ready. Both stopped answering in a recipe of writes at 4 to 8 blocks where #442's code and the count did not. A version of the count that also gave one block in 4,096 away whatever its signal said was taken out: it did not keep those two answering, and kazt81 saw no difference with it on his unit.
+What did not work [on unit, 2026-12-20, the first unit, another build]: reading the M4's incoming frames instead, a block given away when a frame's header (word 1, the payload's length in its low half) had a length, first for 64 more blocks, then latched until nobody else was ready. Both stopped answering in a recipe of writes at 4 to 8 blocks where #442's code and the count did not. A version of the count that also gave one block in 4,096 away whatever its signal said was taken out: it did not keep those two answering, and the second unit showed no difference with it.
 
 ## A preset written past 100% was heard late (issue 441) [on unit, 2026-12-22, two units; offline: disassembly, `tests/test_overload_guard.py`]
 
-With the count alone, a preset written to the edit buffer past 100% was heard late: in 8 of 18 switches on julianoAffonso's unit, up to 13.8 s after the call (0.3 to 0.45 s otherwise), and about 12 and 20 s after the write's return on kazt81's; a read of the edit buffer right after the write waited with it. #442's code, which gives every such block away, did not have it.
+With the count alone, a preset written to the edit buffer past 100% was heard late: in 8 of 18 switches on the first unit, up to 13.8 s after the call (0.3 to 0.45 s otherwise), and about 12 and 20 s after the write's return on the second; a read of the edit buffer right after the write waited with it. #442's code, which gives every such block away, did not have it.
 
-### What the recordings show [on unit, julianoAffonso's]
+### What the recordings show [on unit, the first unit]
 
 A 751 Hz sine into USB 5/6, USB 1 recorded, two presets written by turns, T6 (6 blocks, just past 100%) and T7 (7 blocks, well past), 35 s apart with the USB session open, then 22 s of rest on each with the session closed. A dropped block is one disturbance of the sine's phase about 2 blocks long, so the blocks given away can be timed one by one (the scripts are not in the repository).
 
@@ -56,9 +56,9 @@ A 751 Hz sine into USB 5/6, USB 1 recorded, two presets written by turns, T6 (6 
 - **The net: one waiting block in 512.** With nothing held, somebody waiting and the bucket empty, the block runs and the bucket is put back to 0, but for the block whose wait ended with EMUCLK's bits 4..12 all 0: that one is given away (and followed as above). No memory counts it; a wait ends on a cycle that differs from block to block, so it is one in 512 on average, 170 ms of waiting. It keeps the DSP's own timers going when the M4 is quiet.
 - Under 100% nothing changes: all of it sits behind the bucket's test.
 
-### Measured on julianoAffonso's unit [2026-12-22, HX Stomp, RAM runs, the fork's build]
+### Measured on the first unit [2026-12-22, HX Stomp, RAM runs, another build]
 
-Not this tree's build: the fork julianoAffonso/hxtra at `6dde057`, with 2 NAM slots and features next does not have, among them a load meter whose lines sit in the guard's source there. This file is that one without those lines; the two assemble to the same 86 instructions and 6 words. 18 switches a build, each build measured once. Steps a second: the sine mixed down and averaged over 64 samples, a step being a change of phase of more than 0.5 rad between readings; dropouts a second count each disturbance once.
+Not this tree's build: another build (commit `6dde057`, outside this repository), with 2 NAM slots and features next does not have, among them a load meter whose lines sit in the guard's source there. This file is that one without those lines; the two assemble to the same 86 instructions and 6 words. 18 switches a build, each build measured once. Steps a second: the sine mixed down and averaged over 64 samples, a step being a change of phase of more than 0.5 rad between readings; dropouts a second count each disturbance once.
 
 | | the count | a hold of 256 blocks | **this code** |
 |--|--|--|--|
@@ -71,9 +71,9 @@ Not this tree's build: the fork julianoAffonso/hxtra at `6dde057`, with 2 NAM sl
 | Rest at T7, no session | 255 (quiet) | 272 | 272 |
 | Under 100% (5 blocks) | 0 | 0 | 0 |
 
-"A hold" kept giving blocks away for the next 256 would-be-dropped blocks after a message (kazt81's suggestion in issue 441): on time, but any message armed it, so the rest was noisy. #442's code was not recorded with this recipe on this unit. The count's 0 at T6 and its 255 at T7 are the quiet state, the one a late preset follows.
+"A hold" kept giving blocks away for the next 256 would-be-dropped blocks after a message (suggested in issue 441): on time, but any message armed it, so the rest was noisy. #442's code was not recorded with this recipe on this unit. The count's 0 at T6 and its 255 at T7 are the quiet state, the one a late preset follows.
 
-### Measured on kazt81's unit [2026-12-22, HX Stomp, RAM run; his report in issue 441]
+### Measured on the second unit [2026-12-22, HX Stomp, RAM run; reported in issue 441]
 
 The same source with the load meter's lines left out, as here; a 751 Hz sine in over USB, the dropouts counted from the recording, 60 s with nothing written after the write, one run of each build.
 
@@ -89,7 +89,7 @@ All ten writes returned, and the edit buffer read right after each answered. Of 
 
 ### Not checked
 
-Each build was measured once on each unit. Loads between 94 and 100% on julianoAffonso's unit (kazt81's 8901 is the one such preset run). Quiet times of minutes. Preset changes from the footswitches and from HX Edit: both recipes write the edit buffer over USB. Whether the notice's rule (5 blocks in half a second, again after 5 s without) suits the new pattern of blocks given away. This tree's build as it is: both units ran the same guard code in other builds.
+Each build was measured once on each unit. Loads between 94 and 100% on the first unit (the second unit's 8901 is the one such preset run). Quiet times of minutes. Preset changes from the footswitches and from HX Edit: both recipes write the edit buffer over USB. Whether the notice's rule (5 blocks in half a second, again after 5 s without) suits the new pattern of blocks given away. This tree's build as it is: both units ran the same guard code in other builds.
 
 ## The M4 side: the notice
 
