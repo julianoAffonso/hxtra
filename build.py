@@ -166,6 +166,9 @@ def main():
         # before the MIDI block's step: it takes the primitive after Hold Sustain's (tools/fx_block.py free_prim)
         run(py, "tools/patch_hold_sustain.py", image, titled)
         os.replace(titled, image)
+    if os.environ.get("HX_BASS_VOICE"):
+        run(py, "tools/patch_bass.py", image, titled)
+        os.replace(titled, image)
     if os.environ.get("HX_MIDI_BLOCK"):
         # beside the Metronome, before patch_gate and patch_sidechain move Entry 3's strings and model table back home: an add-model
         # after them copies both to the tail again
