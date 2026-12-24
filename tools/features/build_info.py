@@ -72,7 +72,8 @@ def nam_slots():
 def apply(p):
     for va, stock, what in CALLED:
         p.expect(va, bytes.fromhex(stock), what)
-    names = sorted(p.values)
+    # the Bassist block is a build step of its own (tools/patch_bass.py), not a menu feature: named here, or an editor cannot tell
+    names = sorted([*p.values, *(['bassist'] if os.environ.get('HX_BASS_VOICE') else [])])
     on = [m for m in p.mods if pm.features.name(m) in p.values]
     settings = [(f'{pm.features.name(m)}.{s.key}', p.id(f'{pm.features.name(m)}.{s.key}'), s.max, s.default)
                 for m in on for s in pm.feature_settings(m, p.layout)]
