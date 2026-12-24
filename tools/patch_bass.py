@@ -7,6 +7,7 @@ Run where build.py runs tools/patch_hold_sustain.py (HX_BASS_VOICE=1). It adds t
 host, with the knobs Voice, Tone, Body, Range and Level, and On, hidden, which the block's on/off drives: as Hold Sustain's, the block is of kind 24, never bypassed, and is silent
 when off, so that the guitar never goes down the bass's path. Its kernel (tools/suboct/block) goes into Entry 2 packed, with the routine that opens it (pack.py), at the bottom of
 Block 3's room, which the features of tools/block3.py fill from the top. It fits beside one NAM slot.
+After power-up the first Bassist is silent for 0.34 s while it opens.
 """
 import argparse
 import os

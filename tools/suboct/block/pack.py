@@ -1,13 +1,13 @@
 """The bass kernel packed for the boot stream, and the routine that opens it (Entry 2 has 7.8 KB left beside one NAM and the owner's extras; the kernel is 12 KB).
 
 A bit-by-bit coder: each bit's chance is guessed from three hashed contexts (which byte of the instruction and the bits before; the byte above; the opcode), then an arithmetic coder.
-The words are the ones the boot loader would write (data, then two 48-bit instructions in three words), so opening is plain 32-bit stores. A few instructions are opened at each call, the block
-silent meanwhile (under 0.2 s after the first call); a wrong sum leaves it silent for good. Everything is integer or single-precision add and multiply, so Python and the DSP agree to the bit."""
+The words are the ones the boot loader would write (data, then two 48-bit instructions in three words), so opening is plain 32-bit stores. Two instructions are opened at each call, about what a
+call of the open kernel costs, the block silent meanwhile (under 0.35 s after the first call); a wrong sum leaves it silent for good. Everything is integer or single-precision add and multiply, so Python and the DSP agree to the bit."""
 import os, sys
 D = os.path.dirname(os.path.abspath(__file__)); [sys.path.insert(0, D + q) for q in ("/../..", "/../../sharc", "/..", "")]
 import numpy as np, sasm
 ASM = D + "/bass_block.asm"                                           # kernel.build(False), written by `kernel.py packed`
-SLOTS, LR, PAIRS = 2700, 0.3, 2; K1, K2 = 0x9E3779B1, 0x2F0B4C47; F = np.float32; M32 = 0xFFFFFFFF; TOP = (1 << 31) - 1
+SLOTS, LR = 2700, 0.3; K1, K2 = 0x9E3779B1, 0x2F0B4C47; F = np.float32; M32 = 0xFFFFFFFF; TOP = (1 << 31) - 1
 def image(dm):
     """the kernel assembled with its data at normal word dm -> (words, entry's 48-bit address). The code starts at an even instruction, three words to two."""
     from block3 import nw, pm_at
@@ -17,7 +17,7 @@ def image(dm):
     secs, sym = size(dm, pm); d = [int(w) & M32 for s in secs if s.kind == "dm" for w in s.words]; c = [w for s in secs if s.kind == "pm" for w in s.words]; c += [0] * (len(c) & 1)
     raw = b"".join(w.to_bytes(6, "little") for w in c); w = d + [0] * (nw(pm) - dm - len(d)) + list(np.frombuffer(raw, "<u4").astype(int)); return [int(q) for q in w], sym["CUSTOM_AMP_ENTRY"], pm, c
 def pack(words):
-    words = list(words) + [0] * (-len(words) % (3 * PAIRS)); by_ = np.array(words, "<u4").tobytes(); T = [F(0)] * SLOTS; rng, low, nsh = TOP, 0, 0; lr, sc = F(LR), F(2 ** -12); used = []
+    words = list(words) + [0] * (-len(words) % 3); by_ = np.array(words, "<u4").tobytes(); T = [F(0)] * SLOTS; rng, low, nsh = TOP, 0, 0; lr, sc = F(LR), F(2 ** -12); used = []
     for g in range(0, len(by_), 6):
         up = op = 0
         for by in range(5, -1, -1):
@@ -176,7 +176,6 @@ bu_q:   DM(I4, 1) = R0;
     R6 = DM(BU_WORD);
     R7 = DM(BU_BITS);
     R3 = DM(BU_K + 1);
-    LCNTR = {PAIRS}, DO bu_p UNTIL LCE;
         R0 = 0;
         DM(BU_BUF) = R0;
         DM(BU_BUF + 1) = R0;
@@ -300,7 +299,7 @@ bu_w:       DM(I4, 1) = R1;
         DM(BU_OUT) = R0;
         R1 = DM(BU_LEFT);
         R1 = R1 - 1;
-bu_p:   DM(BU_LEFT) = R1;
+        DM(BU_LEFT) = R1;
     R1 = PASS R1;
     IF NE JUMP bu_x;
     R2 = PASS R2;                       // all open: the sum must come to 0
@@ -325,7 +324,8 @@ def plan(lo, hi):
     words, main, kpm, code = image(lo); words, c0, packed, used = pack(words); packed = packed + [0, 0]; T = SLOTS      # it reads up to two words ahead
     size = lambda *a: sasm.assemble(loader(*a), "opener.asm")
     n = sum(len(s.words) for s in size(0xE0000, 0x8C200, lo, words, c0, 0xE1000, packed, 0xE2000, main)[0] if s.kind == "pm"); pm = pm_at(hi) - n - (n & 1); probe = size(0xE0000, 0x8C200, lo, words, c0, 0xE1000, packed, 0xE2000, main)[0]; dm = nw(pm) - (max(s.addr + len(s.words) for s in probe if s.kind == "dm") - 0xE0000); table = dm - T; at = table - len(packed)
-    room = min(at + (31 + used[2 * i + 1]) // 32 - 2 - (lo + 3 * i + 3) for i in range(len(words) // 3)); assert room >= 0, f"{-room} words short"
+    room = min(at + (31 + used[2 * i + 1]) // 32 - 2 - (lo + 3 * i + 3) for i in range(len(words) // 3))
+    if room < 0: raise SystemExit(f"Bassist: Block 3 is {-room} words short beside this build's NAM slots and DSP features (HX_NAM_SLOTS=1 leaves the most)")
     secs, sym = size(dm, pm, lo, words, c0, at, packed, table, main); out = [(s.kind, s.addr, list(s.words)) for s in secs] + [("dm", at, packed), ("dm", table, [0] * T)]
     span = sorted((a if k == "dm" else nw(a), (a if k == "dm" else nw(a)) + (len(w) if k == "dm" else 3 * -(-len(w) // 2))) for k, a, w in out); assert all(p[1] <= q[0] for p, q in zip(span, span[1:])) and span[0][0] >= lo and span[-1][1] <= hi, span
     return out, sym["CUSTOM_AMP_ENTRY"], dict(words=words, lo=lo, kpm=kpm, code=code, main=main, spare=room, packed=len(packed), opener=n, left=sym["BU_LEFT"], used=hi - lo)
