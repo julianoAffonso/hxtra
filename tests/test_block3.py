@@ -12,6 +12,9 @@ import nam_multi
 
 ROOT = Path(__file__).resolve().parent.parent
 EVERY = [f for f, _ in block3.FEATURES]
+# Hold Sustain and Bassist together don't fit beside all the others, even with no NAM: the selections that take every feature
+# leave Bassist out
+ALL_BUT_BASS = [f for f in EVERY if f != 'HX_BASSIST']
 
 
 def env_of(flags, slots=None):
@@ -67,7 +70,8 @@ def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
-                                                        'HX_IO_METER': 363, 'HX_OVERLOAD_GUARD': 102}
+                                                        'HX_IO_METER': 363, 'HX_OVERLOAD_GUARD': 102,
+                                                        'HX_BASSIST': 6060}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -83,15 +87,16 @@ def test_every_selection_that_fits_places_clear_of_each_other_and_inside_the_roo
                 with pytest.raises(SystemExit, match=f'{slots} NAM slots leave'):
                     block3.slots(env)
                 continue
-            got = [r for f in on for r in ranges(f, env)]
+            got = [(a, b) for f in on for a, b in ranges(f, env) if a < b]     # the Bassist's room is all data
             assert all(lo <= a and b <= hi for a, b in got)
             assert not any(overlap(a, b) for a, b in itertools.combinations(got, 2))
-            assert hi - min((a for a, _ in got), default=hi) <= sum(block3.cost(f, on) for f in on)
+            top = [f for f in on if f not in block3.BOTTOM]
+            assert hi - min((a for f in top for a, _ in ranges(f, env)), default=hi) <= sum(block3.cost(f, on) for f in top)
 
 
 def test_features_pack_down_from_the_top_in_order():
-    env = env_of(EVERY, 0)
-    click, gate, gr, usb, sc, midi, phones, hold, dist, io, og, di = (ranges(f, env) for f in EVERY)
+    env = env_of(ALL_BUT_BASS, 0)
+    click, gate, gr, usb, sc, midi, phones, hold, dist, io, og, di = (ranges(f, env) for f in ALL_BUT_BASS)
     assert click[1][1] == block3.room(0)[1]
     assert sc[0][1] <= sc[1][0] <= sc[1][1] <= usb[0][0]
     assert usb[0][1] <= usb[1][0] <= usb[1][1] <= gr[0][0]
@@ -116,7 +121,7 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots({}) == 3
     assert block3.slots(env_of(['HX_CLICK', 'HX_FX_GATE'])) == 3
     assert block3.slots(env_of(['HX_GR'])) == 2
-    boxes = [f for f in EVERY if f not in ('HX_IO_METER', 'HX_OVERLOAD_GUARD')]
+    boxes = [f for f in ALL_BUT_BASS if f not in ('HX_IO_METER', 'HX_OVERLOAD_GUARD')]
     assert block3.slots(env_of([f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 2
     assert block3.slots(env_of([f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND')])) == 1     # Auto-Gain's 147 words more
     assert block3.slots(env_of([f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER')])) == 1   # DI Blend's 306 more
@@ -130,7 +135,9 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0
     assert block3.cost('HX_HOLD_SUSTAIN') + block3.cost('HX_GR') <= block3.words(1)    # Block 3 has room beside 1 slot,
     assert block3.entry2(1, ['HX_HOLD_SUSTAIN', 'HX_GR']) > block3.ENTRY2_MAX          # Entry 2 not
-    assert block3.slots(env_of(EVERY)) == 0
+    assert block3.slots(env_of(ALL_BUT_BASS)) == 0
+    with pytest.raises(SystemExit, match='words of Block 3, more than it has'):
+        block3.slots(env_of(EVERY))
 
 
 def test_slots_count_entry2_as_well(monkeypatch):
@@ -145,7 +152,7 @@ def test_slots_count_entry2_as_well(monkeypatch):
 
 
 def test_slots_set_is_checked():
-    assert block3.slots(env_of(EVERY, 0)) == 0
+    assert block3.slots(env_of(ALL_BUT_BASS, 0)) == 0
     with pytest.raises(SystemExit, match='HX_NAM_SLOTS is one of 3, 2, 1, 0'):
         block3.slots({block3.VAR: '4'})
     with pytest.raises(SystemExit, match='HX_GR take 732 words of Block 3; 3 NAM slots leave 512'):
@@ -242,8 +249,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 28            # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_FX_GATE', 'HX_USB_MONITOR', 'HX_HOLD_SUSTAIN'])
+ENTRY2_LEFT = 12            # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_FX_GATE', 'HX_USB_MONITOR', 'HX_GATE_SC', 'HX_MIDI_BLOCK', 'HX_DIST_XOVER', 'HX_BASSIST', 'HX_OVERLOAD_GUARD'])
 
 
 def test_entry2_has_every_features_bytes():
@@ -284,9 +291,9 @@ def test_resource_limits_states_entry2s_room():
 # leaves), the I/O meters and the guard beside every other but the Phones block at 1 (with it they need 1,684 B more), and the
 # worst case
 ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
-                 + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
-                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
-                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK"))}']
+                 + [f'HX_NAM_SLOTS=2 {" ".join(f for f in ALL_BUT_BASS if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in ALL_BUT_BASS if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in ALL_BUT_BASS if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK"))}']
                  + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
 
 

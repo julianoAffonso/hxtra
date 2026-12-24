@@ -5,7 +5,8 @@ usage: block3.py    (prints the room for each NAM slot count, each feature's cos
 
 The DSP features' code (the Metronome's kernel, the FX Loop gate, the GR meter's wrapper) all goes in one room of Block 3:
 between NAM A2 Lite's slots and its cold code (tools/sharc/nam_multi.py Layout), or, with no NAM, all of Block 3 from B3 to the
-cold code's end. place() packs the features that are on from the top of the room down, in FEATURES order: each one's code from
+cold code's end. place() packs the features that are on from the top of the room down, in FEATURES order (those in BOTTOM go at
+the bottom of the room instead): each one's code from
 an even 48-bit address, its data right under it, the next feature under a whole instruction pair. So a feature takes cost()
 words whatever else is on, but for a feature of BESIDE, whose code is smaller beside another's. A feature of STOCK_PM has a
 second code section in stock code no stock graph runs, which costs nothing of the room.
@@ -37,17 +38,24 @@ SLOTS = (3, 2, 1, 0)
 # (switch, the tool whose dsp_size() gives its (data words, instructions)), from the top of the room down
 FEATURES = (('HX_CLICK', 'patch_click'), ('HX_FX_GATE', 'patch_gate'), ('HX_GR', 'patch_comp'), ('HX_USB_MONITOR', 'patch_usbmon'),
             ('HX_GATE_SC', 'patch_sidechain'), ('HX_MIDI_BLOCK', 'patch_midi'), ('HX_PHONES_BLOCK', 'patch_phones'),
-            ('HX_HOLD_SUSTAIN', 'patch_hold_sustain'), ('HX_DIST_XOVER', 'patch_autogain'), ('HX_IO_METER', 'patch_iometer'),
+            ('HX_HOLD_SUSTAIN', 'patch_hold_sustain'), ('HX_DIST_XOVER', 'patch_autogain'),
+            ('HX_BASSIST', 'patch_bassist'), ('HX_IO_METER', 'patch_iometer'),
             ('HX_OVERLOAD_GUARD', 'patch_overload'), ('HX_DI_BLEND', 'patch_diblend'))
 # Entry 2, the DSP boot stream: its partition, the build's bytes with no DSP feature by NAM slot count, and the bytes each
 # feature's LDR blocks add (measured; tests/test_block3.py's firmware tests build them)
 ENTRY2_MAX = 0x80000
 ENTRY2_BASE = {3: 512260, 2: 512188, 1: 512164, 0: 490648}
 ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3300, 'HX_USB_MONITOR': 1344, 'HX_GATE_SC': 1068, 'HX_MIDI_BLOCK': 236,
-          'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772, 'HX_DIST_XOVER': 676, 'HX_IO_METER': 1600, 'HX_OVERLOAD_GUARD': 424,
+          'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772, 'HX_DIST_XOVER': 676, 'HX_BASSIST': 7384, 'HX_IO_METER': 1600, 'HX_OVERLOAD_GUARD': 424,
           'HX_DI_BLEND': 1292}
+# What a feature adds more with no NAM A2 Lite: the Bassist's kernel packs worse at the addresses it has there. m4cache's page
+# counts ENTRY2 alone, as it may: with no NAM, Entry 2 has room for every feature at once (tests/test_block3.py).
+ENTRY2_NO_NAM = {'HX_BASSIST': 500}
 ENTRY2_SHARED = 256         # what USB monitoring leaves out beside the Phones block: the registry rows its wrappers take (the Level
 #                             gain's, USB out's: 44 bytes each) and CTRL_80's 28 instructions (168) of its code's LDR block
+# Features at the bottom of the room, not from the top: the Bassist's kernel comes packed and opens itself at the bottom of its
+# words (tools/patch_bassist.py), and there its addresses, so its packed bytes, are the same whatever else is on.
+BOTTOM = ('HX_BASSIST',)
 # A feature whose code is smaller beside another's: {switch: the other's}. The Phones block's Level gain control function takes USB
 # monitoring's mode too, so USB monitoring leaves out its own (usb_monitor.asm's CTRL_80; tools/patch_usbmon.py).
 BESIDE = {'HX_USB_MONITOR': 'HX_PHONES_BLOCK'}
@@ -145,7 +153,8 @@ def fits(slots, flags):
 def entry2(slots, flags):
     """Entry 2's bytes in the build with `slots` NAM slots and the DSP features flags on."""
     shared = ENTRY2_SHARED * ({'HX_USB_MONITOR', 'HX_PHONES_BLOCK'} <= set(flags))
-    return ENTRY2_BASE[slots] + sum(ENTRY2[f] for f in flags) - shared
+    no_nam = sum(ENTRY2_NO_NAM.get(f, 0) for f in flags) if slots == 0 else 0
+    return ENTRY2_BASE[slots] + sum(ENTRY2[f] for f in flags) + no_nam - shared
 
 
 def entry2_worst():
@@ -181,13 +190,19 @@ def place(flag, env=os.environ):
     env = {**env, flag: '1'}
     s, flags = slots(env), on(env)
     lo, top = room(s)
+    if flag in BOTTOM:
+        n_dm, n_pm = size(flag)
+        return lo, pm_at(lo + n_dm)
+    floor = lo + sum(cost(f, flags) for f in flags if f in BOTTOM)
     for f in flags:
+        if f in BOTTOM:
+            continue
         n_dm, n_pm = size(f, BESIDE.get(f) in flags)
         pm = pm_at(top) - n_pm - (n_pm & 1)
         dm = nw(pm) - n_dm
-        if dm < lo:
+        if dm < floor:
             raise SystemExit(f'{f}\'s DSP code ({n_dm} words, {n_pm} instructions) does not fit beside {s} NAM slots: '
-                             f'{dm:#x} < {lo:#x}')
+                             f'{dm:#x} < {floor:#x}')
         if f == flag:
             return dm, pm
         top = top - cost(f, flags)

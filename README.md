@@ -334,6 +334,14 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 - **Auto-Gain** (Off by default): On turns the drive down by as much as it adds, so Mix keeps an even loudness; Off leaves the block's own level.
 - At the defaults (Frequency Off, Mix 100 %, Auto-Gain Off) each block sounds as on stock firmware, and counts 1% more toward the DSP limit.
 
+### <img src="docs/assets/icons/bassist.svg" width="28" height="28" align="top" alt=""> Bassist
+
+*New block: Pitch/Synth › Mono › Bassist. HX Stomp only, a DSP box on the setup page*
+
+- Play the guitar and hear a bass an octave down, and only the bass: Precision, Jazz, Hofner, Acoustic or Moog.
+- **Tone**, **Body** (0 … 10), **Range** (the highest guitar note that gets a bass) and **Level** (−60 … +12 dB). Off is silent.
+- It follows one note at a time (the root of a chord), some 70 ms behind the stroke. It counts 5.9% toward the DSP limit and fits in a build with 1 NAM A2 Lite block or none.
+
 ### <img src="docs/assets/icons/hold-sustain.svg" width="28" height="28" align="top" alt=""> Hold Sustain
 
 *New block: Pitch/Synth › Mono › Hold Sustain. HX Stomp only*
@@ -467,7 +475,7 @@ One person chose every feature and decided how each should look, feel and behave
 
 - Pick HX Stomp XL in the setup page's first step and give it your own HX Stomp XL 3.80.0 firmware file. The page builds every feature the HX Stomp XL has, with 2 NAM A2 Lite blocks; Real block names is the one choice.
 - **On the HX Stomp XL**: NAM A2 Lite, BPM Display, Breathing Line, DSP Usage Display, the gain reduction meter (without its GR Meter section), Label Color, Foot Switch Long Press and Virtual Footswitches, More Snapshots (1–4 and 5–8), Lit Snapshot Switches, Preset Mode LED Color, Real Block Names, TAP LED Color, Tap Command, the tuner settings, Volume Off, USB & Send Routing, the Looper settings, the Metronome, FX Loop Noise Gate and Noise Gate Input Sidechain.
-- **HX Stomp only**: EXP Display, I/O Meters, Footswitch View, More Blocks, the MIDI and Phones blocks, Hold Sustain, DI Blend and Distortion Mix.
+- **HX Stomp only**: EXP Display, I/O Meters, Footswitch View, More Blocks, the MIDI and Phones blocks, Bassist, Hold Sustain, DI Blend and Distortion Mix.
 - **Less tested**: HX Stomp XL builds have had far fewer hours on a real unit. They're checked by automated tests and by the test runs HX Stomp XL owners report on [#272](https://github.com/wisemandenny/hxtra/issues/272). Its open issues are under [Known issues](#known-issues).
 
 &nbsp;
@@ -498,7 +506,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 
 - **Compressor Gain Reduction Meter**, on the compressors that have it
 - **Metronome**, while the block is in a preset
-- **Hold Sustain**, while the block is in a preset
+- **Bassist** and **Hold Sustain**, while the block is in a preset
 - **DI Blend**, a little all the time, and a little more while the knob is not Off
 - **Distortion Mix**, 1% on each mono distortion block, when ticked on the setup page, and a little for the Auto-Gain setting
 - **FX Loop Noise Gate**, on each FX Loop and Return block
@@ -516,7 +524,7 @@ If you hear crackling, leave those out on the setup page.
 <td valign="top">
 
 ### <img src="docs/assets/icons/faq-choose.svg" width="28" height="28" align="top" alt=""> Can I choose which features I get?
-Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box), Hold Sustain, DI Blend and Distortion Mix. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
+Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box), Bassist, Hold Sustain, DI Blend and Distortion Mix. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
 
 &nbsp;
 

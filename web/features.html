@@ -193,6 +193,12 @@
     <td data-i18n="fx-loop-gate.where">The block's Gate, Threshold and Decay knobs</td>
     </tr>
     <tr>
+    <td><a href="#bassist" data-i18n="bassist.name">Bassist</a></td>
+    <td data-i18n="bassist.desc">A block that turns the guitar into a bass an octave down: play a line and only the bass comes out, in one of five voices.</td>
+    <td data-i18n="bassist.floc">Model browser: Pitch/Synth &gt; Mono &gt; Bassist</td>
+    <td data-i18n="bassist.where">The block's Voice, Tone, Body, Range and Level knobs</td>
+    </tr>
+    <tr>
     <td><a href="#hold-sustain" data-i18n="hold-sustain.name">Hold Sustain</a></td>
     <td data-i18n="hold-sustain.desc">A block that holds the sound you just played: turn it on and that sound rings on under what you play next, as if frozen; turn it off and it fades out.</td>
     <td data-i18n="hold-sustain.floc">Model browser: Pitch/Synth &gt; Mono &gt; Hold Sustain</td>
@@ -791,6 +797,60 @@
         <td><strong>Decay</strong></td>
         <td>0.01 … <strong>0.1</strong> … 1 s</td>
         <td data-i18n="fx-loop-gate.what3">How fast the gate closes.</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section class="card feat" id="bassist">
+      <h2><img class="ico" src="../docs/assets/icons/bassist.svg" width="28" height="28" alt=""><span data-i18n="bassist.name">Bassist</span></h2>
+      <p data-i18n="bassist.p1">Plays a bass under your fingers: each note comes out as a bass note an octave down, and the guitar itself does not come out. Add it from the model browser, Pitch/Synth &gt; Mono &gt; Bassist. To hear the guitar too, put the block on one side of a split. HX Stomp only.</p>
+  <ul>
+  <li data-i18n="bassist.li1"><strong>One note at a time:</strong> it is made for single lines and slow chords, where it plays one note, mostly the root. On fast strumming it misses notes or picks the wrong one. On recordings of real guitar, tested on a computer, it played the right note about 9 times in 10.</li>
+  <li data-i18n="bassist.li2"><strong>It is a little late:</strong> the bass note comes some 70 ms after your stroke. The first time it runs after power-on it is silent for about 0.2 s.</li>
+  <li data-i18n="bassist.li3"><strong>Off is silent:</strong> a bypassed Bassist lets nothing through, so that the guitar never goes down the bass's side of a split. Footswitches and snapshots turn it on and off as they do other blocks.</li>
+  <li data-i18n="bassist.li4"><strong>Voices:</strong> Precision, Jazz, Hofner, Acoustic (an upright bass) and Moog (a synth bass). Each aims at the sound of that instrument; none is a model or a sample of it.</li>
+  <li data-i18n="bassist.li5"><strong>DSP:</strong> the block counts 5.9% toward the DSP limit.</li>
+  <li data-i18n="bassist.li6"><strong>Beside NAM A2 Lite:</strong> it fits in a build with 1 NAM A2 Lite block or none. With 1, little DSP memory is left for the other DSP features: the FX Loop gate and Input Sidechain still fit, the gain reduction meter and Hold Sustain do not.</li>
+  <li data-i18n="bassist.li7"><strong>Presets</strong> store the block as preset ID 383. HX Edit has its own list of models and isn't expected to know the block, so an edit in HX Edit that writes the whole preset back may drop it. Opening such a preset in HX Edit or on stock firmware is not tested yet.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="bassist.where">The block's Voice, Tone, Body, Range and Level knobs</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.knob">Knob</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Voice</strong></td>
+        <td><strong>Precision</strong>, Jazz, Hofner, Acoustic, Moog</td>
+        <td data-i18n="bassist.what1">Which bass plays.</td>
+        </tr>
+        <tr>
+        <td><strong>Tone</strong></td>
+        <td>0 … <strong>5</strong> … 10</td>
+        <td data-i18n="bassist.what2">Darker or brighter: the voice's low-pass, up to an octave down or up.</td>
+        </tr>
+        <tr>
+        <td><strong>Body</strong></td>
+        <td>0 … <strong>5</strong> … 10</td>
+        <td data-i18n="bassist.what3">Fuller or leaner, at about the same loudness. On the Moog it opens the filter and adds a second oscillator.</td>
+        </tr>
+        <tr>
+        <td><strong>Range</strong></td>
+        <td>0 … <strong>10</strong></td>
+        <td data-i18n="bassist.what4">The highest guitar note that gets a bass: at 0 the open A string, about 1.3 semitones higher each step, at 10 every note.</td>
+        </tr>
+        <tr>
+        <td><strong>Level</strong></td>
+        <td>−60 … <strong>0</strong> … +12 dB</td>
+        <td data-i18n="bassist.what5">The bass's volume.</td>
         </tr>
         </tbody>
         </table></div>
@@ -1538,6 +1598,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Una puerta de ruido sobre lo que vuelve del loop, como la del bloque Input, para que un pedal ruidoso en el loop ya no necesite un bloque Noise Gate.",
     "fx-loop-gate.floc": "Los bloques FX Loop y Return",
     "fx-loop-gate.where": "Las perillas Gate, Threshold y Decay del bloque",
+    "bassist.name": "Bassist",
+    "bassist.desc": "Un bloque que convierte la guitarra en un bajo una octava por debajo: tocas una línea y solo sale el bajo, con una de cinco voces.",
+    "bassist.floc": "Navegador de modelos: Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "Las perillas Voice, Tone, Body, Range y Level del bloque",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "Un bloque que sostiene el sonido que acabas de tocar: actívalo y ese sonido sigue sonando bajo lo que toques después, como congelado; desactívalo y se desvanece.",
     "hold-sustain.floc": "Navegador de modelos: Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -1665,6 +1729,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Activa la puerta. En Off, el bloque suena como con el firmware original.",
     "fx-loop-gate.what2": "Por debajo de este nivel, la señal que vuelve se silencia.",
     "fx-loop-gate.what3": "Lo rápido que se cierra la puerta.",
+    "bassist.p1": "Toca un bajo con tus dedos: cada nota sale como una nota de bajo una octava por debajo, y la guitarra en sí no sale. Añádelo desde el navegador de modelos, Pitch/Synth &gt; Mono &gt; Bassist. Para oír también la guitarra, pon el bloque en un lado de un split. Solo en el HX Stomp.",
+    "bassist.li1": "<strong>Una nota a la vez:</strong> está hecho para líneas de una nota y acordes lentos, donde toca una nota, casi siempre la fundamental. Con rasgueos rápidos se salta notas o elige la equivocada. Con grabaciones de guitarra real, probadas en un ordenador, tocó la nota correcta unas 9 de cada 10 veces.",
+    "bassist.li2": "<strong>Llega un poco tarde:</strong> la nota de bajo suena unos 70 ms después de tu ataque. La primera vez que funciona tras encender, queda en silencio unos 0,2 s.",
+    "bassist.li3": "<strong>Apagado es silencio:</strong> un Bassist en bypass no deja pasar nada, para que la guitarra nunca vaya por el lado del bajo de un split. Los footswitches y snapshots lo encienden y apagan como a los demás bloques.",
+    "bassist.li4": "<strong>Voces:</strong> Precision, Jazz, Hofner, Acoustic (un contrabajo) y Moog (un bajo de sintetizador). Cada una apunta al sonido de ese instrumento; ninguna es un modelo ni un sample de él.",
+    "bassist.li5": "<strong>DSP:</strong> el bloque cuenta un 5,9 % del límite de DSP.",
+    "bassist.li6": "<strong>Junto a NAM A2 Lite:</strong> cabe en una compilación con 1 bloque NAM A2 Lite o ninguno. Con 1, queda poca memoria DSP para las demás funciones: la puerta del FX Loop e Input Sidechain todavía caben; el medidor de reducción de ganancia y Hold Sustain no.",
+    "bassist.li7": "<strong>Los presets</strong> guardan el bloque como preset ID 383. HX Edit tiene su propia lista de modelos y no se espera que conozca el bloque, así que una edición en HX Edit que reescriba todo el preset puede eliminarlo. Abrir un preset así en HX Edit o con el firmware original aún no está probado.",
+    "bassist.what1": "Qué bajo suena.",
+    "bassist.what2": "Más oscuro o más brillante: el paso bajo de la voz, hasta una octava abajo o arriba.",
+    "bassist.what3": "Más lleno o más delgado, con casi el mismo volumen. En el Moog abre el filtro y añade un segundo oscilador.",
+    "bassist.what4": "La nota de guitarra más aguda que recibe bajo: en 0 la cuerda A al aire, unos 1,3 semitonos más por paso, en 10 todas las notas.",
+    "bassist.what5": "El volumen del bajo.",
     "hold-sustain.p1": "Sostiene el sonido que acabas de tocar y lo deja sonar bajo lo que toques después (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Añádelo desde el navegador de modelos, Pitch/Synth &gt; Mono &gt; Hold Sustain, el último de la lista. Al activar el bloque, toma el último cuarto de segundo de lo que tocaste, un acorde o una nota, y lo sigue tocando como un pad constante que entra poco a poco en el tiempo de Attack. Al desactivarlo, el pad se desvanece en el tiempo de Release. La luz de su footswitch indica si está sosteniendo un sonido. Solo en el HX Stomp.",
     "hold-sustain.li1": "<strong>Footswitch:</strong> asigna un footswitch al bloque (Bypass Assign). Con Latching, sostiene el sonido de una pulsación a la siguiente; con Momentary, solo mientras lo mantienes pulsado. Desactívalo y vuelve a activarlo rápido para capturar un sonido nuevo mientras el anterior se desvanece.",
     "hold-sustain.li2": "<strong>Tu propia señal</strong> sigue pasando por el bloque. Dry Level ajusta su volumen mientras suena el sonido sostenido: llega a ese nivel a medida que entra el sonido sostenido, y vuelve a 0 dB a medida que este se desvanece. En −60 dB, su valor mínimo, solo suena el sonido sostenido.",
@@ -1935,6 +2012,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Um noise gate no sinal que volta do loop, como o do bloco Input, para que um pedal ruidoso no loop não precise mais de um bloco Noise Gate.",
     "fx-loop-gate.floc": "Os blocos FX Loop e Return",
     "fx-loop-gate.where": "Os knobs Gate, Threshold e Decay do bloco",
+    "bassist.name": "Bassist",
+    "bassist.desc": "Um bloco que transforma a guitarra em um baixo uma oitava abaixo: toque uma linha e só o baixo sai, em uma de cinco vozes.",
+    "bassist.floc": "Navegador de modelos: Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "Os botões Voice, Tone, Body, Range e Level do bloco",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "Um bloco que segura o som que você acabou de tocar: ligue-o e esse som continua soando por baixo do que você tocar em seguida, como congelado; desligue-o e ele some aos poucos.",
     "hold-sustain.floc": "Navegador de modelos: Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -2062,6 +2143,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Liga o gate. Em Off, o bloco soa como no firmware original.",
     "fx-loop-gate.what2": "Abaixo deste nível, o sinal que volta é silenciado.",
     "fx-loop-gate.what3": "A velocidade com que o gate fecha.",
+    "bassist.p1": "Toca um baixo sob os seus dedos: cada nota sai como uma nota de baixo uma oitava abaixo, e a guitarra em si não sai. Adicione pelo navegador de modelos, Pitch/Synth &gt; Mono &gt; Bassist. Para ouvir a guitarra também, ponha o bloco em um lado de um split. Só na HX Stomp.",
+    "bassist.li1": "<strong>Uma nota por vez:</strong> ele é feito para linhas de uma nota só e acordes lentos, onde toca uma nota, quase sempre a tônica. Em batidas rápidas ele perde notas ou escolhe a errada. Em gravações de guitarra de verdade, testadas no computador, tocou a nota certa em cerca de 9 de cada 10 vezes.",
+    "bassist.li2": "<strong>Ele atrasa um pouco:</strong> a nota de baixo vem uns 70 ms depois do seu ataque. Na primeira vez que roda depois de ligar, fica mudo por cerca de 0,2 s.",
+    "bassist.li3": "<strong>Desligado é mudo:</strong> um Bassist em bypass não deixa passar nada, para a guitarra nunca ir pelo lado do baixo de um split. Footswitches e snapshots o ligam e desligam como aos outros blocos.",
+    "bassist.li4": "<strong>Vozes:</strong> Precision, Jazz, Hofner, Acoustic (um contrabaixo acústico) e Moog (um baixo de sintetizador). Cada uma busca o som daquele instrumento; nenhuma é um modelo nem um sample dele.",
+    "bassist.li5": "<strong>DSP:</strong> o bloco conta 5,9% do limite de DSP.",
+    "bassist.li6": "<strong>Junto com o NAM A2 Lite:</strong> ele cabe em uma compilação com 1 bloco NAM A2 Lite ou nenhum. Com 1, sobra pouca memória DSP para as outras funções: o gate do FX Loop e o Input Sidechain ainda cabem; o medidor de redução de ganho e o Hold Sustain não.",
+    "bassist.li7": "<strong>Os presets</strong> guardam o bloco como preset ID 383. O HX Edit tem a própria lista de modelos e não deve conhecer o bloco, então uma edição no HX Edit que regrave o preset inteiro pode removê-lo. Abrir um preset assim no HX Edit ou no firmware original ainda não foi testado.",
+    "bassist.what1": "Qual baixo toca.",
+    "bassist.what2": "Mais escuro ou mais brilhante: o passa-baixa da voz, até uma oitava abaixo ou acima.",
+    "bassist.what3": "Mais cheio ou mais magro, com quase o mesmo volume. No Moog ele abre o filtro e soma um segundo oscilador.",
+    "bassist.what4": "A nota mais aguda da guitarra que ganha baixo: em 0 a corda A solta, cerca de 1,3 semitom a mais por passo, em 10 todas as notas.",
+    "bassist.what5": "O volume do baixo.",
     "hold-sustain.p1": "Segura o som que você acabou de tocar e o deixa soando por baixo do que você tocar em seguida (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Adicione-o pelo navegador de modelos, Pitch/Synth &gt; Mono &gt; Hold Sustain, o último da lista. Ao ligar o bloco, ele pega o último quarto de segundo do que você tocou, um acorde ou uma nota, e continua tocando isso como um pad contínuo que entra aos poucos no tempo de Attack. Ao desligá-lo, o pad some aos poucos no tempo de Release. A luz do footswitch dele mostra se ele está segurando um som. Só no HX Stomp.",
     "hold-sustain.li1": "<strong>Footswitch:</strong> atribua um footswitch ao bloco (Bypass Assign). Latching segura o som de uma pressão até a seguinte; Momentary, só enquanto você o mantém pressionado. Desligue e ligue de novo rapidamente para capturar um som novo enquanto o anterior some aos poucos.",
     "hold-sustain.li2": "<strong>Seu próprio sinal</strong> continua passando pelo bloco. Dry Level define o volume dele enquanto o som sustentado toca: o volume vai até esse nível conforme o som sustentado entra, e volta a 0 dB conforme o som some. Em −60 dB, o valor mínimo, só o som sustentado toca.",
@@ -2332,6 +2426,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Un noise gate sur ce qui revient de la boucle, comme celui du bloc Input : une pédale bruyante dans la boucle n'occupe plus de bloc Noise Gate.",
     "fx-loop-gate.floc": "Les blocs FX Loop et Return",
     "fx-loop-gate.where": "Les potentiomètres Gate, Threshold et Decay du bloc",
+    "bassist.name": "Bassist",
+    "bassist.desc": "Un bloc qui transforme la guitare en basse une octave plus bas : jouez une ligne et seule la basse sort, avec une des cinq voix.",
+    "bassist.floc": "Navigateur de modèles : Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "Les potentiomètres Voice, Tone, Body, Range et Level du bloc",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "Un bloc qui tient le son que vous venez de jouer : activez-le et ce son continue de sonner sous ce que vous jouez ensuite, comme figé ; désactivez-le et il s'estompe.",
     "hold-sustain.floc": "Navigateur de modèles : Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -2459,6 +2557,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Active le gate. Sur Off, le bloc sonne comme sur le firmware d'origine.",
     "fx-loop-gate.what2": "Sous ce niveau, le signal de retour est coupé.",
     "fx-loop-gate.what3": "La vitesse de fermeture du gate.",
+    "bassist.p1": "Joue une basse sous vos doigts : chaque note sort en note de basse une octave plus bas, et la guitare elle-même ne sort pas. Ajoutez-le depuis le navigateur de modèles, Pitch/Synth &gt; Mono &gt; Bassist. Pour entendre aussi la guitare, placez le bloc d’un côté d’un split. HX Stomp seulement.",
+    "bassist.li1": "<strong>Une note à la fois :</strong> il est fait pour les lignes note à note et les accords lents, où il joue une note, le plus souvent la fondamentale. Sur une rythmique rapide, il manque des notes ou se trompe. Sur des enregistrements de vraie guitare, testés sur ordinateur, il a joué la bonne note environ 9 fois sur 10.",
+    "bassist.li2": "<strong>Il a un peu de retard :</strong> la note de basse arrive quelque 70 ms après votre attaque. À son premier passage après la mise sous tension, il reste muet environ 0,2 s.",
+    "bassist.li3": "<strong>Éteint, il est muet :</strong> un Bassist en bypass ne laisse rien passer, pour que la guitare ne parte jamais du côté basse d’un split. Les footswitchs et les snapshots l’activent et le désactivent comme les autres blocs.",
+    "bassist.li4": "<strong>Voix :</strong> Precision, Jazz, Hofner, Acoustic (une contrebasse) et Moog (une basse de synthé). Chacune vise le son de cet instrument ; aucune n’en est un modèle ni un échantillon.",
+    "bassist.li5": "<strong>DSP :</strong> le bloc compte 5,9 % de la limite DSP.",
+    "bassist.li6": "<strong>À côté de NAM A2 Lite :</strong> il tient dans un build avec 1 bloc NAM A2 Lite ou aucun. Avec 1, il reste peu de mémoire DSP pour les autres fonctions : le gate de la boucle FX et Input Sidechain tiennent encore ; le vumètre de réduction de gain et Hold Sustain, non.",
+    "bassist.li7": "<strong>Les presets</strong> enregistrent le bloc sous le preset ID 383. HX Edit a sa propre liste de modèles et n’est pas censé connaître le bloc : une modification dans HX Edit qui réécrit tout le preset peut donc le supprimer. Ouvrir un tel preset dans HX Edit ou avec le firmware d’origine n’est pas encore testé.",
+    "bassist.what1": "La basse qui joue.",
+    "bassist.what2": "Plus sombre ou plus brillant : le passe-bas de la voix, jusqu’à une octave plus bas ou plus haut.",
+    "bassist.what3": "Plus plein ou plus maigre, à volume presque égal. Sur le Moog, il ouvre le filtre et ajoute un second oscillateur.",
+    "bassist.what4": "La note de guitare la plus aiguë qui reçoit une basse : à 0 la corde de la à vide, environ 1,3 demi-ton de plus par cran, à 10 toutes les notes.",
+    "bassist.what5": "Le volume de la basse.",
     "hold-sustain.p1": "Tient le son que vous venez de jouer et le laisse sonner sous ce que vous jouez ensuite (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Ajoutez-le depuis le navigateur de modèles, Pitch/Synth &gt; Mono &gt; Hold Sustain, le dernier de la liste. Quand vous activez le bloc, il prend le dernier quart de seconde que vous avez joué, un accord ou une note, et le prolonge en une nappe stable qui monte progressivement sur la durée d'Attack. Quand vous le désactivez, la nappe s'estompe sur la durée de Release. Le voyant de son footswitch indique s'il tient un son. HX Stomp uniquement.",
     "hold-sustain.li1": "<strong>Footswitch :</strong> assignez un footswitch au bloc (Bypass Assign). Latching tient le son d'un appui au suivant, Momentary seulement pendant l'appui. Désactivez-le puis réactivez-le vite pour capturer un nouveau son pendant que l'ancien s'estompe.",
     "hold-sustain.li2": "<strong>Votre propre signal</strong> continue de traverser le bloc. Dry Level règle son volume pendant que le son tenu joue : le volume y arrive à mesure que le son tenu monte, et revient à 0 dB à mesure qu'il s'estompe. À −60 dB, sa valeur minimale, seul le son tenu joue.",
@@ -2729,6 +2840,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Ein Noise Gate für das, was aus dem Loop zurückkommt, wie das des Input-Blocks, sodass ein rauschendes Pedal im Loop keinen eigenen Noise-Gate-Block mehr braucht.",
     "fx-loop-gate.floc": "Die Blöcke FX Loop und Return",
     "fx-loop-gate.where": "Die Regler Gate, Threshold und Decay des Blocks",
+    "bassist.name": "Bassist",
+    "bassist.desc": "Ein Block, der die Gitarre zu einem Bass eine Oktave tiefer macht: Sie spielen eine Linie, und nur der Bass kommt heraus, in einer von fünf Stimmen.",
+    "bassist.floc": "Modellauswahl: Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "Die Regler Voice, Tone, Body, Range und Level des Blocks",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "Ein Block, der den gerade gespielten Klang hält: Schalt ihn ein, und dieser Klang klingt unter dem, was du als Nächstes spielst, weiter, wie eingefroren; schalt ihn aus, und er klingt aus.",
     "hold-sustain.floc": "Modell-Browser: Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -2856,6 +2971,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Schaltet das Gate ein. Auf Off klingt der Block wie mit Original-Firmware.",
     "fx-loop-gate.what2": "Unterhalb dieses Pegels wird das zurückkommende Signal stummgeschaltet.",
     "fx-loop-gate.what3": "Wie schnell das Gate schließt.",
+    "bassist.p1": "Spielt einen Bass unter Ihren Fingern: Jeder Ton kommt als Basston eine Oktave tiefer heraus, die Gitarre selbst nicht. Fügen Sie ihn in der Modellauswahl hinzu, Pitch/Synth &gt; Mono &gt; Bassist. Um auch die Gitarre zu hören, setzen Sie den Block auf eine Seite eines Splits. Nur HX Stomp.",
+    "bassist.li1": "<strong>Ein Ton zur Zeit:</strong> Er ist für Einzeltonlinien und langsame Akkorde gemacht, wo er einen Ton spielt, meist den Grundton. Bei schnellem Schlagrhythmus verpasst er Töne oder wählt den falschen. Auf Aufnahmen echter Gitarren, am Computer getestet, spielte er in etwa 9 von 10 Fällen den richtigen Ton.",
+    "bassist.li2": "<strong>Er kommt etwas spät:</strong> Der Basston folgt rund 70 ms nach Ihrem Anschlag. Beim ersten Lauf nach dem Einschalten bleibt er etwa 0,2 s stumm.",
+    "bassist.li3": "<strong>Aus ist stumm:</strong> Ein Bassist im Bypass lässt nichts durch, damit die Gitarre nie auf die Bassseite eines Splits gelangt. Fußschalter und Snapshots schalten ihn ein und aus wie andere Blöcke.",
+    "bassist.li4": "<strong>Stimmen:</strong> Precision, Jazz, Hofner, Acoustic (ein Kontrabass) und Moog (ein Synthesizerbass). Jede zielt auf den Klang dieses Instruments; keine ist ein Modell oder Sample davon.",
+    "bassist.li5": "<strong>DSP:</strong> Der Block zählt 5,9 % zum DSP-Limit.",
+    "bassist.li6": "<strong>Neben NAM A2 Lite:</strong> Er passt in einen Build mit 1 NAM-A2-Lite-Block oder keinem. Mit 1 bleibt wenig DSP-Speicher für die anderen Funktionen: Das FX-Loop-Gate und Input Sidechain passen noch, die Gain-Reduction-Anzeige und Hold Sustain nicht.",
+    "bassist.li7": "<strong>Presets</strong> speichern den Block als Preset-ID 383. HX Edit hat eine eigene Modellliste und kennt den Block voraussichtlich nicht; eine Änderung in HX Edit, die das ganze Preset zurückschreibt, kann ihn also entfernen. Ein solches Preset in HX Edit oder mit der Original-Firmware zu öffnen, ist noch nicht getestet.",
+    "bassist.what1": "Welcher Bass spielt.",
+    "bassist.what2": "Dunkler oder heller: der Tiefpass der Stimme, bis eine Oktave tiefer oder höher.",
+    "bassist.what3": "Voller oder schlanker, bei etwa gleicher Lautstärke. Beim Moog öffnet er den Filter und fügt einen zweiten Oszillator hinzu.",
+    "bassist.what4": "Der höchste Gitarrenton, der einen Bass bekommt: bei 0 die leere A-Saite, pro Schritt etwa 1,3 Halbtöne höher, bei 10 jeder Ton.",
+    "bassist.what5": "Die Lautstärke des Basses.",
     "hold-sustain.p1": "Hält den gerade gespielten Klang und lässt ihn unter dem weiterklingen, was du als Nächstes spielst (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Füg ihn aus dem Modell-Browser hinzu, Pitch/Synth &gt; Mono &gt; Hold Sustain, ganz am Ende der Liste. Schalt den Block ein, und er nimmt die letzte Viertelsekunde, die du gespielt hast, einen Akkord oder einen Ton, und spielt sie als gleichbleibende Klangfläche weiter, die über Attack eingeblendet wird. Schalt ihn aus, und die Fläche wird über Release ausgeblendet. Das Licht seines Fußschalters zeigt, ob er gerade hält. Nur HX Stomp.",
     "hold-sustain.li1": "<strong>Fußschalter:</strong> Gib dem Block einen Fußschalter (Bypass Assign). Latching hält von einem Druck bis zum nächsten, Momentary nur, solange du drückst. Schalt ihn schnell aus und wieder ein, um einen neuen Klang einzufangen, während der alte ausklingt.",
     "hold-sustain.li2": "<strong>Dein eigenes Signal</strong> läuft weiter durch den Block. Dry Level bestimmt, wie laut es ist, während der gehaltene Klang zu hören ist: Der Pegel geht dorthin, während der gehaltene Klang einsetzt, und zurück auf 0 dB, während er ausklingt. Auf −60 dB, dem niedrigsten Wert, ist nur der gehaltene Klang zu hören.",
@@ -3126,6 +3254,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Un noise gate su ciò che torna dal loop, come quello del blocco Input, così un pedale rumoroso nel loop non richiede più un blocco Noise Gate.",
     "fx-loop-gate.floc": "I blocchi FX Loop e Return",
     "fx-loop-gate.where": "Le manopole Gate, Threshold e Decay del blocco",
+    "bassist.name": "Bassist",
+    "bassist.desc": "Un blocco che trasforma la chitarra in un basso un’ottava sotto: suoni una linea ed esce solo il basso, con una di cinque voci.",
+    "bassist.floc": "Browser dei modelli: Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "Le manopole Voice, Tone, Body, Range e Level del blocco",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "Un blocco che tiene il suono appena suonato: accendilo e quel suono continua a risuonare sotto ciò che suoni dopo, come congelato; spegnilo e sfuma.",
     "hold-sustain.floc": "Browser dei modelli: Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -3253,6 +3385,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Attiva il gate. Su Off, il blocco suona come con il firmware originale.",
     "fx-loop-gate.what2": "Sotto questo livello il segnale di ritorno viene silenziato.",
     "fx-loop-gate.what3": "Quanto velocemente si chiude il gate.",
+    "bassist.p1": "Suona un basso sotto le tue dita: ogni nota esce come nota di basso un’ottava sotto, e la chitarra non esce. Aggiungilo dal browser dei modelli, Pitch/Synth &gt; Mono &gt; Bassist. Per sentire anche la chitarra, metti il blocco su un lato di uno split. Solo HX Stomp.",
+    "bassist.li1": "<strong>Una nota alla volta:</strong> è fatto per linee a note singole e accordi lenti, dove suona una nota, di solito la fondamentale. Con pennate veloci perde note o sceglie quella sbagliata. Su registrazioni di chitarra vera, provate al computer, ha suonato la nota giusta circa 9 volte su 10.",
+    "bassist.li2": "<strong>È un po’ in ritardo:</strong> la nota di basso arriva circa 70 ms dopo la pennata. La prima volta che gira dopo l’accensione resta muto per circa 0,2 s.",
+    "bassist.li3": "<strong>Spento è muto:</strong> un Bassist in bypass non lascia passare nulla, così la chitarra non finisce mai sul lato del basso di uno split. Footswitch e snapshot lo accendono e spengono come gli altri blocchi.",
+    "bassist.li4": "<strong>Voci:</strong> Precision, Jazz, Hofner, Acoustic (un contrabbasso) e Moog (un basso synth). Ognuna mira al suono di quello strumento; nessuna ne è un modello o un campione.",
+    "bassist.li5": "<strong>DSP:</strong> il blocco conta il 5,9% del limite DSP.",
+    "bassist.li6": "<strong>Accanto a NAM A2 Lite:</strong> sta in una build con 1 blocco NAM A2 Lite o nessuno. Con 1 resta poca memoria DSP per le altre funzioni: il gate dell’FX Loop e Input Sidechain ci stanno ancora; il misuratore di riduzione del guadagno e Hold Sustain no.",
+    "bassist.li7": "<strong>I preset</strong> salvano il blocco come preset ID 383. HX Edit ha il suo elenco di modelli e non dovrebbe conoscere il blocco, quindi una modifica in HX Edit che riscrive l’intero preset può eliminarlo. Aprire un preset così in HX Edit o con il firmware originale non è ancora stato provato.",
+    "bassist.what1": "Quale basso suona.",
+    "bassist.what2": "Più scuro o più brillante: il passa basso della voce, fino a un’ottava sotto o sopra.",
+    "bassist.what3": "Più pieno o più magro, quasi allo stesso volume. Sul Moog apre il filtro e aggiunge un secondo oscillatore.",
+    "bassist.what4": "La nota di chitarra più acuta che riceve un basso: a 0 la corda di La a vuoto, circa 1,3 semitoni in più per passo, a 10 tutte le note.",
+    "bassist.what5": "Il volume del basso.",
     "hold-sustain.p1": "Tiene il suono appena suonato e lo lascia risuonare sotto ciò che suoni dopo (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Aggiungilo dal browser dei modelli, Pitch/Synth &gt; Mono &gt; Hold Sustain, l'ultimo dell'elenco. Accendi il blocco e prende l'ultimo quarto di secondo che hai suonato, un accordo o una nota, e continua a suonarlo come un pad costante che sale gradualmente nel tempo di Attack. Spegnilo e il pad sfuma nel tempo di Release. La luce del suo footswitch mostra se sta tenendo. Solo HX Stomp.",
     "hold-sustain.li1": "<strong>Footswitch:</strong> assegna un footswitch al blocco (Bypass Assign). Latching tiene da una pressione alla successiva, Momentary solo mentre premi. Spegnilo e riaccendilo in fretta per catturare un suono nuovo mentre il vecchio sfuma.",
     "hold-sustain.li2": "<strong>Il tuo segnale</strong> continua a passare nel blocco. Dry Level ne imposta il volume mentre si sente il suono tenuto: il volume ci arriva man mano che entra il suono tenuto, e torna a 0 dB mentre questo sfuma. A −60 dB, il valore minimo, si sente solo il suono tenuto.",
@@ -3523,6 +3668,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Input ブロックと同様のノイズゲートを、ループから戻ってくる信号にかけます。ループ内のノイズの多いペダルのために Noise Gate ブロックを使う必要がなくなります。",
     "fx-loop-gate.floc": "FX Loop ブロックと Return ブロック",
     "fx-loop-gate.where": "ブロックの Gate、Threshold、Decay ノブ",
+    "bassist.name": "Bassist",
+    "bassist.desc": "ギターを 1 オクターブ下のベースにするブロックです。フレーズを弾くと、5 種類の音色のどれかでベースだけが鳴ります。",
+    "bassist.floc": "モデルブラウザ：Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "ブロックの Voice、Tone、Body、Range、Level ノブ",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "直前に弾いた音を保持するブロックです。オンにすると、その音が次に弾く音の下で凍ったように鳴り続け、オフにすると徐々に消えます。",
     "hold-sustain.floc": "モデルブラウザ：Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -3650,6 +3799,19 @@ var LANGS = {
     "fx-loop-gate.what1": "ゲートをオンにします。Off では純正ファームウェアと同じ音になります。",
     "fx-loop-gate.what2": "このレベルを下回ると、戻ってきた信号がミュートされます。",
     "fx-loop-gate.what3": "ゲートが閉じる速さ。",
+    "bassist.p1": "指の下でベースが鳴ります。弾いた音はそれぞれ 1 オクターブ下のベース音になり、ギターの音そのものは出ません。モデルブラウザの Pitch/Synth &gt; Mono &gt; Bassist から追加します。ギターも聞きたいときは、スプリットの片側に置いてください。HX Stomp のみ。",
+    "bassist.li1": "<strong>一度に 1 音：</strong>単音のフレーズとゆっくりしたコード向けです。コードでは 1 音（たいていルート音）を鳴らします。速いストロークでは音を落としたり、違う音を選んだりします。実際のギター録音をコンピュータで試したところ、約 10 回中 9 回は正しい音でした。",
+    "bassist.li2": "<strong>少し遅れます：</strong>ベース音はピッキングの約 70 ms 後に鳴ります。電源を入れて最初に動くときは、約 0.2 秒間無音です。",
+    "bassist.li3": "<strong>オフは無音：</strong>バイパスした Bassist は何も通しません。ギターがスプリットのベース側に流れないようにするためです。フットスイッチとスナップショットでは、ほかのブロックと同じようにオン・オフできます。",
+    "bassist.li4": "<strong>音色：</strong>Precision、Jazz、Hofner、Acoustic（アップライトベース）、Moog（シンセベース）。それぞれその楽器の音を目指したもので、モデリングやサンプルではありません。",
+    "bassist.li5": "<strong>DSP：</strong>このブロックは DSP の上限の 5.9% を使います。",
+    "bassist.li6": "<strong>NAM A2 Lite との併用：</strong>NAM A2 Lite ブロック 1 つか、なしのビルドに入ります。1 つの場合、ほかの DSP 機能に残るメモリは少なく、FX Loop ゲートと Input Sidechain は入りますが、ゲインリダクションメーターと Hold Sustain は入りません。",
+    "bassist.li7": "<strong>プリセット</strong>にはプリセット ID 383 として保存されます。HX Edit は独自のモデル一覧を持つため、このブロックを認識しないと考えられます。HX Edit でプリセット全体を書き戻す編集をすると、ブロックが消えることがあります。HX Edit や純正ファームウェアで開く動作は未確認です。",
+    "bassist.what1": "鳴らすベースの種類。",
+    "bassist.what2": "暗く／明るく：音色のローパスを最大 1 オクターブ下げ上げします。",
+    "bassist.what3": "音量をほぼ保ったまま、太く／細くします。Moog ではフィルターが開き、2 つ目のオシレーターが加わります。",
+    "bassist.what4": "ベースが付く最も高いギターの音：0 は 5 弦開放の A、1 段ごとに約 1.3 半音上がり、10 はすべての音。",
+    "bassist.what5": "ベースの音量。",
     "hold-sustain.p1": "直前に弾いた音を保持し、次に弾く音の下で鳴らし続けます（<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>）。モデルブラウザの Pitch/Synth &gt; Mono &gt; Hold Sustain から追加します。リストのいちばん最後にあります。ブロックをオンにすると、直前の 4 分の 1 秒間に弾いた音（コードでも単音でも）を取り込み、揺れのないパッドとして鳴らし続けます。パッドは Attack の時間でフェードインします。オフにすると、パッドは Release の時間でフェードアウトします。フットスイッチのライトで、音を保持しているかどうかが分かります。HX Stomp のみ対応です。",
     "hold-sustain.li1": "<strong>フットスイッチ：</strong>ブロックにフットスイッチを割り当ててください（Bypass Assign）。Latching では押してから次に押すまで、Momentary では押している間だけ保持します。すばやくオフにしてオンに戻すと、前の音がフェードアウトしている間に新しい音をつかみます。",
     "hold-sustain.li2": "<strong>自分の信号</strong>はそのままブロックを通ります。Dry Level は、保持した音が鳴っている間の自分の信号の音量を決めます。保持した音が入ってくるにつれてその音量へ移り、保持した音が消えていくにつれて 0 dB に戻ります。下限の −60 dB では、保持した音だけが鳴ります。",
@@ -3920,6 +4082,10 @@ var LANGS = {
     "fx-loop-gate.desc": "为从效果回路返回的信号加上噪声门，与 Input 模块的噪声门相同，这样回路里有噪声较大的单块时，也不必再占用一个 Noise Gate 模块。",
     "fx-loop-gate.floc": "FX Loop 和 Return 模块",
     "fx-loop-gate.where": "模块的 Gate、Threshold 和 Decay 旋钮",
+    "bassist.name": "Bassist",
+    "bassist.desc": "把吉他变成低一个八度贝斯的模块：弹一段旋律，只会听到贝斯，有五种音色可选。",
+    "bassist.floc": "模型浏览器：Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "模块的 Voice、Tone、Body、Range 和 Level 旋钮",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "保持你刚弹的声音的模块：打开后，这个声音会像被冻结一样，叠在你接下来弹奏的声音下面持续发声；关闭后逐渐消失。",
     "hold-sustain.floc": "模型浏览器：Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -4047,6 +4213,19 @@ var LANGS = {
     "fx-loop-gate.what1": "开启噪声门。设为 Off 时，模块的声音与原厂固件相同。",
     "fx-loop-gate.what2": "返回信号低于此电平时会被静音。",
     "fx-loop-gate.what3": "噪声门关闭的速度。",
+    "bassist.p1": "在你的指下弹出贝斯：每个音都变成低一个八度的贝斯音，吉他本身不会输出。从模型浏览器添加：Pitch/Synth &gt; Mono &gt; Bassist。如果还想听到吉他，把模块放在分路的一侧。仅限 HX Stomp。",
+    "bassist.li1": "<strong>一次一个音：</strong>适合单音旋律和慢速和弦，和弦时只弹一个音，通常是根音。快速扫弦时会漏音或选错音。在电脑上用真实吉他录音测试，大约 10 次中有 9 次弹对。",
+    "bassist.li2": "<strong>略有延迟：</strong>贝斯音大约在拨弦后 70 ms 出现。开机后第一次运行时会静音约 0.2 秒。",
+    "bassist.li3": "<strong>关闭即静音：</strong>旁通的 Bassist 不让任何信号通过，避免吉他跑到分路的贝斯一侧。脚踏开关和快照像控制其他模块一样开关它。",
+    "bassist.li4": "<strong>音色：</strong>Precision、Jazz、Hofner、Acoustic（低音提琴）和 Moog（合成贝斯）。每种音色以该乐器的声音为目标，并不是它的建模或采样。",
+    "bassist.li5": "<strong>DSP：</strong>该模块占 DSP 上限的 5.9%。",
+    "bassist.li6": "<strong>与 NAM A2 Lite 并存：</strong>可装入带 1 个或不带 NAM A2 Lite 模块的固件。带 1 个时，留给其他 DSP 功能的内存很少：FX Loop 噪声门和 Input Sidechain 仍放得下，增益衰减表和 Hold Sustain 放不下。",
+    "bassist.li7": "<strong>预设</strong>以预设 ID 383 保存该模块。HX Edit 有自己的模型列表，预计不认识这个模块，因此在 HX Edit 中进行会重写整个预设的编辑可能会删掉它。在 HX Edit 或原厂固件上打开这类预设尚未测试。",
+    "bassist.what1": "使用哪种贝斯。",
+    "bassist.what2": "更暗或更亮：音色的低通滤波，最多下移或上移一个八度。",
+    "bassist.what3": "更饱满或更单薄，响度基本不变。在 Moog 上会打开滤波器并加入第二个振荡器。",
+    "bassist.what4": "能配上贝斯的最高吉他音：0 为空弦 A，每级约高 1.3 个半音，10 为所有音。",
+    "bassist.what5": "贝斯音量。",
     "hold-sustain.p1": "保持你刚弹的声音，让它叠在你接下来弹奏的声音下面持续发声（<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>）。从模型浏览器的 Pitch/Synth &gt; Mono &gt; Hold Sustain 添加，它位于列表最后。打开模块后，它会取你刚弹的最后四分之一秒（和弦或单音均可），作为稳定的铺底音持续播放，并在 Attack 时间内淡入。关闭后，铺底音在 Release 时间内淡出。脚踏开关的灯显示它是否正在保持声音。仅限 HX Stomp。",
     "hold-sustain.li1": "<strong>脚踏开关：</strong>为模块分配一个脚踏开关（Bypass Assign）。Latching 从一次按下保持到下一次按下，Momentary 只在按住时保持。快速关闭再打开，可以在旧声音淡出的同时捕捉新的声音。",
     "hold-sustain.li2": "<strong>你自己的信号</strong>会继续通过模块。Dry Level 决定保持的声音发声时你的信号的音量：随着保持的声音进入，音量逐渐变到该值；随着它淡出，再回到 0 dB。设为最低值 −60 dB 时，只有保持的声音发声。",
@@ -4317,6 +4496,10 @@ var LANGS = {
     "fx-loop-gate.desc": "루프에서 돌아오는 신호에 거는 노이즈 게이트입니다. Input 블록의 게이트와 같아서, 루프에 노이즈가 많은 페달이 있어도 Noise Gate 블록을 따로 쓸 필요가 없습니다.",
     "fx-loop-gate.floc": "FX Loop와 Return 블록",
     "fx-loop-gate.where": "블록의 Gate, Threshold, Decay 노브",
+    "bassist.name": "Bassist",
+    "bassist.desc": "기타를 한 옥타브 아래의 베이스로 바꾸는 블록입니다. 라인을 연주하면 다섯 가지 음색 중 하나로 베이스만 나옵니다.",
+    "bassist.floc": "모델 브라우저: Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "블록의 Voice, Tone, Body, Range, Level 노브",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "방금 연주한 소리를 잡아 두는 블록입니다. 켜면 그 소리가 얼어붙은 듯 이어서 연주하는 소리 아래에서 계속 울리고, 끄면 서서히 사라집니다.",
     "hold-sustain.floc": "모델 브라우저: Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -4444,6 +4627,19 @@ var LANGS = {
     "fx-loop-gate.what1": "게이트를 켭니다. Off이면 블록은 순정 펌웨어와 똑같은 소리를 냅니다.",
     "fx-loop-gate.what2": "이 레벨 아래로 떨어진 리턴 신호는 음소거됩니다.",
     "fx-loop-gate.what3": "게이트가 닫히는 속도.",
+    "bassist.p1": "손끝에서 베이스를 연주합니다. 모든 음이 한 옥타브 아래의 베이스 음으로 나오고, 기타 소리 자체는 나오지 않습니다. 모델 브라우저의 Pitch/Synth &gt; Mono &gt; Bassist에서 추가합니다. 기타도 함께 들으려면 스플릿의 한쪽에 블록을 두세요. HX Stomp 전용입니다.",
+    "bassist.li1": "<strong>한 번에 한 음:</strong> 단음 라인과 느린 코드용이며, 코드에서는 한 음(대개 근음)을 연주합니다. 빠른 스트로크에서는 음을 놓치거나 틀린 음을 고릅니다. 실제 기타 녹음을 컴퓨터에서 시험했을 때 10번 중 약 9번 맞는 음을 연주했습니다.",
+    "bassist.li2": "<strong>약간 늦습니다:</strong> 베이스 음은 피킹 후 약 70ms 뒤에 나옵니다. 전원을 켠 뒤 처음 동작할 때는 약 0.2초 동안 소리가 나지 않습니다.",
+    "bassist.li3": "<strong>끄면 무음:</strong> 바이패스한 Bassist는 아무것도 통과시키지 않아, 기타가 스플릿의 베이스 쪽으로 가지 않습니다. 풋스위치와 스냅샷은 다른 블록처럼 켜고 끕니다.",
+    "bassist.li4": "<strong>음색:</strong> Precision, Jazz, Hofner, Acoustic(업라이트 베이스), Moog(신스 베이스). 각 음색은 해당 악기의 소리를 목표로 하며, 모델링이나 샘플은 아닙니다.",
+    "bassist.li5": "<strong>DSP:</strong> 이 블록은 DSP 한도의 5.9%를 차지합니다.",
+    "bassist.li6": "<strong>NAM A2 Lite와 함께:</strong> NAM A2 Lite 블록이 1개이거나 없는 빌드에 들어갑니다. 1개일 때는 다른 DSP 기능에 남는 메모리가 적어, FX Loop 게이트와 Input Sidechain은 들어가지만 게인 리덕션 미터와 Hold Sustain은 들어가지 않습니다.",
+    "bassist.li7": "<strong>프리셋</strong>은 이 블록을 프리셋 ID 383으로 저장합니다. HX Edit는 자체 모델 목록을 쓰므로 이 블록을 알지 못할 것으로 예상됩니다. 따라서 HX Edit에서 프리셋 전체를 다시 쓰는 편집을 하면 블록이 사라질 수 있습니다. 이런 프리셋을 HX Edit나 순정 펌웨어에서 여는 것은 아직 시험하지 않았습니다.",
+    "bassist.what1": "연주할 베이스.",
+    "bassist.what2": "더 어둡게 또는 밝게: 음색의 로우패스를 최대 한 옥타브 낮추거나 높입니다.",
+    "bassist.what3": "음량은 거의 그대로, 더 두껍게 또는 얇게. Moog에서는 필터를 열고 두 번째 오실레이터를 더합니다.",
+    "bassist.what4": "베이스가 붙는 가장 높은 기타 음: 0은 개방 A 줄, 한 단계마다 약 1.3반음 위, 10은 모든 음.",
+    "bassist.what5": "베이스 음량.",
     "hold-sustain.p1": "방금 연주한 소리를 잡아 두고, 이어서 연주하는 소리 아래에서 계속 울리게 합니다(<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). 모델 브라우저의 Pitch/Synth &gt; Mono &gt; Hold Sustain에서 추가하세요. 목록의 맨 마지막에 있습니다. 블록을 켜면 마지막으로 연주한 4분의 1초(코드든 단음이든)를 가져와 일정한 패드로 계속 재생하며, 패드는 Attack 시간에 걸쳐 서서히 커집니다. 끄면 패드가 Release 시간에 걸쳐 서서히 사라집니다. 풋스위치 불로 소리를 잡아 두고 있는지 알 수 있습니다. HX Stomp 전용입니다.",
     "hold-sustain.li1": "<strong>풋스위치:</strong> 블록에 풋스위치를 할당하세요(Bypass Assign). Latching은 한 번 누른 뒤 다음에 누를 때까지, Momentary는 누르고 있는 동안만 잡아 둡니다. 빠르게 껐다 켜면 이전 소리가 서서히 사라지는 동안 새 소리를 잡습니다.",
     "hold-sustain.li2": "<strong>내 신호</strong>는 블록을 그대로 통과합니다. Dry Level은 잡아 둔 소리가 울리는 동안 내 신호의 크기를 정합니다. 잡아 둔 소리가 들어오면서 그 레벨로 옮겨 가고, 소리가 사라지면서 0 dB로 돌아옵니다. 최솟값인 −60 dB이면 잡아 둔 소리만 울립니다.",
@@ -4714,6 +4910,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Нойз-гейт на сигнале, возвращающемся из петли, как у блока Input, так что шумной педали в петле больше не нужен отдельный блок Noise Gate.",
     "fx-loop-gate.floc": "Блоки FX Loop и Return",
     "fx-loop-gate.where": "Ручки Gate, Threshold и Decay блока",
+    "bassist.name": "Bassist",
+    "bassist.desc": "Блок, превращающий гитару в бас октавой ниже: играете линию, а звучит только бас, одним из пяти голосов.",
+    "bassist.floc": "Список моделей: Pitch/Synth &gt; Mono &gt; Bassist",
+    "bassist.where": "Регуляторы блока Voice, Tone, Body, Range и Level",
     "hold-sustain.name": "Hold Sustain",
     "hold-sustain.desc": "Блок, который удерживает только что сыгранный звук: включите его, и этот звук продолжает звучать под тем, что вы играете дальше, будто застыл; выключите — и он затихает.",
     "hold-sustain.floc": "Браузер моделей: Pitch/Synth &gt; Mono &gt; Hold Sustain",
@@ -4841,6 +5041,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Включает гейт. При Off блок звучит как на стоковой прошивке.",
     "fx-loop-gate.what2": "Ниже этого уровня возвращённый сигнал глушится.",
     "fx-loop-gate.what3": "Как быстро закрывается гейт.",
+    "bassist.p1": "Играет бас под вашими пальцами: каждая нота звучит басовой нотой октавой ниже, а сама гитара не слышна. Добавляется из списка моделей: Pitch/Synth &gt; Mono &gt; Bassist. Чтобы слышать и гитару, поставьте блок на одну сторону сплита. Только HX Stomp.",
+    "bassist.li1": "<strong>Одна нота за раз:</strong> блок рассчитан на одноголосные линии и медленные аккорды, где он играет одну ноту, чаще всего основной тон. При быстром бое он пропускает ноты или выбирает не ту. На записях настоящей гитары, проверенных на компьютере, он играл верную ноту примерно в 9 случаях из 10.",
+    "bassist.li2": "<strong>Он немного запаздывает:</strong> басовая нота появляется примерно через 70 мс после удара. При первом запуске после включения питания он молчит около 0,2 с.",
+    "bassist.li3": "<strong>Выключенный молчит:</strong> Bassist в байпасе ничего не пропускает, чтобы гитара не попала в басовую сторону сплита. Футсвитчи и снапшоты включают и выключают его так же, как другие блоки.",
+    "bassist.li4": "<strong>Голоса:</strong> Precision, Jazz, Hofner, Acoustic (контрабас) и Moog (синтезаторный бас). Каждый ориентирован на звук этого инструмента; ни один не является его моделью или семплом.",
+    "bassist.li5": "<strong>DSP:</strong> блок занимает 5,9% лимита DSP.",
+    "bassist.li6": "<strong>Вместе с NAM A2 Lite:</strong> помещается в сборку с 1 блоком NAM A2 Lite или без него. С 1 блоком для других функций DSP остаётся мало памяти: гейт FX Loop и Input Sidechain ещё помещаются, а измеритель ослабления и Hold Sustain — нет.",
+    "bassist.li7": "<strong>Пресеты</strong> хранят блок под preset ID 383. У HX Edit свой список моделей, и блок ему, по всей вероятности, неизвестен, поэтому правка в HX Edit, перезаписывающая весь пресет, может его удалить. Открытие такого пресета в HX Edit или на заводской прошивке ещё не проверено.",
+    "bassist.what1": "Какой бас играет.",
+    "bassist.what2": "Темнее или ярче: фильтр нижних частот голоса, до октавы вниз или вверх.",
+    "bassist.what3": "Плотнее или суше при почти той же громкости. У Moog открывает фильтр и добавляет второй осциллятор.",
+    "bassist.what4": "Самая высокая нота гитары, получающая бас: при 0 открытая струна ля, каждый шаг примерно на 1,3 полутона выше, при 10 все ноты.",
+    "bassist.what5": "Громкость баса.",
     "hold-sustain.p1": "Удерживает только что сыгранный звук и даёт ему звучать под тем, что вы играете дальше (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Добавьте его из браузера моделей, Pitch/Synth &gt; Mono &gt; Hold Sustain, в самом конце списка. Включите блок, и он берёт последнюю четверть секунды, которую вы сыграли, — аккорд или ноту — и играет её дальше как ровный пэд, который нарастает за время Attack. Выключите его, и пэд затихает за время Release. Свет его футсвича показывает, держит ли блок звук. Только для HX Stomp.",
     "hold-sustain.li1": "<strong>Футсвич:</strong> назначьте блоку футсвич (Bypass Assign). Latching держит от одного нажатия до следующего, Momentary — только пока вы нажимаете. Быстро выключите и снова включите блок, чтобы захватить новый звук, пока старый затихает.",
     "hold-sustain.li2": "<strong>Ваш собственный сигнал</strong> по-прежнему проходит через блок. Dry Level задаёт его громкость, пока слышен удерживаемый звук: громкость переходит к этому уровню по мере того, как нарастает удерживаемый звук, и возвращается к 0 dB, когда он затихает. На минимальном значении, −60 dB, слышен только удерживаемый звук.",

@@ -104,7 +104,8 @@ def box_cost(flag, unit=UNIT):
 
 def box_e2(flag, unit=UNIT):
     """The Entry 2 bytes a DSP box takes: its feature's and those of the features built with it."""
-    return block3.entry2(0, with_riders([flag], unit)) - block3.ENTRY2_BASE[0]
+    slots = max(block3.SLOTS)       # any count with NAM: with none, entry2() adds what a feature takes more there
+    return block3.entry2(slots, with_riders([flag], unit)) - block3.ENTRY2_BASE[slots]
 
 
 def switch(feature):
@@ -127,7 +128,7 @@ def box_less(unit=UNIT):
             both = with_riders([box[f], box[g]], unit)
             out.append({'boxes': sorted({box[f], box[g]}),
                         'cost': box_cost(box[f], unit) + box_cost(box[g], unit) - sum(block3.cost(x, both) for x in both),
-                        'e2_cost': box_e2(box[f], unit) + box_e2(box[g], unit) - (block3.entry2(0, both) - block3.ENTRY2_BASE[0])})
+                        'e2_cost': box_e2(box[f], unit) + box_e2(box[g], unit) - (block3.entry2(max(block3.SLOTS), both) - block3.ENTRY2_BASE[max(block3.SLOTS)])})
     return out
 
 

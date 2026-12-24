@@ -69,6 +69,9 @@ var SOURCES = [
   "tools/patch_menu.py",
   "tools/patch_click.py",
   "tools/patch_hold_sustain.py",
+  "tools/patch_bassist.py",
+  "tools/sharc/sharc_pack.py",
+  "tools/sharc/tosharc.py",
   "tools/patch_midi.py",
   "tools/patch_phones.py",
   "tools/patch_gate.py",
@@ -109,6 +112,7 @@ var SOURCES = [
   "tools/features/gr.py",
   "tools/features/hang_guard.py",
   "tools/features/hold_sustain.py",
+  "tools/features/bassist.py",
   "tools/features/io_meter.py",
   "tools/features/label_color.py",
   "tools/features/long_press.py",
@@ -185,6 +189,7 @@ var SOURCES = [
   "src/m4/volume_off.s",
   "src/sharc/metronome.asm",
   "src/sharc/hold_sustain.asm",
+  "src/sharc/bassist.asm",
   "src/sharc/midi_block.asm",
   "src/sharc/phones_block.asm",
   "src/sharc/phones_send.asm",
@@ -393,6 +398,11 @@ async function build(stock, flags, slots, requestedUnit) {
       step(5, "Adding the kernel to the DSP program…",
            ["tools/patch_hold_sustain.py", "build/nam_lite.l6ia", "build/nam_lite_hold.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_hold.l6ia", "/repo/build/nam_lite.l6ia");
+    }
+    if (flags.indexOf("HX_BASSIST") >= 0) {          // as in build.py: before the MIDI and Phones blocks'
+      step(5, "Adding the kernel to the DSP program…",
+           ["tools/patch_bassist.py", "build/nam_lite.l6ia", "build/nam_lite_bassist.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_bassist.l6ia", "/repo/build/nam_lite.l6ia");
     }
     if (flags.indexOf("HX_MIDI_BLOCK") >= 0) {   // beside the Metronome, before the gate's and sidechain's Entry 3 moves, as in build.py
       step(5, "Adding the kernel to the DSP program…",

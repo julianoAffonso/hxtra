@@ -75,6 +75,7 @@ body:
         - label: "USB monitoring: Path A Out (HX_USB_MONITOR)"
         - label: MIDI and Phones blocks (HX_MIDI_BLOCK)
         - label: Hold Sustain block (HX_HOLD_SUSTAIN)
+        - label: Bassist block (HX_BASSIST)
         - label: Distortion Mix knobs on the distortions (HX_DIST_XOVER)
         - label: Real block names (HX_REAL_NAMES)
   - type: dropdown
@@ -100,6 +101,7 @@ body:
         - I/O meters
         - Metronome
         - Hold Sustain block
+        - Bassist block
         - MIDI block
         - Phones block or Phones Monitor
         - Volume Off
