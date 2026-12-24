@@ -81,12 +81,12 @@ def kernel(unit, slots=3):
 
 def unit_flags(unit, env):
     """The DSP switches of env the unit cannot have, before any step runs: the I/O meters are left out of an HX Stomp XL
-    build (as the setup page builds it), and the overload guard, which only a checkout asks for there, is refused."""
+    build (as the setup page builds it), and those only a checkout asks for there (the overload guard, the distortions' knobs, the Bassist block) are refused."""
     if unit == "HX_Stomp":
         return
     if env.pop("HX_IO_METER", None):
         print("HX_IO_METER: the I/O meters are HX Stomp only, left out")
-    for flag in ("HX_OVERLOAD_GUARD", "HX_DIST_XOVER"):
+    for flag in ("HX_OVERLOAD_GUARD", "HX_DIST_XOVER", "HX_BASS_VOICE"):
         if env.get(flag):
             sys.exit(f"build.py: {flag} is not ported to the HX Stomp XL")
 

@@ -15,6 +15,9 @@ fails a build past it). ENTRY2 records each feature's bytes there. A selection f
 most and entry2() is within the partition: the web setup page checks both with the numbers tools/m4cache.py writes. A feature
 the page builds always (no box, such as the I/O meters) counts in every selection.
 
+The Bassist block (HX_BASS_VOICE=1, tools/patch_bass.py) is no feature of that list: its code goes in packed, at the bottom of
+the room, under theirs. slots() counts it too, with bass_size(), which packs it: it fits beside one NAM slot or none.
+
 HX_NAM_SLOTS: how many NAM blocks play at once, 3, 2, 1 or 0 (no NAM A2 Lite at all); unset, the most that leave room for the
 features that are on (HX_GR=1 alone: 2).
 """
@@ -62,6 +65,8 @@ OPTION = {'HX_OVERLOAD_GUARD': 'HX_LOAD_METER'}
 # their SHA-256 in the stock file)}: the feature's code section at that address goes there, not in the room.
 STOCK_PM = {'HX_GR': (0x8cfdc, 38, 'ae998841140bd1c33e3657dd299eb3046787cd08cb01174a4c47126b31bab25f'),
             'HX_GATE_SC': (0x8e938, 57, '5a0a7d8afe5239d57e1bda298d7a8def1512000ae098fa31584cb3e5ef1fe382')}
+BASS = 'HX_BASS_VOICE'
+BASS_PRIM = 44              # the bytes of the LDR block of the Bassist's own primitive (tools/patch_bass.py kernel_ldr)
 
 
 def nw(pm):
@@ -164,6 +169,40 @@ def entry2(slots, flags, opts=()):
     return ENTRY2_BASE[slots] + sum(ENTRY2[f] for f in flags) - shared + meter
 
 
+@functools.lru_cache(maxsize=None)
+def bass_size(slots):
+    """(words of the room, bytes of Entry 2) the Bassist takes beside `slots` NAM slots. It is packed to find out: how much room it
+    needs to open itself in comes from its code, and the two follow a change of it."""
+    sys.path.insert(0, os.path.join(SCRIPT_DIR, 'suboct', 'block'))
+    import pack
+    lo, hi = room(slots)
+    hi += 12000                         # a roof that is never short; the packed code is the same under any
+    secs, _, facts = pack.plan(lo, hi)
+    return hi - lo - facts['spare'], pack.ldr_bytes(secs) + BASS_PRIM
+
+
+def bass_short(slots, flags, opts=()):
+    """(words, bytes) the build with `slots` NAM slots, the features flags and the inputs opts lacks for the Bassist: none at 0."""
+    need, size2 = bass_size(slots)
+    return (max(0, need + sum(cost(f, flags, opts) for f in flags) - words(slots)),
+            max(0, entry2(slots, flags, opts) + size2 - ENTRY2_MAX))
+
+
+def bass_slots(env=os.environ):
+    """slots() of a build with the Bassist: HX_NAM_SLOTS, 1 or 0, else 1 if the features on leave the room, else 0."""
+    flags, raw, opts = on(env), env.get(VAR), options(env)
+    if raw and raw not in ('1', '0'):
+        raise SystemExit(f'{BASS}: the Bassist block fits beside one NAM slot or none: {VAR}=1 or 0, not {raw}')
+    tries = [int(raw)] if raw else [1, 0]
+    for s in tries:
+        if bass_short(s, flags, opts) == (0, 0):
+            return s
+    short, over = bass_short(s, flags, opts)
+    lack = ' and '.join([f'{short} words of Block 3'] * (short > 0) + [f'{over} bytes of Entry 2'] * (over > 0))
+    raise SystemExit(f'{BASS}: the Bassist block lacks {lack} beside {s} NAM slot{"s" * (s != 1)} and {" + ".join(flags) or "no feature"}: '
+                     f'build with fewer DSP features{f" or {VAR}=0" * s}')
+
+
 def entry2_worst():
     """(Entry 2's bytes, NAM slots, features) of the selection that fits with the most."""
     return max((entry2(s, c), s, c) for s in SLOTS for n in range(len(FEATURES) + 1)
@@ -172,6 +211,8 @@ def entry2_worst():
 
 def slots(env=os.environ):
     """The NAM slot count of the build env describes: HX_NAM_SLOTS, else the most that leave room for the features on."""
+    if env.get(BASS):
+        return bass_slots(env)
     want, raw, opts = on(env), env.get(VAR), options(env)
     need = sum(cost(f, want, opts) for f in want)
     if raw:

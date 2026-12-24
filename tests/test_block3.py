@@ -196,7 +196,7 @@ def build_py():
     return mod
 
 
-@pytest.mark.parametrize('flag', ['HX_OVERLOAD_GUARD', 'HX_DIST_XOVER'])
+@pytest.mark.parametrize('flag', ['HX_OVERLOAD_GUARD', 'HX_DIST_XOVER', 'HX_BASS_VOICE'])
 def test_build_py_refuses_what_the_xl_has_not_before_any_step(flag, capsys, monkeypatch):
     """The overload guard on an HX Stomp XL stopped the build at its own step, after the kernel and every step before it."""
     build = build_py()
