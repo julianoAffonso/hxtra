@@ -71,7 +71,7 @@ def test_costs_are_whole_instruction_pairs():
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
                                                         'HX_IO_METER': 363, 'HX_OVERLOAD_GUARD': 102,
-                                                        'HX_BASSIST': 6060}
+                                                        'HX_BASSIST': 6150}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -249,8 +249,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 12            # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_FX_GATE', 'HX_USB_MONITOR', 'HX_GATE_SC', 'HX_MIDI_BLOCK', 'HX_DIST_XOVER', 'HX_BASSIST', 'HX_OVERLOAD_GUARD'])
+ENTRY2_LEFT = 0            # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_CLICK', 'HX_FX_GATE', 'HX_DIST_XOVER', 'HX_BASSIST', 'HX_IO_METER', 'HX_OVERLOAD_GUARD'])
 
 
 def test_entry2_has_every_features_bytes():

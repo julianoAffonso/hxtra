@@ -17,7 +17,7 @@ import numpy as np
 
 import tables as T
 import tosharc
-from tables import BODY, CENTRES, FD, FS, LEVEL, ORDER, VOICE, butter
+from tables import BODY, CENTRES, FD, FS, LEVEL, LOUD, ORDER, VOICE, butter
 
 OUT = os.path.join(HERE, '..', '..', 'src', 'sharc', 'bassist.asm')
 NB, NH = 8, 10
@@ -40,7 +40,7 @@ n = g.inst(n, "F", "kbody ktone kregion vbody two top_ touch:12 bd:3 ce q sl ce2
 TMP = n; n = g.inst(n, "F", "raw ar u_ au A shut hold lone jump p f m big x_ y_ zr zi c_ o_ gh mute grown lev w_ d_ a_ b_ arg res al xa xb semi_c same_p r_ s_")
 n = g.inst(n, "R", "stroke up_ b_i q_ h9 lo_i best_ sung rises vt idx nbh"); TEMPS = set(range(TMP, n)); PERSIST = n
 n = g.inst(n, "F", f"y0 oc:12 so:6 lo:{NH} dh:{NH} g:{NH} si:8"); t0 = n; n = g.inst(n, "F", "rin:16 e:8 as_h:8"); TEMPS |= set(range(t0, n))
-n = g.inst(n, "F", f"zr0:{NB} zi0:{NB} zr1:{NB} zi1:{NB} br:{NB} bi:{NB} as_:{NB} w:{NB} db:{NB}"); n = g.inst(n, "R", f"pl:{NB}"); n = g.inst(n, "F", "hist:168"); WORDS = n
+n = g.inst(n, "F", f"zr0:{NB} zi0:{NB} zr1:{NB} zi1:{NB} br:{NB} bi:{NB} as_:{NB} w:{NB} db:{NB}"); n = g.inst(n, "R", f"pl:{NB}"); n = g.inst(n, "F", "hist:168 lpg"); WORDS = n
 SAVE_AT = WORDS                                                      # the caller's registers, after the words the first call clears
 NT = g.table(0, "F", "PR0:8 PR1:8 PI0:8 PI1:8 CEN:8 DC:10 DS:10 LPC:8 PAL:2 PC2:2"); VT_AT = 0
 nt = g.table(NT, "F", f"FAR:20 VT:{5*STRIDE}")
@@ -115,7 +115,7 @@ mute = (1.0 - 0.7 * j2) * (1.0 - 0.95 * max(s2, o2))
 idx = gi; onegain(); idx = gi + 1; onegain(); gi = gi + 2
 if gi == 10: gi = 0
 harm()
-gl = gl + ((lvl if on != 0 else 0.0) - gl) * K10
+gl = gl + ((lvl if on != 0 else 0.0) - gl) * (K5 if lvl == 0.0 else K10)
 y_ = y_ * y * hz * mute * vbody * gl * exp2(f2 * 0.166096405)
 """ % (np.pi / FD, np.pi / FD * (1 + P0["det"])) + hp("", H30, "y_", "bqh").replace("bqha", "sq[0]").replace("bqhb", "sq[1]") + "".join(f"""
 xb = y_; y_ = pb0[{i}] * xb + sq[{2*i+2}]; sq[{2*i+2}] = pa1[{i}] * (xb - y_) + sq[{2*i+3}]; sq[{2*i+3}] = pb2[{i}] * xb - pa2[{i}] * y_""" for i in (0, 1)) + "\n"
@@ -239,9 +239,9 @@ g[idx] = exp2(x_ * 0.166096405)
 """,
  knobs="""
 'a knob has moved (or the first call): its numbers again'
-kvoice = ivoice; kbody = body; ktone = tone; kregion = region; vt = min(max(ivoice, 0), 4); idx = vt; h9 = 0
+vt = min(max(kvoice, 0), 4); idx = vt; h9 = 0
 while idx > 0: h9 = h9 + STRIDE; idx = idx - 1
-two = 0.0; x_ = min(max(body, 0.0), 10.0) * 0.2; d_ = 0.0
+two = 0.0; x_ = kbody * 0.2; d_ = 0.0
 if vt == 4: d_ = x_ * 0.5; two = d_ * TWO
 for k in range(10): lo[k] = VT[h9 + k] + d_ * FAR[k]; dh[k] = VT[h9 + k + 10] + d_ * FAR[k + 10]
 for k in range(12): touch[k] = VT[h9 + k + 20]
@@ -254,11 +254,17 @@ for k in range(2):
     a_ = exp2(bd[k] * 0.0830482024); b_ = PAL[k] / a_; a_ = PAL[k] * a_; d_ = 1.0 / (1.0 + b_); pb0[k] = (1.0 + a_) * d_; pa1[k] = PC2[k] * d_; pb2[k] = (1.0 - a_) * d_; pa2[k] = (1.0 - b_) * d_
 top_ = 99.0 if region >= 9.99 else 12.5 + 1.3 * region
 'the tone low-pass, second order'
-w_ = fc * exp2((min(max(tone, 0.0), 10.0) - 5.0) * 0.2) * 0.000130899694; x_ = w_ * w_; b_ = w_ * (1.0 - x_ * (0.166666667 - x_ * (0.00833333333 - x_ * 0.000198412698))); a_ = 1.0 - x_ * (0.5 - x_ * (0.0416666667 - x_ * (0.00138888889 - x_ * 0.0000248015873)))
-al = b_ * 0.707106781; d_ = 1.0 / (1.0 + al); oc[8] = (al - 1.0) * d_; oc[9] = 2.0 * a_ * d_; oc[10] = 1.0; oc[11] = 2.0; vbody = vbody * (1.0 - a_) * 0.5 * d_ * GLP
+w_ = fc * exp2((ktone - 5.0) * 0.2) * 0.000130899694; x_ = w_ * w_; b_ = w_ * (1.0 - x_ * (0.166666667 - x_ * (0.00833333333 - x_ * 0.000198412698))); a_ = 1.0 - x_ * (0.5 - x_ * (0.0416666667 - x_ * (0.00138888889 - x_ * 0.0000248015873)))
+al = b_ * 0.707106781; d_ = 1.0 / (1.0 + al); oc[8] = (al - 1.0) * d_; oc[9] = 2.0 * a_ * d_; oc[10] = 1.0; oc[11] = 2.0; vbody = vbody * (1.0 - a_) * 0.5 * d_ * GLP; c_ = (1.0 - a_) * d_
+'its gain goes in before filters that remember: what they hold is brought to the new one, or Tone turned down bursts (not at the first call: they are empty)'
+x_ = lpg; lpg = c_
+if x_ > 0.0:
+    c_ = c_ / x_; y0 = y0 * c_
+    for k in range(6): sq[k] = sq[k] * c_
+    for k in range(4): so[k] = so[k] * c_
 """)
 bk = P0['bank'].reshape(8, 8); assert np.ptp(bk[:4], axis=1).max() < 1e-8 and abs(bk[0, 0] - bk[1, 0]) + abs(bk[2, 0] + bk[3, 0]) < 1e-8; w = 2 * np.pi * np.array([95.0, 350.0]) / FD; PAL, PC2 = np.sin(w) / [1.4, 1.2], -2 * np.cos(w)
-g.consts.update(GR=float(bk[0, 0]), GI=float(bk[2, 0]), STRIDE=STRIDE, TWO=f_["two"], GLP=GLP); INITV = dict(age=1000000, hc=-1, first=1, moved=1, free=1, held=1 << 28, fr=6000)
+g.consts.update(GR=float(bk[0, 0]), GI=float(bk[2, 0]), STRIDE=STRIDE, TWO=f_["two"], GLP=GLP, SLEW=0.2 / 3); INITV = dict(age=1000000, hc=-1, first=1, moved=1, free=1, held=1 << 28, fr=6000)
 
 SUBS["bank"] = f"""
 'eight bands, two complex poles each; their level and the turn from sample to sample'
@@ -275,10 +281,16 @@ for k in range(10):
     p = DC[k]; s_ = DS[k]; y_ = y_ + (a_ * p - b_ * s_ + two * (c_ * p - d_ * s_)) * g[k]
     x_ = a_ * cr - b_ * ci; b_ = a_ * ci + b_ * cr; a_ = x_; x_ = c_ * er - d_ * ei; d_ = c_ * ei + d_ * er; c_ = x_
 """
-BEGIN = "if init == 0:\n" + "".join(f"    {n} = {v}\n" for n, v in INITV.items()) + """    t = nw = 10.350006; top = dbtop = hpk = -99.0; hy = 1.0; cr = 1.0; er = 1.0; init = 1; kvoice = -1
+BEGIN = "if init == 0:\n" + "".join(f"    {n} = {v}\n" for n, v in INITV.items()) + """    t = nw = 10.350006; top = dbtop = hpk = -99.0; hy = 1.0; cr = 1.0; er = 1.0; kvoice = ivoice; ktone = tone; kbody = body
     for k in range(8): oc[k] = LPC[k]
-if kvoice != ivoice or kbody != body or ktone != tone or kregion != region: knobs()
+    ktone = min(max(ktone, 0.0), 10.0); kbody = min(max(kbody, 0.0), 10.0)
 lvl = exp2(level * 0.166096405)
+'Tone and Body go to where they are set at 0.2 a millisecond; another voice comes in when this one has faded out: thrown at once, all three click'
+x_ = min(max(min(max(tone, 0.0), 10.0), ktone - SLEW), ktone + SLEW); y_ = min(max(min(max(body, 0.0), 10.0), kbody - SLEW), kbody + SLEW)
+if kvoice != ivoice:
+    if gl > 0.004 * lvl: lvl = 0.0
+    else: kvoice = ivoice; init = 0
+if init == 0 or x_ != ktone or y_ != kbody or kregion != region: init = 1; ktone = x_; kbody = y_; kregion = region; knobs()
 """
 c_ = np.linspace(0, 1, 400); lg = np.polyfit(c_, (np.log2(1 + c_) / np.where(c_ == 0, 1, c_) + (c_ == 0) / np.log(2)), 6)[::-1]; e_ = np.linspace(-.5, .5, 400); ep = np.polyfit(e_, 2 ** e_, 5)[::-1]
 P = lambda v: g.pool.at(tosharc.bits(v))
@@ -396,7 +408,18 @@ bs_go:
         NOP;
 bs_i:   DM(I7, M4) = R8;
     I7 = DM(BS_SAVE + 2);
-{out(0)}{out(1)}""" + "".join(f"    R{i} = DM(BS_SAVE + {i+k0});\n" for i in rs) + "".join(f"    {r} = DM(BS_SAVE + {i+1});\n" for i, r in enumerate(save)) + ("    MODE1 = DM(BS_SAVE);\n    NOP;\n    RTS (LR);\n" if alone else "    RTS;\n") + """cascade:                                // F8 through R11 sections: state at R10, coefficients at I10
+    R8 = BCLR R8 BY 31;                  // a sample that is no number, infinite or beyond all sense stays in the filters for good: silence, and
+    R4 = {tosharc.bits(LOUD / GIN):#x};                    // the next call starts afresh. As bits, a NaN is the largest of all
+    COMP(R8, R4);
+    IF LT JUMP bs_ok;
+    R0 = 0;
+    DM({at('init')}, I0) = R0;
+    LCNTR = 16, DO bs_z UNTIL LCE;
+bs_z:   DM(I7, M4) = R0;
+    JUMP bs_x;
+bs_ok:
+{out(0)}{out(1)}bs_x:
+""" + "".join(f"    R{i} = DM(BS_SAVE + {i+k0});\n" for i in rs) + "".join(f"    {r} = DM(BS_SAVE + {i+1});\n" for i, r in enumerate(save)) + ("    MODE1 = DM(BS_SAVE);\n    NOP;\n    RTS (LR);\n" if alone else "    RTS;\n") + """cascade:                                // F8 through R11 sections: state at R10, coefficients at I10
     I4 = R10;
     I5 = R10;
     R4 = I10;

@@ -1,9 +1,11 @@
 """The Bassist block (HX_BASSIST): its generated kernel (tools/bassist/kernel.py), the packed words and the routine that opens them
 (tools/sharc/sharc_pack.py), the opened kernel in ssim against tools/bassist/reference.c, its room in Block 3 and Entry 2
 (tools/block3.py) and the model tools/patch_bassist.py adds. The signals are made here: no recording is in the repository."""
+import copy
 import ctypes
 import functools
 import importlib.util
+import math
 import random
 import re
 import shutil
@@ -112,8 +114,10 @@ class Block:
 
     def open(self, facts, i0=I0):
         """Calls until the opener has opened the kernel; checks each call is silent. Returns the calls it took."""
+        self.most_opening = 0
         for calls in range(1, 2000):
             assert not self.call(i0, np.full(16, 0.25)).any(), 'sound while opening'
+            self.most_opening = max(self.most_opening, self.instructions)
             if self.sim.rd(facts['left']) == 0:
                 break
         else:
@@ -192,10 +196,10 @@ def test_off_unless_asked_for_and_on_the_page_as_a_dsp_box():
 
 
 def test_it_fits_beside_one_nam_slot_or_none():
-    assert block3.BOTTOM == (FLAG,) and block3.cost(FLAG) == pb.ROOM == 6060
+    assert block3.BOTTOM == (FLAG,) and block3.cost(FLAG) == pb.ROOM == 6150
     assert [block3.fits(s, [FLAG]) for s in (3, 2, 1, 0)] == [False, False, True, True]
     assert block3.slots({FLAG: '1'}) == 1
-    with pytest.raises(SystemExit, match=f'{FLAG} take 6060 words of Block 3; 2 NAM slots leave 2528'):
+    with pytest.raises(SystemExit, match=f'{FLAG} take 6150 words of Block 3; 2 NAM slots leave 2528'):
         block3.slots({FLAG: '1', block3.VAR: '2'})
     # beside 1 slot: the two features every web page build has and, say, the FX Loop gate and Input Sidechain
     extras = [FLAG, 'HX_IO_METER', 'HX_OVERLOAD_GUARD', 'HX_FX_GATE', 'HX_GATE_SC']
@@ -241,7 +245,8 @@ def test_every_word_opens_as_packed(slots):
     block = Block(secs, entry)
     block.instance(I0)
     calls = block.open(facts)
-    assert calls == (len(facts['words']) // 3 + 1) // sharc_pack.PAIRS and calls * 16 < 0.2 * RATE
+    assert block.most_opening < 7000, 'opening takes more of the DSP than the open block plays with'
+    assert calls == len(facts['words']) // 3 and calls * 16 < 0.35 * RATE       # two instructions a call: 0.34 s
     assert [block.sim.dm[lo + i] for i in range(len(facts['words']))] == facts['words']
     outside = [a for a in block.written if not (lo <= a < hi or BO <= a < BO + 16)]
     assert not outside, [hex(a) for a in outside[:8]]
@@ -255,7 +260,7 @@ def test_a_damaged_word_leaves_it_silent_for_good():
     words[len(words) // 2] ^= 0x10
     block = Block([('dm', packed[1], words) if s is packed else s for s in secs], entry)
     block.instance(I0)
-    for _ in range(len(facts['words']) // 3 // sharc_pack.PAIRS + 40):
+    for _ in range(len(facts['words']) // 3 + 40):
         assert not block.call(I0, np.full(16, 0.25)).any()
     assert block.sim.rd(facts['left']) == 0xffffffff
 
@@ -324,6 +329,72 @@ def test_turned_off_it_is_silent():
     block.sim.dm[I0 + 10] = 0
     y = play(block, I0, x[half:])
     assert np.abs(y[int(0.15 * RATE):]).max() < 1e-4, 'the guitar or the bass comes through 0.15 s after it was turned off'
+
+
+# ---- a bad sample, and knobs thrown while a note rings
+
+JAZZ, HOFNER = 1, 2
+
+
+def note(b):
+    """The b-th block of a 110 Hz note with its octave, ringing for good."""
+    t = (16 * b + np.arange(16)) / RATE
+    return (0.2 * np.sin(2 * np.pi * 110 * t) + 0.08 * np.sin(4 * np.pi * 110 * t)).astype(np.float32)
+
+
+def ring(block, at, n):
+    return np.concatenate([block.call(I0, note(b)) for b in range(at, at + n)])
+
+
+@pytest.fixture(scope='module')
+def ringing():
+    """A note that has rung 0.12 s in an opened Jazz with Tone at 10 -> (the block, its peak)."""
+    block, _, _, _ = opened(1, voice=JAZZ, tone=10.0)
+    y = ring(block, 0, 360)
+    return block, np.abs(y[-960:]).max()
+
+
+def copied(block):
+    """The block as it is, to go on from: its memory, not the write log around it."""
+    write = block.sim.__dict__.pop('wr')
+    new = copy.deepcopy(block)
+    block.sim.wr = write
+    new.sim.wr = lambda a, v, w=new.sim.wr: (new.written.add(a), w(a, v))
+    return new
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize('bad', [math.nan, -math.inf, 1e30], ids=['nan', 'minus infinity', '1e30'])
+def test_a_bad_sample_is_silence_and_then_the_bass_again(ringing, bad):
+    block, before = copied(ringing[0]), ringing[1]
+    x = note(360)
+    x[5] = bad
+    assert not block.call(I0, x).any()
+    y = ring(block, 361, 260)
+    assert np.isfinite(y).all() and 0.5 < np.abs(y[-960:]).max() / before < 1.5
+
+
+@pytest.mark.slow
+def test_tone_thrown_down_does_not_burst(ringing):
+    # at once, it came out up to 20 dB louder: the low-pass's gain sits before filters still full at the old one
+    block = copied(ringing[0])
+    block.sim.dm[I0 + 8] = ssim.f2b(0.0)        # Tone
+    assert np.abs(ring(block, 360, 180)).max() < 1.1 * ringing[1]
+
+
+@pytest.mark.slow
+def test_another_voice_comes_in_after_a_fade(ringing):
+    block = copied(ringing[0])
+    block.sim.dm[I0 + 5] = HOFNER
+    y = ring(block, 360, 180)
+    assert np.abs(y).max() < 1.1 * ringing[1] and np.abs(y[-960:]).max() > 0.3 * ringing[1]
+    assert np.abs(np.diff(y, 2)).max() < 0.0005, 'a click (0.001 and more thrown at once)'
+
+
+def test_a_build_without_the_room_says_so():
+    lo, hi = block3.room(2)
+    with pytest.raises(SystemExit, match='words short'):
+        sharc_pack.plan(pb.source(), hi - 4500, hi)
 
 
 # ---- where the build and the page run it

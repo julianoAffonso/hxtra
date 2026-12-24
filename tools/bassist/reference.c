@@ -7,6 +7,8 @@
 #define NH 10
 #define HIST 21                      /* band levels every 5 ms: 100 ms back */
 #define FD 6000.0f
+#define LOUD 256.0f                   /* +48 dBFS below 180 Hz: no music. Such a sample, or one that is no number, would stay in the filters: silence and a fresh start */
+#define LOUD 256.0f                   /* +48 dBFS below 180 Hz: no music. Such a sample, or one that is no number, would stay in the filters: silence and a fresh start */
 #define PI 3.14159265f
 typedef struct { float b0, b1, b2, a1, a2; } Q;
 typedef struct {                     /* constants and knobs */

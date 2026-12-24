@@ -13,7 +13,7 @@ It adds:
     down the bass's path (the block is meant for one side of a split);
   - the kernel src/sharc/bassist.asm (made by tools/bassist/kernel.py), in Entry 2 packed, with the routine that opens it
     (tools/sharc/sharc_pack.py), in the Block 3 room tools/block3.py gives it: ROOM words, at the bottom of which the kernel
-    opens, in the first 492 calls (0.16 s), over its packed words.
+    opens over its packed words, two instructions a call. After power-up the first Bassist is silent for 0.34 s while it opens.
 Entry 3's string section then goes back to its stock place, as after Hold Sustain; with HX_MIDI_BLOCK or HX_PHONES_BLOCK it stays
 at the tail for their add-models to grow in place (a move home here and a copy to the tail again would pass Entry 3's partition).
 """
@@ -43,13 +43,13 @@ DSP_COST = 590                      # 5.9%: the load meter on the unit, the guit
 CLONE = 'L6SPB_PolyPitch'           # Pitch/Synth > Mono, block kind 24: never bypassed, as Feedbacker and Poly Sustain
 CATEGORY = 8                        # Pitch/Synth
 HOST = 'HD2_VolPanVolMono'
-INSTANCE = {'dm_words': 520, 'pm_words': 0x0d, 'sdram_words': 0}    # the kernel's instance is 516 words
+INSTANCE = {'dm_words': 520, 'pm_words': 0x0d, 'sdram_words': 0}    # the kernel's instance is 517 words
 REGISTRY = (0x611e90, 0, 0x611ef4, 0x611ddd)    # a hooked primitive's init, 0, ? and control function (the generic store:
 #                                                 pid p into DM(p, I0)), as tools/patch_hold_sustain.py's
-# The words of Block 3 the packed kernel takes, at the bottom of the room beside 1 NAM slot or none (sharc_pack.plan needs 6,028
-# at most): the kernel as it opens (2,952), the packed words over its end, the coder's 2,700-word table and the opener.
+# The words of Block 3 the packed kernel takes, at the bottom of the room beside 1 NAM slot or none (sharc_pack.plan needs 6,118
+# at most): the kernel as it opens (3,045), the packed words over its end, the coder's 2,700-word table and the opener.
 # tests/test_bassist.py checks it.
-ROOM = 6060
+ROOM = 6150
 VOICES = ('Precision', 'Jazz', 'Hofner', 'Acoustic', 'Moog')
 # (slot, name, pid, type, min, max, default, meta) by display order, On last and hidden. Types: 3 float, 2 int, 1 bool.
 PARAMS = ((1, 'Voice', 5, 2, 0, len(VOICES) - 1, 0, [('displayType', 'list')] + [(str(i), v) for i, v in enumerate(VOICES)]),

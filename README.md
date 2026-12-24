@@ -340,7 +340,7 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 - Play the guitar and hear a bass an octave down, and only the bass: Precision, Jazz, Hofner, Acoustic or Moog.
 - **Tone**, **Body** (0 … 10), **Range** (the highest guitar note that gets a bass) and **Level** (−60 … +12 dB). Off is silent.
-- It follows one note at a time (the root of a chord), some 70 ms behind the stroke. It counts 5.9% toward the DSP limit and fits in a build with 1 NAM A2 Lite block or none.
+- It follows one note at a time (the root of a chord), some 70 ms behind the stroke; after power-up it is silent for 0.34 s while it opens. It counts 5.9% toward the DSP limit and fits in a build with 1 NAM A2 Lite block or none.
 
 ### <img src="docs/assets/icons/hold-sustain.svg" width="28" height="28" align="top" alt=""> Hold Sustain
 

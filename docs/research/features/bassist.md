@@ -2,7 +2,7 @@
 
 A block that plays a bass an octave under the guitar: guitar in, one bass voice out, the guitar itself not passed on. HX Stomp only. Status tags as in [conventions.md](../conventions.md).
 
-**[verified on unit, trial build]** below means a build of 2026-12-24 made from another branch, with the same kernel instructions (checked against this branch's `src/sharc/bassist.asm`) and the same packed format, 1 NAM slot and other DSP features, run from RAM on one HX Stomp. The build this branch makes has not run on a unit: its place in Block 3, its primitive and the features beside it differ.
+**[verified on unit, trial build]** below means a build of 2026-12-24 made from another branch, with an earlier version of the kernel (without the four fixes under [Knobs, bad samples and opening](#knobs-bad-samples-and-opening)) and the same packed format, 1 NAM slot and other DSP features, run from RAM on one HX Stomp. The build this branch makes has not run on a unit: its place in Block 3, its primitive and the features beside it differ.
 
 ## The model
 
@@ -19,10 +19,21 @@ A block that plays a bass an octave under the guitar: guitar in, one bass voice 
 
 ## Room, packing and load
 
-- Plain, the kernel is 2,952 words of code and its Entry 2 blocks would not fit beside NAM A2 Lite. `tools/sharc/sharc_pack.py` packs it with a small context-mixing arithmetic coder to 1,479 words (at its 1 NAM slot place), with an opener of 214 instructions that unpacks it where it runs over the first 492 calls (0.16 s), silent until then. A wrong checksum leaves it silent [verified offline: ssim; the opening verified on unit, trial build].
-- Room: 6,060 words of Block 3, data only as far as `tools/block3.py` sees, at the **bottom** of the room (`block3.BOTTOM`): the kernel's packed size depends on its address, so it has one place per NAM slot count, whatever else is built in. It fits beside 1 NAM slot or none. Entry 2: 7,384 bytes, 500 more with no NAM (it packs worse there) [verified offline: builds].
-- DSP load: 18.15% on the unit's meter with an empty preset playing, 24.0% with the block, so 5.9%; two blocks 30%. NAM A2 Lite alone 41.8%, Bassist into it 47.2% [verified on unit, trial build].
+- Plain, the kernel is 3,042 words of code and data and its Entry 2 blocks would not fit beside NAM A2 Lite. `tools/sharc/sharc_pack.py` packs it with a small context-mixing arithmetic coder to 1,520 words (at its 1 NAM slot place), with an opener of 212 instructions that unpacks it where it runs, two instructions a call: 1,014 calls (0.34 s) once after power-up, silent until then, each call about what a call of the playing block takes (mean 5,900 instructions, at most 6,700, in ssim). A wrong checksum leaves it silent [verified offline: ssim; the trial build's opening, four instructions a call, verified on unit].
+- Room: 6,150 words of Block 3, data only as far as `tools/block3.py` sees, at the **bottom** of the room (`block3.BOTTOM`): the kernel's packed size depends on its address, so it has one place per NAM slot count, whatever else is built in. It fits beside 1 NAM slot or none. Entry 2: 7,536 bytes, 532 more with no NAM (it packs worse there) [verified offline: builds].
+- Instructions a call while playing, on real takes: mean 5,561, at most 8,667 (8,689 with the knobs at their ends) of the call's 150,000 cycles [verified offline: the study]. The instance uses 517 words.
+- DSP load: 18.15% on the unit's meter with an empty preset playing, 24.0% with the block, so 5.9%; two blocks 30% (the trial build's kernel, which takes some 20 instructions a call less). NAM A2 Lite alone 41.8%, Bassist into it 47.2% [verified on unit, trial build].
 - With NAM in the same build and a real capture, the NAM block's output equalled the installed build's to −138 dB [verified on unit, trial build].
+
+## Knobs, bad samples and opening
+
+[verified offline: ssim, `tests/test_bassist.py`; none of this has run on a unit]
+
+- **Knobs thrown while a note rings.** Tone turned down burst, up to 20 dB louder: the low-pass's gain sits before filters that remember, still full at the old gain. What they hold is now brought to the new gain. Tone and Body also go to their place at 0.2 a millisecond (50 ms from end to end), since thrown at once they clicked.
+- **Changing Voice gives a dip of about 60 ms**: the new voice comes in once the old one has faded out, or it would click.
+- **A bad sample** (no number, infinite, or above +48 dBFS below 180 Hz) used to stay in the filters until the preset was loaded again. That call is now silent and the next starts afresh; the bass is back in about 75 ms.
+- **The opener** took four instructions a call, about twice the block's load while it ran; it now takes two.
+- With every knob still, the output is bit for bit the earlier kernel's.
 
 ## A chip fact
 

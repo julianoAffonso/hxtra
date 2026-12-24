@@ -8,6 +8,7 @@ import numpy as np
 
 FS, FD = 48000, 6000                                    # the input's rate, and the rate of everything after the low-pass
 CENTRES = np.arange(76.0, 217.0, 20.0)                  # the eight bands of the guitar's low end, Hz
+LOUD = 256.0                    # +48 dBFS after the 180 Hz low-pass (reference.c's LOUD)
 ORDER = ('precision', 'jazz', 'hofner', 'acoustic', 'moog')     # the Voice knob's values
 
 # dB of harmonics 1.. for a bass note of 41 Hz (lo) and of 82 Hz (hi), a straight line between

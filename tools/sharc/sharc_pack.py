@@ -5,7 +5,8 @@ unpacked: packed, with the opener, about 7 KB.
 The coder is a bit-by-bit arithmetic coder: each bit's chance is guessed from three hashed contexts (which byte of the
 instruction and the bits before; the byte above; the opcode). The words packed are the ones the boot loader would write (data,
 then two 48-bit instructions in three words), so opening is plain 32-bit stores. The opener stands in front of the kernel as the
-primitive's process function: each call opens a few instructions, its output silent meanwhile (under 0.2 s after the first call),
+primitive's process function: each call opens two instructions, about what a call of the open kernel costs, its output silent meanwhile (under 0.35 s after the
+first call),
 and once all are open it hands every call to the kernel. A wrong sum of the opened words leaves it silent for good. The coder uses
 only integers and single-precision add and multiply, so Python and the DSP agree to the bit.
 
@@ -18,7 +19,7 @@ import sasm
 import tosharc
 from block3 import nw, pm_at
 
-SLOTS, LR, PAIRS = 2700, 0.3, 2         # the coder's table (words), its rate, the pairs of instructions opened a call
+SLOTS, LR = 2700, 0.3                   # the coder's table (words) and its rate
 K1, K2 = 0x9E3779B1, 0x2F0B4C47         # the contexts' hashes
 M32 = 0xFFFFFFFF
 TOP = (1 << 31) - 1                     # the coder's first range
@@ -47,10 +48,10 @@ def image(source, dm):
 
 
 def pack(words):
-    """words -> (words padded to a whole number of pairs, the coder's first code word, the packed words after it, the bits read
+    """words -> (words padded to whole instructions, the coder's first code word, the packed words after it, the bits read
     by the end of each instruction). The guesses are computed in single precision step by step, as the opener computes them."""
     f = np.float32
-    words = list(words) + [0] * (-len(words) % (3 * PAIRS))
+    words = list(words) + [0] * (-len(words) % 3)
     bytes_ = np.array(words, '<u4').tobytes()
     table = [f(0)] * SLOTS
     rng, low, shifts = TOP, 0, 0
@@ -235,7 +236,6 @@ bu_q:   DM(I4, 1) = R0;
     R6 = DM(BU_WORD);
     R7 = DM(BU_BITS);
     R3 = DM(BU_K + 1);
-    LCNTR = {PAIRS}, DO bu_p UNTIL LCE;
         R0 = 0;
         DM(BU_BUF) = R0;
         DM(BU_BUF + 1) = R0;
@@ -359,7 +359,7 @@ bu_w:       DM(I4, 1) = R1;
         DM(BU_OUT) = R0;
         R1 = DM(BU_LEFT);
         R1 = R1 - 1;
-bu_p:   DM(BU_LEFT) = R1;
+        DM(BU_LEFT) = R1;
     R1 = PASS R1;
     IF NE JUMP bu_x;
     R2 = PASS R2;                       // all open: the sum must come to 0
@@ -397,7 +397,8 @@ def plan(source, lo, hi):
     # the words the coder has read past what it has opened, at its worst
     spare = min(at + (31 + used[2 * i + 1]) // 32 - 2 - (lo + 3 * i + 3) for i in range(len(words) // 3))
     if spare < 0 or at < lo:
-        raise SystemExit(f'sharc_pack: {hi - lo} words of Block 3 at {lo:#x} are {max(-spare, lo - at)} short of the packed kernel')
+        raise SystemExit(f'sharc_pack: {hi - lo} words of Block 3 at {lo:#x} are {max(-spare, lo - at)} words short of the packed '
+                         'kernel beside this build\'s NAM slots and DSP features (HX_NAM_SLOTS=1 leaves the most)')
     secs, sym = assembled(dm, pm, lo, words, first, at, packed, table, main)
     out = [(s.kind, s.addr, list(s.words)) for s in secs] + [('dm', at, packed), ('dm', table, [0] * SLOTS)]
     spans = sorted((a, a + len(w)) if k == 'dm' else (nw(a), nw(a) + 3 * -(-len(w) // 2)) for k, a, w in out)
