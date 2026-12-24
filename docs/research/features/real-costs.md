@@ -6,7 +6,7 @@ Stock admits a block while `1500 + the blocks' Static Model Table costs <= 9000`
 
 - each measured model's cost is the heavier of its measures (`tools/model_costs.csv`, `real_costs.rule`, below), written only while the model's row still holds the stock cost its measure names (`priced`). A model another step put on a stock preset ID keeps its own cost, and the build says so: NAM A2 Lite takes preset ID 555, Xenomorph Fuzz Mono's (`build.py` `NAM_EQ`), and keeps its 2275 (`[=] real costs: model 555 costs 2275, not the stock 1000 ...` if that measure were trusted; today it is under `TRUST` and not applied at all). The DSP steps that add to a row (the FX Loop gate, Gate Sidechain) run after `patch_menu.py`, on the measured cost [verified offline: `tests/test_real_costs.py`, `tests/test_block3.py` `owners_table`, in the owner's build];
 - the fixed part is 1900 (`movw r3, #1500` at `0x28dfa330` and `addw r3, r3, #1500` at `0x28dfa334`, in the preset total `0x28dfa31c`): `EMPTY` 1800, the empty preset's measured load, plus `SPREAD` 100, plus `FIXED`'s addition for each feature the build has that loads every preset (below);
-- the limit is 9500 (`movw r0, #9000` at `0x28e01e88`, the limit check);
+- the limit is 9500, for what the player adds or changes; a preset that loads is let in over it (`src/m4/real_costs.s`, in place of the limit check `0x28e01e88`; "A preset over the limit", below);
 - the DSP meter's `used/75` becomes `used/76` (`DSP_BUDGET` in `dsp_meter.inc`): the limit less the fixed part, in whole per cent (`real_costs.of`).
 
 **The cost of a model** (`real_costs.rule`; `tools/model_costs.csv` holds every input and the result, and a test recomputes each row) [verified offline; the second measure is kazt81's, Issue 464, 2026-12-22, taken on another unit and not repeated here]: two measures go in. `mine` is the load at rest (`tools/model_loads.csv`, The measure, below). `theirs` is the heaviest second over five signals at the model's default settings (silence, a sine at -12 dBFS, noise at -12 and -3 dBFS, a plucked string), every task's load for the nine models whose FFT runs outside the audio task. A model with a trusted rest measure costs the heavier of the two; any other costs the heavier of its stock cost and `theirs`. The cost is then raised to the heavier of the two knob ends where they were measured (`knobs_min`, `knobs_max`: every knob at its minimum with switches off, and at its maximum with switches on; measured for the 450 models the first table counted lighter than stock). Fifteen models (14 amps and a cab) hold kazt81's second reading, 2026-12-23, each alone in its block: the first took them out of a block they shared with another model and read 10 to 124 too little. 732 of the 823 models cost other than stock: 389 less, 343 more. Under the rest measures alone, by the second measure, five Twin Harmony stereo added up to 113% and two Poly Pitch with a Gray Flanger to 102.1%; with this table the heaviest real load it admits is given there as 96%. Not checked on this unit: which reading is right where the two differ by more than a point (20 models).
@@ -42,6 +42,33 @@ What that changes, by a simulation over the trusted models (2 to 8 blocks drawn 
 A stock preset at its limit runs anywhere from about 80% to 100% of the DSP; with real costs it runs at 91 to 94 by that sum (up to 2.7% more on the unit, as above), about 5% of the DSP more for the middle preset, and none past 100.
 
 On the unit (`HX_REAL_COSTS` with the overload guard, the DSP meter and its real-load total, RAM run): ten presets written to the edit buffer by their predicted load. Four of 92.7 to 93.7% (stock totals 92.3 to 93.5, which stock refuses) were kept and read 94 to 95% in the corner; four of 96.5 to 98.0% were refused; two of 88.6 and 89.5% were kept (91% in the corner for the second).
+
+## A preset over the limit [verified offline: disassembly, and the built code in unicorn, `tests/test_real_costs.py`; not run on a unit yet]
+
+A preset stock takes may count over 9500 here: Preamp Brit 2203 declares 19.5 and counts 27.1. Until 2026-12-24 one limit held for everything, as in stock. The load placed the preset's blocks one by one, the one that passed the limit was refused with -19, and the unit cleared the preset: it opened empty, from a slot and from an editor's `0x15` write alike.
+
+Two limits now:
+
+- **While a preset loads**: up to the fixed part plus 18500 (`LOAD_BLOCKS`). Stock lets a preset's blocks declare 7500. The heaviest 7500 there is counts 18109 here, whatever the kinds of its blocks: 32 models (16 blocks of More Blocks, each with a second model), with the other DSP steps' additions and with NAM A2 Lite in Xenomorph Fuzz Mono's place (a test works it out again). So every preset any stock check let in opens. A total over that came from no check, and is still refused.
+- **At any other time**: 9500, or what the open preset counted when it opened, if that is more.
+
+**Why the second half of that rule.** A move frees the block and then places it again (`0x28e0d5a4`: `0x28e0c668`, then `0x28e0cc80`). With a plain 9500 the second step would be refused in a preset over the limit, and the block would be gone. With "what it counted when it opened":
+
+| on an open preset over the limit | |
+|---|---|
+| add a block, or change a model for a heavier one | refused, and grey in the model browser |
+| change a model for a lighter one | let in |
+| move, swap or bypass a block, turn a knob, recall a snapshot | as in any preset: none makes the total higher than it opened (a swap and a bypass are not checked at all) |
+| undo a removal, paste a block back | let in: the total is again at most what it opened with |
+| Edit Keep's rebuild, an editor's whole-preset write | a load, with the load's limit |
+| save | not checked, so the preset is kept as it is |
+| the corner's total | goes over 76 (`102/76`), or the real load with `HX_LOAD_METER` |
+
+**It cannot stay open.** `rc_loading` and `rc_opened` stand around the loader's one call (`0x28e0e5d0`, called at `0x28e0251e` in `0x28e024e0`), which a stored preset, its second try and a `0x15` write all come through (`0x28deb1d4`). The loader returns there whatever happened, so a load that fails closes the check too. The block model's lock is held around all of it, and the browser's own check (`0x28e11e84`) and every placement take that lock, so nobody else sees the load's limit. After a load that failed the unit clears the preset (`0x28e022d4`), and `rc_opened` runs there as well: the limit is then the plain 9500.
+
+**What a preset over the limit does to the sound.** Its real load is what it is on stock too: these are presets a stock unit plays at 90 to 110% of the DSP. With `HX_OVERLOAD_GUARD=1` a preset past 100% keeps the unit answering ([overload-guard.md](overload-guard.md)). Without the guard it is as on stock: it may crackle, and a preset written over USB while the load is over 100% can hang the unit. The load's limit is the same in both builds. A lower one without the guard would only bring the empty preset back, on presets the player already plays on stock.
+
+**The other way round.** A preset made here can declare more than stock's 7500 (many models count less than they declare). Stock, or a build without `HX_REAL_COSTS`, still opens such a preset empty.
 
 ## Measuring the fixed part again [the tools verified offline; the numbers are a unit's to give]
 
@@ -94,4 +121,4 @@ The fixed part and the model measures above are from builds whose DSP wrappers r
 - With signal only a sine was played; a model whose load follows its input and reads over 0.7 of its cost at rest is counted at rest.
 - The 42 models not placed and the 75 no browser list holds keep their stock cost. The HX Stomp XL has no measures.
 - Some presets of the first tries were dropped by the unit for a reason not found (several held `Dynamic Room`, or two cab blocks): they are not in the numbers above.
-- A preset saved on a stock unit near its limit may count over 9500 here; what the unit does on loading one was not tried. None of the 126 presets of the unit these runs were made on does: the largest counts 92.6% (89.3% by stock's costs).
+- A preset over the limit was not tried on a unit. None of the 126 presets of the unit these runs were made on counts over 9500: the largest counts 92.6% (89.3% by stock's costs).
