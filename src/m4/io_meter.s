@@ -147,7 +147,9 @@ kw_send:                            @ (ctx, app): the wish to the DSP inside USB
     push {r4-r7, lr}
     sub sp, #20                     @ the value {type, value} at sp, the handle at sp + 8, the trim {type, value} at sp + 12
     adr r2, kw_last
+    movs r7, #0
     str r0, [r2]
+    str r7, [r2, #4]                @ nothing sent yet: what stops short of the end is sent again at the next paint (io_kw_sync)
     ldr r4, [r0, #0xc]
     adds r4, #4                     @ the parameter context, as 0x28df5760 takes it
     ldr.w r5, [r1, #0xac8]          @ the app's instance
@@ -169,9 +171,7 @@ kw_send:                            @ (ctx, app): the wish to the DSP inside USB
     str r0, [sp, #12]
     str r0, [sp, #16]
 1:  bl kw_wanted
-    adr r1, kw_last
-    adds r2, r0, #1
-    strb r2, [r1, #4]               @ what went, + 1
+    adds r7, r0, #1                 @ what goes, + 1
     adds r0, #KW_K
     movw r1, #KW_STEP
     muls r0, r1, r0
@@ -180,12 +180,21 @@ kw_send:                            @ (ctx, app): the wish to the DSP inside USB
     vldr s1, [sp, #16]
     vadd.f32 s0, s0, s1
     bl kw_param                     @ the code word
+    cmp r0, #0
+    it lt
+    movlt r7, #0                    @ not taken
     vldr s0, [sp, #16]
-    bl kw_param                     @ then the trim alone: the app's last value is never a code word the I/O init could copy
+    bl kw_param                     @ then the trim alone, whatever became of the code word: the app's last value is never a code
+    cmp r0, #0                      @ word the I/O init could copy
+    it lt
+    movlt r7, #0
+    adr r1, kw_last
+    strb r7, [r1, #4]               @ the wish, only when the DSP took both
 9:  add sp, #20
     pop {r4-r7, pc}
 
-kw_param:                           @ (s0 the value): usbInGain0_1 to the DSP with the trim's own type; r4, r5 and the frame as kw_send's
+kw_param:                           @ (s0 the value): usbInGain0_1 to the DSP with the trim's own type -> r0 < 0 not taken; r4, r5 and
+                                    @ the frame as kw_send's
     push {r7, lr}
     add r7, sp, #8                  @ kw_send's sp
     vstr s0, [r7, #4]
@@ -201,7 +210,7 @@ kw_param:                           @ (s0 the value): usbInGain0_1 to the DSP wi
 
 .ltorg
 .balign 4
-kw_last:                            @ the context the last send used (word 0), the wish it sent + 1 (byte 4; 0: none yet)
+kw_last:                            @ the context the last send used (word 0), the wish the DSP took + 1 (byte 4; 0: none yet)
     .word 0
     .word 0
 

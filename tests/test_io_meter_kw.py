@@ -23,6 +23,7 @@ class Switch(IO):
     def __init__(self, m4emu, mode=BOTH, number=OFF):
         super().__init__(m4emu, mode, number)
         self.trim, self.has_param, self.sent = -12.5, True, []
+        self.refused = set()                # which of the next sends the link does not take, counted from 0
         self.m.stub(PARAM_FIND, self.find)
         self.m.stub(PARAM_SEND, self.param)
         self.m.map(DATA, 0x20000)
@@ -51,6 +52,9 @@ class Switch(IO):
         kind, value = struct.unpack('<Bxxxf', m.read(m.reg('r3'), 8))
         k = round(value / 1000) if value > 500 else None
         self.sent.append((m.reg('r1') - INST, kind, None if k is None else k - io.KW_K, value - 1000 * (k or 0)))
+        taken = 0 not in self.refused
+        self.refused = {n - 1 for n in self.refused if n}
+        m.reg('r0', 0 if taken else -5)
 
     def run(self, sym, *args):
         before = len(self.sent)
@@ -128,6 +132,27 @@ def test_a_paint_sends_only_a_change(switch):
     assert switch.painted(V_EDIT) == sends(0, 1)
     switch.number = OFF
     assert switch.painted(V_EDIT) == sends(0, 0)
+
+
+@pytest.mark.parametrize('refused', [{0}, {1}, {0, 1}])
+def test_a_send_the_link_does_not_take_goes_again_at_the_next_paint(switch, refused):
+    """The plain trim goes whatever became of the code word, and the wish counts as sent only when both were taken: until
+    2026-12-24 it was noted before the sends, so a refused one left the number dark, or the filter running, until the next change."""
+    switch.run('io_kw_sent', CTX, APPS, 0, 1)
+    switch.number = LIVE_N
+    switch.refused = set(refused)
+    assert switch.painted() == sends(0, 1)
+    assert switch.painted() == sends(0, 1), 'again'
+    assert switch.painted() == [], 'both taken'
+
+
+def test_a_rebuilt_app_whose_send_fails_does_not_pass_for_the_one_before(switch):
+    switch.run('io_kw_sent', CTX, APPS, 0, 1)
+    switch.has_param = False
+    assert switch.run('io_kw_sent', CTX, APPS, 0, 1) == []
+    switch.has_param = True
+    assert switch.painted() == sends(0, 0)
+    assert switch.painted() == []
 
 
 def test_the_sync_keeps_the_stack_level_and_takes_any_arguments(switch):
