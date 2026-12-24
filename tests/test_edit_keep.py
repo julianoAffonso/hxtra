@@ -265,6 +265,18 @@ def test_a_second_write_notes_the_blocks_again(keep):
         5: (4, 4, values(-9.0, 0.1, 0.0, False)), 1: (4, 3, HX_LOOP)}
 
 
+def test_blocks_planned_a_second_time_in_one_write_get_their_notes_again(m4emu):
+    """A second pass over a write's blocks starts from the notes, not from what the first pass gave: the same records come out,
+    also with the blocks elsewhere, where a note still marked as given left the added knobs at their defaults."""
+    k = Keep(m4emu, {1: (FX_LOOP, LOOP), 2: (NOISE_GATE, GATE)})
+    k.arm()
+    for loop, gate in ((1, 2), (1, 2), (4, 7)):
+        assert k.write({loop: (FX_LOOP, 3, HX_LOOP), gate: (NOISE_GATE, 3, HX_GATE)}) == {
+            loop: (7, 6, LOOP + TRAILS), gate: (4, 4, GATE)}
+    assert k.write({2: (FX_LOOP, 3, HX_LOOP)}) == {2: (7, 6, LOOP + TRAILS)}, 'and no cell keeps a note of the pass before'
+    assert k.write({1: (NOISE_GATE, 3, values(1.0, 2.0, 3.0))}) == {1: (3, 3, values(1.0, 2.0, 3.0))}
+
+
 def test_a_record_that_would_grow_past_its_buffer_is_left_alone(m4emu):
     k = Keep(m4emu, {1: (NOISE_GATE, values(*[float(i) for i in range(24)]))})
     k.arm()
@@ -468,9 +480,28 @@ def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
     monkeypatch.setattr(pm.Patch, 'module', module)
     menu_entry0(stock_e0(), None, {})
     m = modules[ek.MODULE]
-    assert seen[ek.REBUILD_CALL] == ('bl', ek.REBUILD, [m['ek_arm']], [m['ek_disarm']])
+    kind, stock, before, after = seen[ek.REBUILD_CALL]          # shared with More snapshots, where that is built
+    assert (kind, stock) == ('bl', ek.REBUILD) and m['ek_arm'] in before and m['ek_disarm'] in after
     assert seen[ek.BLOCKS_CALL] == ('bl', ek.BLOCKS, [m['ek_plan']], [])
     assert seen[ek.APPLY] == ('entry', ek.APPLY_STOCK, [m['ek_apply']], [])
+
+
+@pytest.mark.parametrize('result', [0, -44])
+def test_the_notes_are_taken_and_dropped_under_the_block_models_lock(result):
+    """The stock 0x28df2038 of a build, run in unicorn: the lock, the notes (a look at each of the 16 cells), the rebuild, and
+    the lock given back, with the rebuild's result whether it went through or not."""
+    pytest.importorskip('unicorn')
+    from firmware import built_e0
+    from test_more_blocks import Emu
+    e, log, held = Emu(built_e0({})), [], []
+    e.stub(CONTEXT, lambda e: e.setreg('r0', 0x1234))
+    e.stub(MEMSET, lambda e: None)
+    e.stub(BLOCK_INFO, lambda e: (log.append(('look', len(held))), e.setreg('r0', -1)))
+    e.stub(0x28e0eb9c, lambda e: held.append(1))
+    e.stub(0x28e0eba0, lambda e: held.pop())
+    e.stub(ek.REBUILD, lambda e: (log.append(('rebuild', len(held), e.reg('r0'), e.reg('r1'))), e.setreg('r0', result)))
+    assert e.call(0x28df2038, 0x28f00000, 0x456) == result & 0xffffffff
+    assert log == [('look', 1)] * 16 + [('rebuild', 1, 0x28f00000, 0x456)] and not held
 
 
 def test_the_called_functions_are_written_once_with_their_stock_bytes():

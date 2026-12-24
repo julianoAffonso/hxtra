@@ -8,7 +8,9 @@ HX Stomp build, no setting."""
 STOMP_ONLY = True                   # the HX Stomp XL's addresses are not looked up
 MODULE = 'src/m4/edit_keep.s'
 
-REBUILD_CALL, REBUILD = 0x28df03bc, 0x28df2038      # in 0x28df03a8 (editor command 0x15's parse): its call of the rebuild
+# Editor command 0x15's rebuild 0x28df2038 (its one caller 0x28df03bc) takes the block model's lock around this call, its one: the
+# notes and the blocks they are put back into are then one state, with no edit from the unit's panel in between.
+REBUILD_CALL, REBUILD = 0x28df204c, 0x28df1fa4
 BLOCKS_CALL, BLOCKS = 0x28deb1d4, 0x28e024e0        # the blocks section's apply (context, path, the decoded image, its size)
 APPLY, APPLY_STOCK = 0x28e0cc80, bytes.fromhex('2de9f04f')      # (model, &{kind, path}, record); push.w {r4-r11, lr}
 # The firmware functions src/m4/edit_keep.s calls, written here only: (its name in keep.inc, address, first bytes, what)

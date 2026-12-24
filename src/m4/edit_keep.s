@@ -2,14 +2,16 @@
 @ HX Edit writes the edit buffer whole (editor command 0x15) when a drag makes another block change places, from its own copy,
 @ in which a block has only the knobs HX Edit's model list gives it: its record's first list is shorter than the model's, and the
 @ load leaves the knobs past it at their defaults (docs/research/features/edit-keep.md).
-@ ek_arm, before 0x15's rebuild of the preset (the call of 0x28df2038 at 0x28df03bc): for each block cell of the two rows it
+@ ek_arm, before 0x15's rebuild of the preset (the call of 0x28df1fa4 at 0x28df204c, where 0x28df2038 holds the block model's
+@ lock, which nests: nobody changes a block between the notes and the rebuild): for each block cell of the two rows it
 @ notes the block's model and the values of its first list, read one by one: as many as the block's info counts (+0x1c, the
 @ model's count, which a preset holds as the first list's). The read is the one below the MIDI block's (0x28e1128c), asked not
 @ to follow a tempo pair: the MIDI block's own (0x28e11338) sends a time's index to its note value's while the sync switch is
 @ on, and does so from the parameter slot's description before it looks at the count, so the slot right after the list, left by
 @ the model the block object held before, could give one value more (docs/research/features/edit-keep.md).
 @ ek_plan, before the blocks are applied (the call of 0x28e024e0 at 0x28deb1d4, r2 the decoded image: a record for each grid
-@ position, 0x122 bytes each from the image's + 1): while armed, it gives each cell's effect record (type 6: the model's preset
+@ position, 0x122 bytes each from the image's + 1): while armed, it takes back every note it gave before (a rebuild that applies
+@ its blocks twice plans twice) and gives each cell's effect record (type 6: the model's preset
 @ ID at +6, its values' count at +0x10, its first list's at +0x11, the values as {u8 type, u32 value} from +0x12) the note it
 @ will take values from: in the cells' order, the first note of its model not given yet whose values are the record's as far as
 @ the record's first list goes. So a block keeps its own values wherever it went, and blocks of one model with the same stock
@@ -58,10 +60,6 @@ ek_arm:
     movs r0, #0
     strh r0, [r4]
     strb r0, [r4, #2]
-    strb r0, [r4, #3]
-    adr.w r1, ek_cells
-    movs r0, #NONE
-    strb r0, [r1, r5]
     add r0, sp, #0x48
     movs r1, #0
     movs r2, #0x34
@@ -143,6 +141,16 @@ ek_plan:
     adds r2, #1                     @ a position's record is at this + ENTRY * position
     adr.w r3, ek_records
     str r2, [r3]
+    adr.w r3, ek_cells              @ no note is given yet
+    adr.w r4, ek_notes
+    movs r0, #NONE
+    movs r1, #0
+    movs r5, #NOTES
+8:  strb r0, [r3], #1
+    strb r1, [r4, #3]
+    adds r4, #NOTE
+    subs r5, #1
+    bne 8b
     mov.w r11, #0                   @ the pass: 0 the notes that hold the records' values, 1 the cells' own
 0:  movs r5, #0                     @ the cell
 1:  cmp r5, #8
