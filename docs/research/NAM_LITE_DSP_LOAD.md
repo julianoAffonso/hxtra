@@ -312,3 +312,87 @@ misses; on the unit, A/B twice: 2 blocks 66.7/66.7 -> 66.6/66.5%, 3 blocks 90.4/
 89.7/89.7%: ~0.1% a block, at the meter's noise. Not shipped (kit stash). The rest of the gap is
 most likely the 9 far layers' DMA against the core's memory accesses (nodma: ~3.3% a block for
 9 layers), which only more internal memory would remove.
+
+
+## One slot: where the DMA stalls the core (2026-12-25)
+
+Four changes were measured; two are in the code (the near layer's setup, the zero words in the
+image) and two were dropped. The cycle counts below are from images built before the code was
+cleaned up (in those the flat-tone skip was in the two-slot kernel too), and no cycle count has
+been measured on a unit for the code as it is. The simulator check passes bit for bit with one,
+two and three slots.
+
+Measured on an HX Stomp with a probe that keeps the release layout (two hot instructions: an
+EMUCLK stamp at the entry and a JUMP at the exit to cold code that plays the difference), one
+NAM block with a capture, one slot, the Bassist block in the image. 150,000 cycles = 100%.
+
+**A microbenchmark of the DMA.** 8,000 instructions in the cold code (Block 3) while external-port
+DMA brings 288 words from the instance's SDRAM block:
+
+| the 288 words land in | the loop reads | cycles |
+|---|---|---|
+| (no DMA) | nothing | 8,004 |
+| Block 2 | nothing | 8,017 |
+| Block 3 (the code's block) | nothing | 8,305 |
+| (no DMA) | Block 2, every instruction | 8,054 |
+| Block 2 | Block 2, every instruction | 8,355 |
+| Block 3 | Block 2, every instruction | 8,347 |
+
+A DMA word costs the core one cycle when it lands in a block the core accesses in that cycle,
+by its fetch or by a data access, and nothing otherwise. The release layout's staging buffers are
+in Block 2, where the hot code is fetched: every word of every far layer stalls.
+
+**The block, whole.** Release: 32,377 cycles a call (21.6%); with no DMA at all (pump and fwait
+returning at once, no instruction added) 27,623: the DMA is 4,754 cycles (3.2%), about 2k its
+instructions and 2.7k stalls (8 far layers x 336 words).
+
+| kernel (cumulative, pre-cleanup images) | cycles a call | of 150,000 |
+|---|---|---|
+| release | 32,381 | 21.6% |
+| the near layer's setup trimmed (6 instructions shorter, bit for bit) | 32,195 | 21.5% |
+| + staging in the DM block, + flat tone bands left out: knobs flat | 30,894 | 20.6% |
+| the same, Bass off flat | 31,540 | 21.0% |
+
+**Kept.**
+
+- **The near layer's setup**: 6 instructions shorter, bit for bit.
+- **Entry 2.** Eight or more zero words in a row get their own section, which the image holds as a
+  zero-fill block; the Mid band's part of EQ_TAB past mid_table() (300 words nothing reads) is zero.
+  Against the tables before (`block3.ENTRY2_BASE`): 1,272 B less with 3 slots, 1,268 with 2 and
+  with 1. Block 3 room is as before with every slot count, no selection of DSP features picks
+  fewer NAM slots, and 77 more selections fit beside one slot with the Bassist (629), none lost.
+
+**Dropped.** Both cost Block 3 words, which one slot shares with the Bassist. Selections below are
+those with the Bassist beside one slot, against the code before, each variant with the two kept
+changes.
+
+- **The staging buffers in the instance's own DM block** (`--staging dm`, one slot; the DM ring's
+  layer back in SDRAM, so 9 far layers): alone, 32,374 -> 31,665 cycles (-0.47%); the core still
+  reads the taps from that block while the next chain lands in it. 107 words of Block 3; 78
+  selections lost, 6 gained.
+- **Flat tone bands left out** (Bass, Mid, Treble at 5.0 and High Cut at 10.0 for 256 blocks: the
+  per-sample loop jumps over the four bands): 26 words of Block 3; 15 selections lost, 42 gained.
+  It gains only with every tone knob flat, and the tone knobs are in use. Not bit for bit (a flat
+  RBJ band is b = a, not 1, 0, 0).
+- Both together: 133 words; 103 selections lost, 2 gained.
+
+**dm_words.** With one or two slots the DM ring is layer 4 (d = 41, 3 x 224 words): the kernel
+needs dm_words 0x333 and build.py declared 0x303, 48 words short of what it wrote. build.py now
+raises --dm-words and --pm-words to what the Layout needs.
+
+**More d = 41 rings in the NAM block's DM: not done.** With one slot, layers 11 and 20 are the
+other d = 41 layers, 672 words each: dm_words 0x5d3 for one more, 0x873 for both (about 0.37%
+each by the DM-rings measurement above, not measured). The declared words cannot be raised alone.
+The model's budget in the mono FX slot is word 13 of member 5 (the placeholder, composite
+0x6000c8) of the stock harness composite 0x600005 in Blob 0: DM 0x38b, PM 0x14e, SDRAM 0x60400
+[read from the 3.80 image]. 0x38b leaves 88 words past the ring already there. It would take:
+that word raised in the image (the project does this for the Amp harnesses' SDRAM word,
+`patch_amp.raise_amp_harness_sdram`, never for a DM word or an FX harness), the same limit in
+`kit_patch_amp.FX_BUDGET[1]` and `nam_multi.DM_MAX`, and a test on a unit that the slot's arena
+(2,571 words, [KIT_HEAP_USE.md](KIT_HEAP_USE.md)) gives the block that much: not known, nor what
+the member's sub-arena words [4, 0x46, 5, 0] do, nor whether an over-budget DM request fails to
+bind as an SDRAM one does.
+
+USB measurements: the first second after a USB playback stream opens can lose 3..16 samples (zeros
+in their place) once or twice, with no block in the path too; an unbroken stream is clean after
+that. Lead a measured signal in with silence.

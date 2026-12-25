@@ -238,7 +238,7 @@ def test_a_second_run_is_refused(built):
 
 
 HOLD_SUSTAIN_BUILT_MD5 = {
-    'HX_HOLD_SUSTAIN': '757551d21810d6bc2c86fd9083277065',                                      # beside 1 NAM slot
+    'HX_HOLD_SUSTAIN': '9e49948704db626ace2d9b4d6c9dd833',                                      # beside 1 NAM slot
     'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': 'b46bdc52bf50d18472362883df55200d',  # no NAM
     'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES':
         '17291856095036855dc6601a838c6cc5',                                                     # every DSP step, no NAM

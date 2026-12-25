@@ -144,7 +144,17 @@ def main():
     if slots:
         run(py, *kernel(unit, slots), "-o", asm, *([] if "--no-check" in argv else ["--check"]))
     src = stock
+    need = {}
+    if slots:                                   # the instance's DM and PM blocks as long as this kernel's rings need
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "sharc"))
+        import nam_multi
+        lay = nam_multi.layout(kernel(unit, slots)[1:])
+        need = {"--dm-words": lay.dm_words, "--pm-words": lay.pm_words}
     for k, step in enumerate(STEPS[unit] if slots else []):
+        step = list(step)
+        for flag, words in need.items():
+            if flag in step and int(step[step.index(flag) + 1], 0) < words:
+                step[step.index(flag) + 1] = hex(words)
         dst = os.path.join(build, f"nam_lite_{k}.l6ia")
         run(py, "tools/patch_amp.py", step[0], src, dst, *step[1:])
         if src != stock:
