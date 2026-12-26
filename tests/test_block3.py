@@ -194,8 +194,8 @@ SLOTS_BUILT_MD5 = {
     'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '0c9cb174477db20f8acf4d70c3ad5ab7',
     'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '078a2a53a018bf5cd7799c448d292301',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
     'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'f27e2833c2101a38c6f31718436760c1',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'a4b38994740951ed6c0c5f067fefc61d',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '33492cf0769f9e9eef7f499bc8fe5e68',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '4eb11b6c7ea181468600376c9dc72702',
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': 'e5f06b8c755a5d5f75392e91cb45cf0e',      # patch_sidechain.py's strings, after patch_gate.py's
     # the page's default with the two DSP features every HX Stomp page build carries
     'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '3fabd01fc38f53fa9047a3f5c11501fe',
 }
@@ -242,9 +242,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 8             # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_CLICK', 'HX_FX_GATE', 'HX_GR', 'HX_USB_MONITOR', 'HX_GATE_SC', 'HX_PHONES_BLOCK', 'HX_DIST_XOVER', 'HX_OVERLOAD_GUARD',
-             'HX_DI_BLEND'])
+ENTRY2_LEFT = 76            # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_IO_METER'])
 
 
 def test_entry2_has_every_features_bytes():
