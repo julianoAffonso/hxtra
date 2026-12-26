@@ -79,9 +79,9 @@ It also has fixes from an audit of the code, in the I/O meters, the gates, the D
 
 ### Don't want one of them? Choose HXtra's own
 
-[The page](https://julianoaffonso.github.io/hxtra/?lang=en) lets you untick each of these, and that part goes back to how HXtra has it: no Bassist, the declared
-DSP costs and total, no Overload Guard, no settings over USB. For NAM A2 Lite you choose this version's, **HXtra's original** or none. The smaller
-fixes stay in every build. For HXtra complete and untouched, use [its own page](https://wisemandenny.github.io/hxtra/web/).
+[The page](https://julianoaffonso.github.io/hxtra/?lang=en) lets you leave out the Bassist, the real costs, the real DSP load, the settings over USB and the
+Overload Guard, which is HXtra's, refined. For NAM A2 Lite you choose this version's, **HXtra's original** or none. The smaller
+fixes, the colours and the rows from the app stay in every build. For HXtra complete and untouched, use [its own page](https://wisemandenny.github.io/hxtra/web/).
 
 The full set was prepared for the maker's unit; the other combinations were built and checked on a computer only.
 
