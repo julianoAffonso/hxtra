@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.repository == 'wisemandenny/hxtra'     # this fork has no setup page: the original's builds the original
     runs-on: ubuntu-latest
     environment:
       name: github-pages

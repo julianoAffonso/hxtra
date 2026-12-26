@@ -1,0 +1,19 @@
+name: no firmware
+
+# A built file contains Line 6's firmware, and a capture or a recording may be somebody else's: none of them goes in this repository.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 -I tools/no_firmware.py

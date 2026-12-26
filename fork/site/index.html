@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HXtra + HXpad</title>
+<meta name="description" content="Build this version of HXtra for the HX Stomp in your browser, from your own firmware file. Monte no navegador, a partir do seu arquivo.">
+<style>
+:root{color-scheme:dark;--bg:#120E22;--card:#1D1735;--line:#3A3160;--text:#F1EDFC;--soft:#BDB3DA;--key:#D0BCFF;--warn:#FFB829;--ok:#4ADE80;--bad:#FF8A8A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 20px 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:28px}
+.name{font-weight:700;font-size:20px}.name b{color:var(--key)}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:0 0 12px;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px}
+p{margin:0 0 12px}.soft{color:var(--soft)}
+a{color:var(--key)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:20px}
+.warn{border-color:var(--warn)}
+label{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer}
+input[type=radio],input[type=checkbox]{width:20px;height:20px;margin:3px 0 0;accent-color:var(--key);flex:none}
+input[type=file]{width:100%;padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--soft);font:inherit}
+button,.button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:13px 22px;background:var(--key);color:#1B1530;cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.4;cursor:not-allowed}
+.lang{background:none;color:var(--key);border:1px solid var(--line);padding:8px 14px}
+:focus-visible{outline:3px solid var(--key);outline-offset:3px}
+#status{margin-top:16px;min-height:1.6em}
+#status.bad{color:var(--bad)}#status.ok{color:var(--ok)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--key);transition:width .4s}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft);max-height:240px;overflow:auto}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="name">HXtra <b>+ HXpad</b></span><button class="lang" id="lang" type="button"></button></header>
+<h1 data-t="title"></h1>
+<p class="soft" data-t="intro"></p>
+
+<section class="warn"><h2 data-t="riskT"></h2><p data-t="risk"></p>
+<label><input type="checkbox" id="agree"><span data-t="agree"></span></label></section>
+
+<section><h2 data-t="fileT"></h2><p class="soft" data-t="fileHow"></p>
+<input type="file" id="file" accept=".hxf"></section>
+
+<section><h2 data-t="withT"></h2><p class="soft" data-t="withHow"></p>
+<label><input type="checkbox" name="with" value="bassist" checked><span data-t="bassist"></span></label>
+<label><input type="checkbox" name="with" value="costs" checked><span data-t="costs"></span></label>
+<label><input type="checkbox" name="with" value="guard" checked><span data-t="guard"></span></label>
+<label><input type="checkbox" name="with" value="load" checked><span data-t="load"></span></label>
+<label><input type="checkbox" name="with" value="editor" checked><span data-t="editor"></span></label>
+</section>
+
+<section><h2>NAM A2 Lite</h2>
+<label><input type="radio" name="nam" value="ours" checked><span data-t="namOurs"></span></label>
+<label><input type="radio" name="nam" value="hxtra"><span data-t="namHxtra"></span></label>
+<label><input type="radio" name="nam" value="none"><span data-t="namNone"></span></label></section>
+
+<section><h2 data-t="kindT"></h2>
+<label><input type="radio" name="kind" value="three" checked><span data-t="three"></span></label>
+<label><input type="radio" name="kind" value="six"><span data-t="six"></span></label></section>
+
+<section><button id="go" type="button" disabled data-t="go"></button>
+<div class="bar" id="bar" hidden><i></i></div>
+<div id="status" role="status" aria-live="polite"></div>
+<p id="get" hidden><a class="button" id="save" data-t="save"></a></p>
+<div id="next" hidden><p data-t="next"></p><p class="soft" data-t="keep"></p></div>
+<details id="more" hidden><summary data-t="log"></summary><pre id="log"></pre></details></section>
+
+<p class="soft" style="margin-top:28px" data-t="foot"></p>
+</main>
+<script>
+"use strict";
+const T = {
+ en: {
+  other: "Português", title: "Build the firmware in your browser",
+  intro: 'This is Juliano Affonso\'s version of <a href="https://github.com/wisemandenny/hxtra">HXtra</a>, for the HX Stomp, made to go with the <a href="https://hxpad.app.br">HXpad</a> app. The firmware is built here, from your own file. Your file does not leave this device.',
+  riskT: "Before you start", risk: "Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp. It is not for the HX Stomp XL. Make a backup of your presets first. This project is not affiliated with, endorsed by or supported by Line 6.",
+  agree: "I understand, and I use it at my own risk.",
+  fileT: "Your firmware file", fileHow: "Choose the official HX Stomp 3.80.0 file (.hxf), from Line 6's downloads page.",
+  withT: "What this version adds", withHow: "Untick what you don't want: that part goes back to how HXtra has it. The full set, with three or six snapshots, is the one meant for the maker's HX Stomp. The other combinations were built and checked on a computer only.",
+  bassist: "<b>Bassist.</b> A block that plays a bass voice an octave below the guitar.",
+  costs: "<b>Real costs.</b> The DSP limit counts what each block was measured to use, not what it declares.",
+  guard: "<b>Overload Guard.</b> Helps the unit keep up when a preset goes over 100% DSP.",
+  load: "<b>Real DSP load.</b> The number on the screen is the load now, not a sum of declared figures. Needs the Overload Guard.",
+  editor: "<b>Settings from the app.</b> HXpad can change HXtra's own settings and read the load and the levels.",
+  namOurs: "This version's: same sound, a little lighter on the DSP", namHxtra: "HXtra's original", namNone: "No NAM. Line 6's Xenomorph Fuzz, whose place it takes, comes back",
+  kindT: "Snapshots", three: "Three snapshots, as in Line 6's firmware", six: "Six snapshots (HXtra's More Snapshots)",
+  go: "Build the firmware", loading: "Loading the tools (about 15 MB)…", build: "Building. It takes a minute or more; keep this page open.",
+  done: "Done. The file is the one expected, checked.", save: "Save the file",
+  next: 'Install it with <a href="https://hxpad.app.br/help/">HXpad</a> or Line 6 Updater. To go back, install the official file the same way.',
+  keep: "Keep the file to yourself: it contains Line 6's firmware, and sharing it is not allowed.",
+  log: "Details", wrong: "This is not the official HX Stomp 3.80.0 file. Download it again from Line 6 and choose it here.", fail: "The build did not finish. Nothing was saved.",
+  foot: '<a href="https://github.com/julianoAffonso/hxtra">Source code and what this version changes</a> · GPL-3.0 · Line 6, Helix, HX Stomp and HX Edit are trademarks of Yamaha Guitar Group, Inc.'
+ },
+ pt: {
+  other: "English", title: "Monte o firmware no navegador",
+  intro: 'Esta é a versão de Juliano Affonso do <a href="https://github.com/wisemandenny/hxtra">HXtra</a>, para a HX Stomp, feita para andar com o app <a href="https://hxpad.app.br">HXpad</a>. O firmware é montado aqui, a partir do seu arquivo. Seu arquivo não sai deste aparelho.',
+  riskT: "Antes de começar", risk: "Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp. Ela não serve para a HX Stomp XL. Faça antes um backup dos seus presets. Este projeto não é afiliado, endossado nem mantido pela Line 6.",
+  agree: "Entendi, e o uso é por minha conta e risco.",
+  fileT: "Seu arquivo de firmware", fileHow: "Escolha o arquivo oficial da HX Stomp 3.80.0 (.hxf), da página de downloads da Line 6.",
+  withT: "O que esta versão acrescenta", withHow: "Desmarque o que não quiser: essa parte volta a ser como no HXtra. O conjunto completo, com três ou seis snapshots, é o preparado para a HX Stomp do autor. As outras combinações foram montadas e conferidas só no computador.",
+  bassist: "<b>Bassist.</b> Um bloco que toca uma voz de baixo uma oitava abaixo da guitarra.",
+  costs: "<b>Custos reais.</b> O limite de DSP conta o uso medido de cada bloco, não o que ele declara.",
+  guard: "<b>Overload Guard.</b> Ajuda o aparelho a dar conta quando um preset passa de 100% de DSP.",
+  load: "<b>Carga real do DSP.</b> O número na tela é a carga do momento, não uma soma de valores declarados. Precisa do Overload Guard.",
+  editor: "<b>Ajustes pelo app.</b> O HXpad pode mudar os ajustes do próprio HXtra e ler a carga e os níveis.",
+  namOurs: "O desta versão: mesmo som, um pouco mais leve no DSP", namHxtra: "O original do HXtra", namNone: "Sem NAM. O Xenomorph Fuzz da Line 6, que cede o lugar a ele, volta",
+  kindT: "Snapshots", three: "Três snapshots, como no firmware da Line 6", six: "Seis snapshots (More Snapshots do HXtra)",
+  go: "Montar o firmware", loading: "Carregando as ferramentas (cerca de 15 MB)…", build: "Montando. Leva um minuto ou mais; deixe esta página aberta.",
+  done: "Pronto. O arquivo foi conferido e é o esperado.", save: "Salvar o arquivo",
+  next: 'Instale pelo <a href="https://hxpad.app.br/ajuda/">HXpad</a> ou pelo Line 6 Updater. Para voltar, instale o arquivo oficial do mesmo jeito.',
+  keep: "Guarde o arquivo só para você: ele contém o firmware da Line 6, e compartilhar não é permitido.",
+  log: "Detalhes", wrong: "Este não é o arquivo oficial da HX Stomp 3.80.0. Baixe de novo na Line 6 e escolha aqui.", fail: "A montagem não terminou. Nada foi salvo.",
+  foot: '<a href="https://github.com/julianoAffonso/hxtra/blob/main/README.pt-BR.md">Código-fonte e o que esta versão muda</a> · GPL-3.0 · Line 6, Helix, HX Stomp e HX Edit são marcas da Yamaha Guitar Group, Inc.'
+ }
+};
+const STOCK_SIZE = 60e6, STEPS = 14, $ = (id) => document.getElementById(id);
+let lang = new URLSearchParams(location.search).get("lang") || (navigator.language || "").slice(0, 2);
+if (!T[lang]) lang = "en";
+let now = null, busy = false, url = null;
+function words() {
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+  document.querySelectorAll("[data-t]").forEach((e) => { e.innerHTML = T[lang][e.dataset.t]; });
+  $("lang").textContent = T[lang].other;
+  if (now) $("status").textContent = T[lang][now];
+}
+function show(key, cls) { now = key; $("status").className = cls || ""; $("status").textContent = key ? T[lang][key] : ""; }
+function ready() { $("go").disabled = busy || !$("agree").checked || !$("file").files.length; }
+function forget() { if (url) URL.revokeObjectURL(url); url = null; ["get", "next", "more", "bar"].forEach((i) => { $(i).hidden = true; }); if (!busy) show(null); ready(); }
+$("lang").onclick = () => { lang = lang === "pt" ? "en" : "pt"; words(); };
+$("agree").onchange = ready;
+$("file").onchange = forget;
+const box = (v) => document.querySelector('[name=with][value=' + v + ']');
+document.querySelectorAll("[name=kind],[name=nam],[name=with]").forEach((r) => { r.onchange = () => {
+  if (r.value === "guard" && !r.checked) box("load").checked = false;         // the load is measured in the guard
+  if (r.value === "load" && r.checked) box("guard").checked = true;
+  forget();
+}; });
+function lock(on) { busy = on; document.querySelectorAll("input").forEach((i) => { i.disabled = on; }); ready(); }
+$("go").onclick = async () => {
+  forget(); lock(true);
+  const file = $("file").files[0], six = document.querySelector("[name=kind]:checked").value === "six";
+  const choice = { six, nam: document.querySelector("[name=nam]:checked").value, without: [...document.querySelectorAll("[name=with]:not(:checked)")].map((b) => b.value) };
+  const end = (key, cls, log) => { lock(false); $("bar").hidden = true; show(key, cls); $("log").textContent = log || ""; $("more").hidden = !log; };
+  if (file.size > STOCK_SIZE) return end("wrong", "bad");
+  show("loading"); $("bar").hidden = false; const bar = $("bar").firstElementChild; bar.style.width = "4%"; let n = 0;
+  let stock; try { stock = await file.arrayBuffer(); } catch (e) { return end("fail", "bad", String(e)); }
+  const w = new Worker("worker.js");
+  w.onerror = (e) => { w.terminate(); end("fail", "bad", e.message || "worker"); };
+  w.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "step") { if (m.step === "build") { show("build"); if (m.text) n++; bar.style.width = Math.min(96, 10 + 86 * n / STEPS) + "%"; } return; }
+    w.terminate();
+    if (m.type === "error") return end(/not stock HX Stomp/.test(m.text) ? "wrong" : "fail", "bad", m.text);
+    end("done", "ok", m.log + "\nMD5 " + m.md5);
+    url = URL.createObjectURL(new Blob([m.bytes], { type: "application/octet-stream" }));
+    $("save").href = url; $("save").download = six ? "HXtra-HXpad-6-snapshots.hxf" : "HXtra-HXpad.hxf";
+    $("get").hidden = $("next").hidden = false;
+  };
+  w.postMessage({ stock, choice }, [stock]);
+};
+window.addEventListener("beforeunload", (e) => { if (busy) e.preventDefault(); });
+words(); ready();
+</script>
+</body>
+</html>

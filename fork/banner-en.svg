@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-label="Firmware for the HX Stomp, made to be edited from Android.">
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#1B1530"/><stop offset="1" stop-color="#2A1F52"/></linearGradient></defs>
+<rect width="1200" height="300" rx="24" fill="url(#g)"/>
+<text x="64" y="138" font-family="Helvetica,Arial,sans-serif" font-size="84" font-weight="700" fill="#fff">HXtra <tspan fill="#D0BCFF">+ HXpad</tspan></text>
+<text x="66" y="196" font-family="Helvetica,Arial,sans-serif" font-size="31" fill="#CFC8E6">Firmware for the HX Stomp, made to be edited from Android.</text>
+<g transform="translate(66 240)"><circle cx="8" cy="0" r="8" fill="#FF2E93"/><circle cx="42" cy="0" r="8" fill="#FFB829"/><circle cx="76" cy="0" r="8" fill="#1FC16B"/><circle cx="110" cy="0" r="8" fill="#2F7BF5"/><circle cx="144" cy="0" r="8" fill="#D0BCFF"/></g></svg>

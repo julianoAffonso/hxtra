@@ -14,6 +14,10 @@ it on the user's computer. The patcher contains the offsets and table layouts
 it needs to do that, and checks the input's MD5 first. Firmware built with
 it contains Line 6's firmware and should not be redistributed.
 
+This fork (https://github.com/julianoAffonso/hxtra) follows the same rule: its
+releases are source only, and tools/no_firmware.py looks for firmware files,
+captures and recordings in every push.
+
 No Neural Amp Modeler model files (.nam captures) are included.
 
 Third-party material

@@ -1,0 +1,142 @@
+<p align="center"><a href="README.md"><b>Read in English</b></a> &nbsp;|&nbsp; <b>Português</b></p>
+
+<p align="center"><img src="fork/banner-pt.svg" alt="HXtra + HXpad. Firmware para a HX Stomp, feito para editar pelo Android." width="100%"></p>
+
+<p align="center">
+<a href="https://julianoaffonso.github.io/hxtra/?lang=pt"><img src="https://img.shields.io/badge/Monte-no_navegador-D0BCFF?style=for-the-badge&labelColor=1B1530" alt="Monte no navegador"></a>
+<a href="https://github.com/julianoAffonso/hxpad/releases/latest"><img src="https://img.shields.io/badge/Baixar-HXpad-1FC16B?style=for-the-badge&logo=android&logoColor=white&labelColor=1B1530" alt="Baixar o HXpad"></a>
+<a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
+</p>
+
+Esta é a versão de Juliano Affonso do **[HXtra](https://github.com/wisemandenny/hxtra)**, o firmware customizado para a Line 6 HX Stomp criado por
+[wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores. Ela acrescenta os recursos abaixo, que o HXtra não tem, e anda junto com o
+**[HXpad](https://github.com/julianoAffonso/hxpad)**, o editor gratuito da HX Stomp para celulares e tablets Android.
+
+**Não conhece o HXtra? Comece pelo [projeto original](https://github.com/wisemandenny/hxtra)**, com as demonstrações e a lista completa dos recursos dele. O HXpad funciona com ele, com esta versão e com o firmware da própria Line 6.
+
+> [!WARNING]
+> Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp, a do
+> autor. Ela não serve para a HX Stomp XL. Faça um backup antes. **O uso é por sua conta e risco.**
+>
+> Este projeto não é afiliado, endossado nem mantido pela Line 6 ou pela Yamaha Guitar Group.
+
+## Só nesta versão
+
+O HXtra não tem nenhum destes hoje. Onde há um pull request aberto, ele pode vir a ter.
+
+### Bassist: sua guitarra toca o baixo
+
+Um bloco novo, em Pitch/Synth. Você toca a guitarra e ele toca uma voz de baixo uma oitava abaixo, uma nota por vez: ele segue notas soltas e,
+num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
+
+- **Voice** escolhe entre cinco timbres: Precision, Jazz, Hofner, Acoustic e Moog.
+- **Tone**, **Body** e **Range** moldam o som, e **Level** acerta o volume.
+- Ele usa cerca de 6% do DSP, então sobra espaço para um amplificador e efeitos ao lado.
+
+*Ainda não oferecido ao HXtra.*
+
+### Custos reais: o limite de DSP conta o que o bloco usa de verdade
+
+A HX Stomp recusa um bloco por um número que cada modelo declara, e muitos declaram mais do que usam. Aqui 748 modelos foram
+medidos num aparelho de verdade, e o limite conta a medida. Dos 707 com medida boa o bastante para usar, 539 gastam menos do que declaram, então
+cabem mais deles num preset. Os 164 que gastam mais são contados como são, o que evita falhas no som. Um preset que o firmware da Line 6 abre nunca é recusado.
+
+*Ainda não oferecido ao HXtra.*
+
+### Carga real do DSP na tela
+
+O número no canto da tela mostra a carga em que o DSP está agora, em porcentagem, em vez de uma soma de valores declarados.
+
+*Ainda não oferecido ao HXtra.*
+
+### Ajustes do HXtra mudados pelo app
+
+O HXtra acrescenta ajustes próprios às Global Settings, que só dá para mudar no aparelho. Aqui um editor pode mudá-los pelo USB, e também ler a
+carga real do DSP e os níveis de entrada e saída. É o que faz essas páginas do HXpad funcionarem.
+
+*Em análise no HXtra: [#500](https://github.com/wisemandenny/hxtra/pull/500).*
+
+### Cores nos snapshots 4 a 6
+
+Com seis snapshots ligados, um editor pode ler e escolher a cor do LED dos três últimos também.
+
+*Em análise no HXtra: [#499](https://github.com/wisemandenny/hxtra/pull/499).*
+
+### Linhas em série e em paralelo pelo app
+
+Com More Blocks, o HXtra recusa um preset inteiro gravado por um editor quando há dois blocos na mesma coluna. Aqui ele aceita os que trazem a segunda
+linha, e assim o HXpad alterna as linhas entre paralelo e série.
+
+*Em análise no HXtra: [#505](https://github.com/wisemandenny/hxtra/pull/505).*
+
+### Overload Guard e NAM refinados
+
+Menos falhas no som quando um preset passa um pouco de 100% de DSP, e um NAM A2 Lite um pouco mais leve. O HXtra tem os dois recursos; aqui são melhorias neles.
+
+*Em análise no HXtra: [#487](https://github.com/wisemandenny/hxtra/pull/487) e [#501](https://github.com/wisemandenny/hxtra/pull/501).*
+
+Há também correções vindas de uma auditoria do código, nos medidores de entrada e saída, nos gates, no medidor de DSP e no Edit Keep.
+
+### Não quer algum deles? Escolha o do HXtra
+
+[A página](https://julianoaffonso.github.io/hxtra/?lang=pt) deixa desmarcar cada um, e essa parte volta a ser como no HXtra: sem Bassist, com os custos e o
+total de DSP declarados, sem Overload Guard, sem ajustes pelo USB. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum. As
+correções menores ficam em todas as montagens. Para o HXtra completo e sem mudanças, use [a página dele](https://wisemandenny.github.io/hxtra/web/).
+
+O conjunto completo foi preparado para o aparelho do autor; as outras combinações foram montadas e conferidas só no computador.
+
+## Por que esta versão existe
+
+O HXpad precisava de coisas do firmware que nenhum editor tinha pedido antes, e algumas ideias, como o Bassist, precisavam de um lugar para
+serem testadas de verdade. Este é o lugar. A intenção não é competir com o HXtra.
+
+O que pode servir a todos vai para o original como pull request: cinco estão abertos, e o [#448](https://github.com/wisemandenny/hxtra/pull/448) e o
+[#450](https://github.com/wisemandenny/hxtra/pull/450) já fazem parte do HXtra. O Bassist, os custos reais, a carga real e as correções da auditoria ainda serão oferecidos.
+
+**Se um dia o HXtra tiver tudo isso, este repositório deixa de ser necessário e será encerrado.** Seria o melhor final para ele.
+
+## Com o HXpad
+
+<table>
+<tr><td width="50%"><img src="https://raw.githubusercontent.com/julianoAffonso/hxpad/main/docs/ajuda/img/phone_bassist.jpg" alt="O bloco Bassist no HXpad"><br><b>Os cinco botões do Bassist</b></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/julianoAffonso/hxpad/main/docs/ajuda/img/phone_more_blocks.jpg" alt="More Blocks no HXpad"><br><b>More Blocks, até 16 por preset</b></td></tr>
+</table>
+
+O firmware conta ao HXpad com o que foi montado, e o app mostra só o que existe. O HXpad também instala o arquivo que você montou.
+
+**[Baixar o HXpad](https://github.com/julianoAffonso/hxpad/releases/latest)** · [Ajuda](https://hxpad.app.br/ajuda/) · [hxpad.app.br](https://hxpad.app.br)
+
+## Como ter o seu
+
+**[Monte no navegador](https://julianoaffonso.github.io/hxtra/?lang=pt).** Escolha o arquivo oficial da HX Stomp 3.80.0, espere um ou dois minutos e salve o resultado. Seu arquivo não sai do seu aparelho.
+
+Não há firmware pronto para baixar, nem haverá: ele teria dentro o firmware da Line 6, que só ela pode distribuir. Por
+favor, não compartilhe o arquivo que você montar, aqui nem em outro lugar.
+
+Depois instale pelo HXpad ou pelo Line 6 Updater. Para voltar, instale o arquivo oficial do mesmo jeito.
+
+<details><summary>Montar no computador</summary>
+
+Com Python 3 e clang (macOS: `xcode-select --install`):
+
+```bash
+git clone https://github.com/julianoAffonso/hxtra && cd hxtra
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python fork/run_build.py HX_Stomp_v3.80.0.hxf my-hxtra.hxf
+```
+
+Acrescente `--six` para ter seis snapshots, `--nam hxtra` para o NAM do próprio HXtra, ou `--without bassist costs` para deixar partes de fora; `--help` lista todas.
+
+</details>
+
+## Neste repositório
+
+- `main` é esta versão, por cima do projeto original. As [versões](https://github.com/julianoAffonso/hxtra/releases) trazem só o código.
+- Os outros ramos são os pull requests abertos.
+- [Como o firmware funciona](docs/research/README.md), [como contribuir](CONTRIBUTING.md) e [testes no aparelho](QA.md) vêm do projeto original, em inglês.
+
+## Créditos e licença
+
+O HXtra é de [wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores; a maior parte do que está aqui é trabalho deles. Obrigado a kazt81 pelos testes e
+medições. Licença [GPL-3.0](LICENSE); o material de terceiros está no [NOTICE](NOTICE). Line 6, Helix, HX Stomp e HX Edit são marcas da
+Yamaha Guitar Group, Inc. Os nomes das vozes do Bassist descrevem o som que inspirou cada uma; os donos deles não participam deste projeto.

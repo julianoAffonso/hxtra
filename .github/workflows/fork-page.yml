@@ -1,0 +1,37 @@
+name: fork page
+
+# This version's own page, which builds the firmware in the browser from the person's file (fork/make_site.py). No firmware is in it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fork-page
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.repository == 'julianoAffonso/hxtra'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 -I tools/no_firmware.py
+      - run: python3 fork/make_site.py site _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
