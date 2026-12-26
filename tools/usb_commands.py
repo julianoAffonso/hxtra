@@ -19,7 +19,7 @@ COMMANDS = (   # (command, the feature using it or None, what it does)
     (0x50, 'build_info', 'what this build has: its features, NAM A2 Lite slots and the value of every HXtra setting (src/m4/build_info.s)'),
     (0x51, 'usb_input', 'UI events from the host into the key queue, as the controls give them (src/m4/usb_input.s)'),
     (0x52, 'screen_mirror', 'the frame on the LCD, run-length coded (src/m4/screen_mirror.s)'),
-    (0x65, 'more_snapshots', 'the snapshot banks: read, select 0..5, rename (src/m4/more_snapshots.s; HX Stomp only)'),
+    (0x65, 'more_snapshots', 'the snapshot banks: read, select 0..5, rename, colour (src/m4/more_snapshots.s; HX Stomp only)'),
 )
 
 
