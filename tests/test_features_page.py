@@ -31,7 +31,7 @@ def test_links_to_the_page_reach_a_section():
 def test_readme_watch_demo_badges_link_to_the_page():
     readme = (ROOT / "README.md").read_text()
     badges = re.findall(r'<a href="([^"]+)"><img src="docs/assets/icons/watch-demo.svg"', readme)
-    assert len(badges) == readme.count("watch-demo.svg") > 0
+    assert len(badges) == readme.count("watch-demo.svg")        # none in this version's readme, which sends to HXtra's for the demos
     assert all(b.startswith(URL + "#") for b in badges)
     assert "<details>" not in readme
 
