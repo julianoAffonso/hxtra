@@ -35,15 +35,16 @@ num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
 - **Tone**, **Body** e **Range** moldam o som, e **Level** acerta o volume.
 - Ele usa cerca de 6% do DSP, então sobra espaço para um amplificador e efeitos ao lado.
 
-*Ainda não oferecido ao HXtra.*
+*Oferecido ao HXtra, esperando resposta: [#493](https://github.com/wisemandenny/hxtra/issues/493).*
 
 ### Custos reais: o limite de DSP conta o que o bloco usa de verdade
 
-A HX Stomp recusa um bloco por um número que cada modelo declara, e muitos declaram mais do que usam. Aqui 748 modelos foram
-medidos num aparelho de verdade, e o limite conta a medida. Dos 707 com medida boa o bastante para usar, 539 gastam menos do que declaram, então
-cabem mais deles num preset. Os 164 que gastam mais são contados como são, o que evita falhas no som. Um preset que o firmware da Line 6 abre nunca é recusado.
+A HX Stomp recusa um bloco por um número que cada modelo declara, e muitos declaram mais do que usam. Aqui o limite conta o que
+foi medido em dois aparelhos de verdade, o do autor e o de kazt81, que também cedeu as medições com os botões nos extremos. Dos 823 modelos da tabela, 389
+gastam menos do que declaram, então cabem mais deles num preset. Outros 343 gastam mais e são contados como são, o que evita falhas no som. Um preset que o
+firmware da Line 6 abre continua abrindo aqui.
 
-*Ainda não oferecido ao HXtra.*
+*Em conversa no HXtra: [#464](https://github.com/wisemandenny/hxtra/issues/464).*
 
 ### Carga real do DSP na tela
 
@@ -93,7 +94,8 @@ O HXpad precisava de coisas do firmware que nenhum editor tinha pedido antes, e 
 serem testadas de verdade. Este é o lugar. A intenção não é competir com o HXtra.
 
 O que pode servir a todos vai para o original como pull request: cinco estão abertos, e o [#448](https://github.com/wisemandenny/hxtra/pull/448) e o
-[#450](https://github.com/wisemandenny/hxtra/pull/450) já fazem parte do HXtra. O Bassist, os custos reais, a carga real e as correções da auditoria ainda serão oferecidos.
+[#450](https://github.com/wisemandenny/hxtra/pull/450) já fazem parte do HXtra. O Bassist foi oferecido na [#493](https://github.com/wisemandenny/hxtra/issues/493),
+e os custos reais estão em conversa na [#464](https://github.com/wisemandenny/hxtra/issues/464). A carga real e as correções da auditoria ainda serão oferecidas.
 
 **Se um dia o HXtra tiver tudo isso, este repositório deixa de ser necessário e será encerrado.** Seria o melhor final para ele.
 
