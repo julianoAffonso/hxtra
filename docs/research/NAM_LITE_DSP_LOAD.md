@@ -377,8 +377,9 @@ changes.
 - Both together: 133 words; 103 selections lost, 2 gained.
 
 **dm_words.** With one or two slots the DM ring is layer 4 (d = 41, 3 x 224 words): the kernel
-needs dm_words 0x333 and build.py declared 0x303, 48 words short of what it wrote. build.py now
-raises --dm-words and --pm-words to what the Layout needs.
+needs dm_words 0x333 and build.py declared 0x303, 48 words short of what it wrote. build.steps()
+raises --dm-words and --pm-words to what the Layout needs, and the web page's worker builds with its
+steps (it declared 0x303 until then).
 
 **More d = 41 rings in the NAM block's DM: not done.** With one slot, layers 11 and 20 are the
 other d = 41 layers, 672 words each: dm_words 0x5d3 for one more, 0x873 for both (about 0.37%

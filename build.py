@@ -79,6 +79,26 @@ def kernel(unit, slots=3):
     return KERNEL[unit] + ([] if slots == 3 else ["--slots", str(slots)])
 
 
+def steps(unit, slots):
+    """STEPS[unit] for `slots` NAM slots (none for 0), the instance's DM and PM blocks at least as long as that kernel's rings
+    need. web/firmware-worker.js builds with these too."""
+    if not slots:
+        return []
+    for d in ("tools", os.path.join("tools", "sharc")):
+        path = os.path.join(HERE, d)
+        if path not in sys.path:
+            sys.path.insert(0, path)
+    import nam_multi
+    lay = nam_multi.layout(kernel(unit, slots)[1:])
+    need = {"--dm-words": lay.dm_words, "--pm-words": lay.pm_words}
+    out = [list(step) for step in STEPS[unit]]
+    for step in out:
+        for flag, words in need.items():
+            if flag in step and int(step[step.index(flag) + 1], 0) < words:
+                step[step.index(flag) + 1] = hex(words)
+    return out
+
+
 def unit_flags(unit, env):
     """The DSP switches of env the unit cannot have, before any step runs: the I/O meters are left out of an HX Stomp XL
     build (as the setup page builds it), and those only a checkout asks for there (the overload guard, the distortions' knobs, the Bassist block) are refused."""
@@ -144,17 +164,7 @@ def main():
     if slots:
         run(py, *kernel(unit, slots), "-o", asm, *([] if "--no-check" in argv else ["--check"]))
     src = stock
-    need = {}
-    if slots:                                   # the instance's DM and PM blocks as long as this kernel's rings need
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "sharc"))
-        import nam_multi
-        lay = nam_multi.layout(kernel(unit, slots)[1:])
-        need = {"--dm-words": lay.dm_words, "--pm-words": lay.pm_words}
-    for k, step in enumerate(STEPS[unit] if slots else []):
-        step = list(step)
-        for flag, words in need.items():
-            if flag in step and int(step[step.index(flag) + 1], 0) < words:
-                step[step.index(flag) + 1] = hex(words)
+    for k, step in enumerate(steps(unit, slots)):
         dst = os.path.join(build, f"nam_lite_{k}.l6ia")
         run(py, "tools/patch_amp.py", step[0], src, dst, *step[1:])
         if src != stock:

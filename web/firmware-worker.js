@@ -32,28 +32,12 @@ var BUILT_MD5 = {
   "HX_Stomp": "1a33679cf48a32fa6372c769cbd2dad7",
 };
 
-// build.py's KERNEL, STEPS and E3_MAX (tests/test_web_build.py keeps them equal): the kernel
-// command and the patch_amp.py steps, each "patch_amp.py CMD IN OUT ARGS..." on the previous output.
+// build.py's KERNEL and E3_MAX (tests/test_web_build.py keeps them equal): the kernel command.
 // build.py's kernel(unit, slots) adds "--slots" to the kernel's command for fewer than 3 NAM slots.
+// The patch_amp.py steps are build.py's steps(unit, slots), asked of build.py itself (DRIVER).
 var E3_MAX = 0xf10f0;
 var KERNEL = {"HX_Stomp": ["tools/sharc/nam_multi.py", "--mid-sweep"],
               "HX_Stomp_XL": ["tools/sharc/nam_multi.py", "--mid-sweep"]};
-var STEPS = {
-  "HX_Stomp": [
-    ["remove-model", "--preset-id", "555"],
-    ["add-fx-model", "--knobs", "eq", "--name", "HD2_DistNAMLite", "--display-name", "NAM A2 Lite", "--category", "distortion", "--folder", "NAM", "--preset-id", "555", "--dsp-cost", "2275", "--sdram-words", "0x5000", "--dm-words", "0x303", "--pm-words", "0x147"],
-    ["move-folder", "--name", "NAM", "--from", "2", "--to", "12"],
-    ["ir-title", "--fx-preset-id", "555", "--knob", "6"],
-    ["model-int"],
-  ],
-  "HX_Stomp_XL": [
-    ["remove-model", "--preset-id", "555"],
-    ["add-fx-model", "--knobs", "eq", "--name", "HD2_DistNAMLite", "--display-name", "NAM A2 Lite", "--category", "distortion", "--folder", "NAM", "--preset-id", "555", "--dsp-cost", "2275", "--sdram-words", "0x5000", "--dm-words", "0x303", "--pm-words", "0x147"],
-    ["move-folder", "--name", "NAM", "--from", "2", "--to", "12"],
-    ["ir-title", "--fx-preset-id", "555", "--knob", "6"],
-    ["model-int"],
-  ],
-};
 
 // What build.py needs, relative to the repository root.
 var SOURCES = [
@@ -213,7 +197,7 @@ var CACHE = { HX_Stomp: "m4cache.json", HX_Stomp_XL: "m4cache-xl.json" };
 
 // One command of build.py: run a script as __main__ with argv, its folder on sys.path as `python script.py` has it.
 var DRIVER = [
-  "import contextlib, io, os, runpy, sys",
+  "import contextlib, io, json, os, runpy, sys",
   "os.chdir('/repo')",
   "def run(argv):",
   "    out = io.StringIO()",
@@ -228,6 +212,8 @@ var DRIVER = [
   "        if e.code not in (None, 0):",
   "            raise RuntimeError(out.getvalue() + str(e.code))",
   "    return out.getvalue()",
+  "def steps(unit, slots):",
+  "    return json.dumps(runpy.run_path('build.py')['steps'](unit, slots))",
 ].join("\n");
 
 var py = null,
@@ -368,7 +354,8 @@ async function build(stock, flags, slots, requestedUnit) {
       step(3, "Building the NAM kernel…", KERNEL[unit].concat(slots === 3 ? [] : ["--slots", String(slots)], ["-o", "build/nam_lite.asm"]));
     }
     var base = "build/stock.hxf";
-    (slots ? STEPS[unit] : []).forEach(function (s, k) {
+    var steps = JSON.parse(p.runPython("steps('" + unit + "', " + slots + ")"));     // each "patch_amp.py CMD IN OUT ARGS..."
+    steps.forEach(function (s, k) {
       var out = "build/nam_lite_" + k + ".l6ia";
       step(4, "Adding NAM A2 Lite…", ["tools/patch_amp.py", s[0], base, out].concat(s.slice(1)));
       if (base !== "build/stock.hxf") p.FS.unlink("/repo/" + base);

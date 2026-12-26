@@ -21,6 +21,7 @@ import block3
 import features
 import m4asm
 import m4cache
+import nam_multi
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKER = (ROOT / "web/firmware-worker.js").read_text()
@@ -62,7 +63,6 @@ def test_stomp_and_xl_profiles():
     assert not NOT_SUPPORTED.keys() & js_object("STOCK_MD5").keys()
     assert set(js_object("BUILT_MD5")) == {"HX_Stomp"}
     assert js_value("KERNEL") == py_dict("build.py", "KERNEL")
-    assert js_value("STEPS") == py_dict("build.py", "STEPS")
     assert "HX_Effects" not in WORKER and "--effects" not in WORKER
 
 
@@ -137,8 +137,9 @@ def js_value(name):
 
 
 def test_build_steps_as_build_py():
-    for name in ("KERNEL", "STEPS"):
-        assert js_value(name) == py_dict("build.py", name), name
+    assert js_value("KERNEL") == py_dict("build.py", "KERNEL")
+    # no copy of the steps in the worker: it runs the ones build.py gives (test_nam_blocks_are_as_long_as_the_kernel_writes)
+    assert "var STEPS" not in WORKER and """steps('" + unit + "', " + slots + ")""" in WORKER
     assert int(re.search(r"var E3_MAX = (\w+);", WORKER).group(1), 0) == py_dict("build.py", "E3_MAX")
 
 
@@ -150,6 +151,47 @@ def test_kernel_slots_as_build_py():
     spec.loader.exec_module(build)
     assert build.kernel("HX_Stomp", 3) == build.KERNEL["HX_Stomp"]
     assert build.kernel("HX_Stomp", 2) == build.KERNEL["HX_Stomp"] + ["--slots", "2"]
+
+
+def worker_steps(unit, slots):
+    """What the worker's DRIVER answers for steps(unit, slots), run on this checkout."""
+    driver = "\n".join(json.loads("[" + WORKER.split("var DRIVER = [", 1)[1].split("].join", 1)[0].strip().rstrip(",") + "]"))
+    driver = driver.replace("os.chdir('/repo')", f"os.chdir({str(ROOT)!r})")
+    result = subprocess.run([sys.executable, "-c", driver + f"\nprint(steps({unit!r}, {slots}))"],
+                            text=True, capture_output=True, check=True)
+    return json.loads(result.stdout)
+
+
+@pytest.mark.parametrize("slots", [1, 2, 3])
+@pytest.mark.parametrize("unit", ["HX_Stomp", "HX_Stomp_XL"])
+def test_nam_blocks_are_as_long_as_the_kernel_writes(tmp_path, monkeypatch, unit, slots):
+    spec = importlib.util.spec_from_file_location("hxtra_build", ROOT / "build.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    stock = tmp_path / "stock.hxf"
+    stock.write_bytes(b"not firmware")
+    md5, = [m for m, u in build.STOCK_MD5.items() if u == unit]
+    monkeypatch.setattr(build.hashlib, "md5", lambda _data: types.SimpleNamespace(hexdigest=lambda: md5))
+    for name in [n for n in os.environ if n.startswith("HX_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("HX_NAM_SLOTS", str(slots))
+    monkeypatch.setattr(build.os, "replace", lambda *_args: None)
+    monkeypatch.setattr(build.os, "remove", lambda *_args: None)
+    ran = []
+    monkeypatch.setattr(build, "run", lambda *args: ran.append(args[1:]) or "ALL OK")
+    monkeypatch.setattr(sys, "argv", ["build.py", str(stock), "-o", str(tmp_path / "out.hxf"),
+                                      "--work", str(tmp_path / "work"), "--no-check"])
+    build.main()
+
+    def declared(args):
+        return {flag: int(args[args.index(flag) + 1], 0) for flag in ("--dm-words", "--pm-words")}
+
+    built, = [declared(a) for a in ran if "add-fx-model" in a]                 # what build.py runs
+    web, = [declared(s) for s in worker_steps(unit, slots) if s[0] == "add-fx-model"]
+    lay = nam_multi.layout(build.kernel(unit, slots)[1:])
+    assert built == web
+    assert built["--dm-words"] == lay.dm_words
+    assert built["--pm-words"] >= lay.pm_words
 
 
 def test_built_md5_as_firmware_test():
