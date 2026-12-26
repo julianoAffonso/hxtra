@@ -27,3 +27,13 @@ A test-only build (not in the repository) held the key task in a sleep for 5, 15
 | Full puts | 904, all in the two 15 s sleeps | — |
 
 Without the `nop` the unit stopped about 10 s into the first 15 s sleep, when the queue filled.
+
+## The restart [verified offline: tests/test_hang_guard.py; the same restart in a test build on a unit, 2026-12-26]
+
+Other stops end in the same loop. The stock HardFault vector (`0x1000000c`) points at `0x100009e5`: with HFSR's DEBUGEVT set (a `bkpt` with no debugger) it clears the bit and adds 2 to the word at `r0 + 0x18`, then returns. Nothing points `r0` at the exception's frame, so the return goes back to the same `bkpt`; with any other fault it spins in a `b .`. The stock `bkpt`s are about 25, mostly asserts of the form `cpsid i; bkpt; b .`, such as the scheduler's check of a task's stack (`0x10000770`). With interrupts off the tick stops too, so the key queue's fix above cannot help.
+
+The reset handler sets VTOR to `0x10000000` and SHCSR to 0, so MemManage, BusFault and UsageFault come to the HardFault vector. The NMI, MemManage, BusFault, UsageFault, SVCall and DebugMonitor vectors and 27 of the interrupt vectors point at the stock `bkpt #0; b .` (`0x28d92641`, XL `0x28d94ded`), which nothing else refers to.
+
+The build points the HardFault vector and every vector on that `bkpt` at `src/m4/hang_guard.s`. It uses no stack and calls nothing, since the fault may come from a stack: it turns interrupts off, clears the bootloader's `BootIntoDfu!` (16 bytes at `0x1001ff00`) so the unit boots the app, and jumps to the stock restart at `0x100000f0`, which puts two pins back, waits, and resets the core through the reset generator. The build expects the stock HardFault vector, `bkpt`, and restart there, and fails if they differ.
+
+A test build that also wrote a note before the same restart came back in about 21 s from the request task's stack overflow (see above), twice, with preset 002 selected over USB: USB dropped 40 ms after the select, and the unit answered again without a power cycle.

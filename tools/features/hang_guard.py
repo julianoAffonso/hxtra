@@ -9,18 +9,30 @@ holds it in a sleep) the queue's 1000 events fill, and the stock put, having let
 until a power cycle. A nop there makes the put return as it does after an event that fit (docs/research/features/hang-guard.md).
 
 The HX Stomp XL's put is the same code at other addresses, so each unit's stop is a fixed address in its layout, and the build
-fails if the stock bytes there are not the stop's."""
+fails if the stock bytes there are not the stop's.
+
+Other stops end in the same loop: a fault, or one of the stock asserts (cpsid i; bkpt) such as the scheduler's check of a task's
+stack. src/m4/hang_guard.s restarts the unit instead, as the stock restart does: the build points the HardFault vector and every
+vector left on the stock bkpt; b . at it (docs/research/features/hang-guard.md)."""
+import struct
 import types
 
 import patch_menu as pm
 
 XL_PORTED = True
 
-STOMP = types.SimpleNamespace(stop=0x28db89ac)     # stock HX Stomp 3.80: bkpt #0 in the key queue's put (0x28db88fc)
-XL = types.SimpleNamespace(stop=0x28dbbad4)        # stock HX Stomp XL 3.80: the same, in its put (0x28dbba24)
+# stop: bkpt #0 in the key queue's put (Stomp 0x28db88fc, XL 0x28dbba24). bkpt: the stock handler (bkpt #0; b .) of the vectors
+# the app does not use
+STOMP = types.SimpleNamespace(stop=0x28db89ac, bkpt=0x28d92641)
+XL = types.SimpleNamespace(stop=0x28dbbad4, bkpt=0x28d94ded)
 STOP = STOMP.stop
 NOP = bytes.fromhex('00bf')
 STOCK = bytes.fromhex('00be 0bb0 f0bd')            # bkpt #0; add sp, #0x2c; pop {r4-r7, pc}
+MODULE = 'src/m4/hang_guard.s'
+VECTORS, VECTORS_END = 0x10000008, 0x100000e4      # the RAM vector table from NMI (VTOR 0x10000000), both units
+HARDFAULT, STOCK_HARDFAULT = 0x1000000c, 0x100009e5
+BKPT = bytes.fromhex('00be fee7')                  # bkpt #0; b .
+RESTART, STOCK_RESTART = 0x100000f0, bytes.fromhex('0948 0a49 0022 4262')     # the stock restart: ldr r0; ldr r1; movs r2, #0
 
 
 def layout_of(p):
@@ -28,6 +40,13 @@ def layout_of(p):
 
 
 def apply(p):
-    stop = layout_of(p).stop
-    p.expect(stop, STOCK, "the key queue's stop")
-    p.put(stop, NOP, "the key queue's stop")
+    u = layout_of(p)
+    p.expect(u.stop, STOCK, "the key queue's stop")
+    p.put(u.stop, NOP, "the key queue's stop")
+    p.expect(u.bkpt & ~1, BKPT, "the unused vectors' bkpt")
+    p.expect(HARDFAULT, struct.pack('<I', STOCK_HARDFAULT), 'the HardFault vector')
+    p.expect(RESTART, STOCK_RESTART, 'the stock restart')
+    restart = struct.pack('<I', p.module(MODULE)['hg_restart'] | 1)
+    for va in range(VECTORS, VECTORS_END, 4):
+        if va == HARDFAULT or p.u32(va) == u.bkpt:
+            p.put(va, restart, 'a fault vector')

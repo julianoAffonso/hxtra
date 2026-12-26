@@ -2,6 +2,7 @@
 room. Stock, a full queue ends at its bkpt; built, the put returns and the event is dropped."""
 import functools
 import os
+import struct
 
 import pytest
 import unicorn
@@ -84,6 +85,7 @@ def test_the_xl_put_has_the_stop_too():
     assert 'hang_guard' in {features.name(m) for m in enabled}
     assert reader(pa.get_entry_swapped(archive, 0))(hg.XL.stop, len(hg.STOCK)) == hg.STOCK
     assert reader(entries[0])(hg.XL.stop, 2) == hg.NOP
+    assert restart_vectors(pa.get_entry_swapped(archive, 0), entries[0], hg.XL.bkpt) == 1 + 6 + 27
 
 
 def test_a_put_that_is_not_stock_fails_the_build():
@@ -91,4 +93,43 @@ def test_a_put_that_is_not_stock_fails_the_build():
     at = pa._e0_vaddr_to_foff(pa._parse_e0_segments(e0), hg.STOP, 2)
     e0[at:at + 2] = hg.NOP
     with pytest.raises(SystemExit, match="the key queue's stop is not"):
+        menu_entry0(bytes(e0), [hg], {})
+
+
+DFU_STR = 0x1001ff00
+
+
+def restart_vectors(stock, built, bkpt):
+    """Checks that the built vector table points the HardFault vector and every stock bkpt vector at one restart, and leaves the
+    rest stock -> how many it points there."""
+    old, new = reader(stock)(hg.VECTORS, hg.VECTORS_END - hg.VECTORS), reader(built)(hg.VECTORS, hg.VECTORS_END - hg.VECTORS)
+    old, new = struct.unpack(f'<{len(old) // 4}I', old), struct.unpack(f'<{len(new) // 4}I', new)
+    restart = new[(hg.HARDFAULT - hg.VECTORS) // 4]
+    assert restart & 1 and restart != hg.STOCK_HARDFAULT
+    for va, o, n in zip(range(hg.VECTORS, hg.VECTORS_END, 4), old, new):
+        assert n == (restart if va == hg.HARDFAULT or o == bkpt else o), f'{va:#x}'
+    return new.count(restart)
+
+
+def test_built_points_the_fault_vectors_at_the_restart():
+    # HardFault; NMI, MemManage, BusFault, UsageFault, SVCall and DebugMonitor; 27 interrupts
+    assert restart_vectors(stock_e0(), built_image(), hg.STOMP.bkpt) == 1 + 6 + 27
+
+
+def test_the_restart_clears_the_dfu_request_and_runs_the_stock_restart(m4emu):
+    e0 = built_image()
+    restart = struct.unpack('<I', reader(e0)(hg.HARDFAULT, 4))[0] & ~1
+    m = m4emu.M4(reader(e0)(restart, 0x40), restart)
+    m.map(0x10010000, 0x10000)
+    m.write(DFU_STR, b'BootIntoDfu!\0\0\0\0')
+    m.stub(hg.RESTART)
+    m.call(restart)
+    assert m.calls(hg.RESTART) and m.read(DFU_STR, 16) == bytes(16)
+
+
+def test_a_hardfault_vector_that_is_not_stock_fails_the_build():
+    e0 = bytearray(stock_e0())
+    at = pa._e0_vaddr_to_foff(pa._parse_e0_segments(e0), hg.HARDFAULT, 4)
+    e0[at:at + 4] = struct.pack('<I', 0x10000635)
+    with pytest.raises(SystemExit, match='the HardFault vector is not'):
         menu_entry0(bytes(e0), [hg], {})
