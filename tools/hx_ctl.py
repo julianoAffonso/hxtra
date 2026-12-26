@@ -27,7 +27,7 @@ Protocol (as seen from the host and checked on the unit):
           default]}; {0x5c: n 0..5} selects n as MIDI CC 69 n does; {0x5c: n, 0x6d: name} renames it
           (10 characters kept, "" back to the default); {0x5c: n, 0x5d: colour 0..11} sets its
           colour; name and colour may go together (docs/research/features/more-snapshots.md). A build
-          whose reply has no key 4 ignores 0x5d and selects n: read first.
+          whose key 4 is not a list with a colour for each name ignores 0x5d and selects n: read first.
   Librarian (service 2): 0x01 preset list {0x6b: setlist}.
   Nothing here saves to the unit's storage (HX Edit's "save" is a separate command that
   this tool does not send).
@@ -676,11 +676,11 @@ class HxCtl:
     @staticmethod
     def _banks(r):
         return dict(has_bank_b=bool(r[0]), live_bank=r[1], current=r[2], names=[clean_name(n) for n in r[3]],
-                    colours=list(r[4]) if 4 in r else None)
+                    colours=list(r[4]) if isinstance(r.get(4), (list, tuple)) and len(r[4]) == len(r[3]) else None)
 
     def snap_banks(self):
         """HX_MORE_SNAPSHOTS builds: {has_bank_b, live_bank 0 A / 1 B, current 0..5, names: 6, '' unnamed,
-        colours: 6, 0 the default (None from a build without them)}."""
+        colours: one for each name, 0 the default (None from a build that gives no such list)}."""
         return self._banks(self.ed.request(CMD_SNAP_BANKS, None))
 
     def snap_select(self, n):
@@ -692,8 +692,8 @@ class HxCtl:
         return self._banks(self.ed.request(CMD_SNAP_BANKS, {K_SNAPSHOT: n, K_NAME: name[:10]}))
 
     def snap_colour(self, n, colour):
-        """HX_MORE_SNAPSHOTS builds: set snapshot 0..5's colour, 0..11 (0 the default). Reads first: a build without
-        colours would ignore the key and select the snapshot."""
+        """HX_MORE_SNAPSHOTS builds: set a snapshot's colour, 0..11 (0 the default), by its place in the names. Reads
+        first: a build that gives no colour for each name would ignore the key and select the snapshot."""
         if self.snap_banks()['colours'] is None:
             raise HxError('this build has no snapshot colours over USB')
         return self._banks(self.ed.request(CMD_SNAP_BANKS, {K_SNAPSHOT: n, K_COLOUR: colour}))

@@ -81,7 +81,7 @@ Colour details [verified offline: the stock setter, its caller and the stock rec
 - The stock fill of a snapshot never edited (the copy `0x28de12d4` without the name) leaves the colour, so one set on such a snapshot stays.
 - The preset is not marked as edited, as with the rename here and with HX Edit's `0x59` and `0x62`. The unit's own colour menu does mark it (`0x28d95fd4(1)` at `0x28dcb0ee`).
 - Setting 4..6 of a preset with no bank B is refused.
-- A build without this reads `0x5d` as an unknown key and selects snapshot n+1: an editor sends it only when the reply has key 4.
+- A build without this reads `0x5d` as an unknown key and selects snapshot n+1: an editor sends it only when the reply's key 4 is a list as long as key 3's names, one colour for each. That holds for a build with more banks too: its lists grow together, and a key 4 that is anything else is not the colours.
 
 Reply: `{0x66: seq, 0x67: 0, 0x68: {0: bank B exists (bool), 1: live bank (0 A, 1 B), 2: current snapshot 0..5 (live bank × 3 + the manager's index), 3: [6 x fixstr], 4: [6 x colour]}}`. Names 1..3 come from bank A's records and 4..6 from bank B's, wherever each bank is (the manager or the shadow). A snapshot that isn't renamed, or 4..6 with no bank B, is `""`. A colour is the record's byte, a positive fixint: 0 the default, and 0 for 4..6 with no bank B (and for a file's byte above `0x7f`). A bad request gets the service's error reply, status 255 with `{0x6f: -3}`: n outside 0..5, a name without n, params that aren't a map, a value that runs past the request, a colour above 11 or not a number, a colour without n, or a rename or colour of 4..6 with no bank B.
 

@@ -4750,3 +4750,35 @@ def test_usb_bad_requests_get_the_error_reply(mgr):
         r0, rep = usb(mgr, params)
         assert r0 == -3 and rep is None, params
     assert not mgr.bank_b_live() and mgr.selects == []
+
+
+@pytest.mark.parametrize('names, key_4, colours', [
+    (6, [1, 2, 3, 0, 0, 0], [1, 2, 3, 0, 0, 0]),
+    (9, list(range(9)), list(range(9))),                     # a build with a third bank: its lists grow together
+    (6, None, None),                                         # a build that gives no colours
+    (9, True, None),                                         # one where key 4 says something else
+    (9, [1, 2, 3, 0, 0, 0], None),                           # not a colour for each name
+])
+def test_hx_ctl_sends_a_colour_only_to_a_build_that_gives_one_for_each_name(names, key_4, colours):
+    """Any other build reads 0x5d as an unknown key and would select the snapshot."""
+    import hx_ctl
+
+    class Editor:
+        sent = []
+
+        def request(self, cmd, params):
+            self.sent.append((cmd, params))
+            return {0: True, 1: 0, 2: 0, 3: [b''] * names} | ({} if key_4 is None else {4: key_4})
+
+    ctl = hx_ctl.HxCtl.__new__(hx_ctl.HxCtl)
+    ctl.ed = Editor()
+    ctl.ed.sent = []
+    assert ctl.snap_banks()['colours'] == colours
+    last = names - 1
+    if colours is None:
+        with pytest.raises(hx_ctl.HxError):
+            ctl.snap_colour(last, 5)
+        assert all(params is None for _, params in ctl.ed.sent), 'nothing but reads'
+    else:
+        ctl.snap_colour(last, 5)
+        assert ctl.ed.sent[-1] == (0x65, {0x5c: last, 0x5d: 5})
