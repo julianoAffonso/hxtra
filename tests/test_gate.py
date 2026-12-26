@@ -244,6 +244,14 @@ def test_a_full_table_reuses_the_reader_idle_longest():
     assert block(s, syms, 200, x) == pytest.approx(x, abs=1e-9), 'the new reader has its own knobs: Gate Off'
 
 
+def test_new_readers_with_no_call_between_take_different_entries():
+    """Knobs of two full tables of readers with no reader called: each takes the entry idle longest, never the one just taken."""
+    s, syms = dsp()
+    for k in range(2 * N_INST):
+        knobs(s, syms, 100 + k, True, -30.0, 0.1)
+    assert table(s, syms) == list(range(108, 116))
+
+
 def test_a_reader_with_gate_off_counts_as_in_use():
     s, syms = dsp()
     rng = random.Random(11)
@@ -532,8 +540,8 @@ def test_after_the_metronome_and_before_the_gr_knobs():
 
 
 GATE_BUILT_MD5 = {
-    'HX_FX_GATE': '5efbc8d96aa32b3247bfcfad2dd15666',
-    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': 'df59ec9794a3c376c12f1ff823e90e5e',      # every DSP and model step, and an Entry 0 renamer
+    'HX_FX_GATE': '1b27e75208566e49842c720d13ac582d',
+    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': '2c25f624798c5d5d9238263bea7e64c6',      # every DSP and model step, and an Entry 0 renamer
 }
 
 

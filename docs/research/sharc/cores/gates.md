@@ -36,7 +36,7 @@ The noise-gate core: which blocks use it, how they wire it and feed it, and the 
 
 - A registry wrap of `0x2618`, as the GR meter wraps the compressor cores: the process entry calls the stock code, then gates the 16 samples at the `I2` it was called with; the control entry keeps pids 100..102 (Gate, Threshold in dB, Decay in s) in an 8-entry table keyed by the reader's state (R12's first word = `I0`) and hands every other pid to the stock function. A reader new to a full table takes the entry of the reader not called for longest.
 - The blobs' writers go to the reader's existing path (named by its init records), so no member and no binding is added; Blob 0 is untouched.
-- In Block 3 right under the Metronome's kernel: 68 DM words and 141 instructions, 282 normal words (291 before the wrapper stopped saving registers: [features/fx-gate.md](../../features/fx-gate.md)).
+- In Block 3 right under the Metronome's kernel: 68 DM words and 143 instructions, 285 normal words (291 before the wrapper stopped saving registers: [features/fx-gate.md](../../features/fx-gate.md)).
 
 ## The core's process and control functions [verified offline, disassembled]
 

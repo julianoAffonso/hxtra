@@ -16,6 +16,7 @@ Issue #131: the Noise Gate block keyed by the input instead of by its own signal
   - No register is saved ([../sharc/app-graph.md](../sharc/app-graph.md), "The member loop").
   - Block 3: 213 words (92 data, 79 instructions; 249 before); `CTRL_2720` is 54 instructions of the 56 its stock range holds. Entry 2: 972 bytes (1,068 before).
   - What stays: entries of presets no longer loaded keep their knob word, so after a preset with the knob On, `SC_ON` stays above 0 until those entries are reused, and the cores of later presets search the table (13 to 45 instructions) though nothing is captured.
+  - A core taking an entry counts in `SC_TICK` too (2026-12-26). Only calls with the knob On did: a table full of Off cores had one stamp, so each new core took entry 0, and a stereo Noise Gate's second core took its first one's entry [verified offline: ssim, `test_new_cores_with_no_call_between_take_different_entries`]. Entry 2 +12 bytes.
 - The HX Stomp's preset has one Input block (grid index 0); `0x600010` is the HX Effects' Input. Every Noise Gate keys from it, on path A or B.
 - On the unit (gate-sidechain-3, `484c6da9…`, every setup-page feature + `HX_GATE_SC`, 2 NAM slots, 2026-11-17 21:31) [verified on unit]. Plucks over hiss (peak 0.05 over ±0.003) played into USB 5/6 with the Input block on USB 5/6, then Gain +12, Gain +12, Noise Gate (Threshold −40, Decay 0.1), USB 1 recorded; the level between plucks:
   - SC Off: −30.8 dB, as with no gate; the boosted hiss holds the gate open.

@@ -23,7 +23,7 @@
 
 .section dm GATE_DM_BASE
 G_I2:     .space 1
-G_TICK:   .space 1                      // calls of any block's reader: the entries' ages, for reuse
+G_TICK:   .space 1                      // calls of any block's reader and new ones: the entries' ages, for reuse
 G_CTMP:   .space 2                      // the control function's: a new reader's state, its pid
 G_TAB:    .space 56                     // N_INST entries of ENT words
 G_END:    .space 8                      // the search's sentinel entry (its Gate word stays 0: Off), and the word read past it
@@ -103,6 +103,8 @@ gc_1:
     DM(G_CTMP) = R0;                    // a new reader: the first free entry, else the one idle longest
     DM(G_CTMP + 1) = R4;
     R0 = DM(G_TICK);
+    R0 = R0 + 1;                        // a new one counts too: no two entries share a stamp
+    DM(G_TICK) = R0;
     R4 = 0;
     I4 = G_TAB;
     R12 = I4;

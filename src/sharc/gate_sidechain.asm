@@ -30,7 +30,7 @@ SC_ON:    .space 1                      // entries with the knob On (the control
 SC_NEED:  .space 1                      // captures still wanted: NEED after a core with the knob On ran, one less a capture
 SC_ARM:   .space 1                      // the Input block's meters still to come: 2 (L), 1 (R)
 SC_ALT:   .space 1                      // 0: the next armed pair of meters is path B's; 1: path A's, the one to capture
-SC_TICK:  .space 1                      // calls of any core with the knob On: entries' ages, for reuse
+SC_TICK:  .space 1                      // calls of any core with the knob On and new ones: entries' ages
 SC_SEQ:   .space 1                      // captures so far
 SC_CTMP:  .space 1
 SC_CAP:   .space 16
@@ -150,6 +150,8 @@ sc_find:                                // counted, as the process code may move
     IF NE JUMP sc_find;
     DM(SC_CTMP) = R0;                   // a new core: the entry idle longest
     R0 = DM(SC_TICK);
+    R0 = R0 + 1;                        // a new one counts too: no two entries share a stamp
+    DM(SC_TICK) = R0;
     R4 = 0;
     I4 = SC_TAB;
     R12 = I4;

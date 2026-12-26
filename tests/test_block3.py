@@ -64,7 +64,7 @@ def test_room_ends_at_an_even_instruction():
 
 
 def test_costs_are_whole_instruction_pairs():
-    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 282, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
+    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 285, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 213, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
                                                         'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 135}
@@ -108,8 +108,8 @@ def test_features_pack_down_from_the_top_in_order():
 def test_a_feature_keeps_its_place_whatever_comes_after_it():
     # the Metronome's kernel and the gate where #105 put them: under NAM's cold code, beside three slots
     env = env_of(['HX_CLICK', 'HX_FX_GATE'], 3)
-    assert block3.place('HX_CLICK', env)[1] == 0xe5386 and block3.place('HX_FX_GATE', env) == (0xe7c30, 0xe52f8)
-    assert block3.place('HX_FX_GATE', env | {'HX_GR': '1', block3.VAR: '2'}) == (0xe7c30, 0xe52f8)
+    assert block3.place('HX_CLICK', env)[1] == 0xe5386 and block3.place('HX_FX_GATE', env) == (0xe7c2d, 0xe52f6)
+    assert block3.place('HX_FX_GATE', env | {'HX_GR': '1', block3.VAR: '2'}) == (0xe7c2d, 0xe52f6)
 
 
 # fits Block 3 beside 1 NAM slot but not Entry 2
@@ -222,13 +222,13 @@ def test_build_py_refuses_what_the_xl_has_not_before_any_step(flag, capsys, monk
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '4b811d5bba4ca63fab1e8443538e31f9',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'b0e4e35dcf96fda4d7a2e93354d87343',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '8a2187a0e7ebeca11dd66678668834f8',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '7c930de3cdcee16d4a9607572dd9b556',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '2f6bcb9c08a430ad306799325a3e3c05',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '5380f41e7c4cbad7edcb25a447dd7a2e',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '50c09d7aa847b3bf46fcac7bee156750',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '557d0506da049fda0f94f83c75ac2044',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '3bd7b5bd7a8489fd92024e9f46397dc1',
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '74adc2427a7d2090552fdf7887dedb1a',      # patch_sidechain.py's strings, after patch_gate.py's
     # the page's default with the two DSP features every HX Stomp page build carries
-    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '2bb5083fef502c83967bab5c436d53d5',
+    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': 'fefdb48689ce843af9492b2c18c7bf83',
 }
 
 
@@ -274,7 +274,7 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 40            # the worst case's room: a change that takes some of it changes this on purpose
+ENTRY2_LEFT = 28            # the worst case's room: a change that takes some of it changes this on purpose
 WORST = (1, ['HX_GATE_SC', 'HX_HOLD_SUSTAIN', 'HX_IO_METER', 'HX_DI_BLEND'])
 
 
@@ -413,15 +413,15 @@ def test_entry2_build_with_the_load_meter(tmp_path, monkeypatch):
 # one of them moves it here on purpose; the MD5 is the installed file's, built with these flags and no other.
 
 OWNERS_BUILD = OWNER + ' HX_BUILD_INFO'
-OWNERS_BLOCK3 = {'HX_FX_GATE': 282, 'HX_GATE_SC': 213, 'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 168}    # words; the guard's with the load meter
-OWNERS_BLOCK3_LEFT = 1559           # words, of the 2,528 that 2 NAM slots leave
-OWNERS_ENTRY2 = 514804              # bytes
-OWNERS_ENTRY2_LEFT = 9484           # bytes, of the 512 KiB partition
+OWNERS_BLOCK3 = {'HX_FX_GATE': 285, 'HX_GATE_SC': 213, 'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 168}    # words; the guard's with the load meter
+OWNERS_BLOCK3_LEFT = 1556           # words, of the 2,528 that 2 NAM slots leave
+OWNERS_ENTRY2 = 514828              # bytes
+OWNERS_ENTRY2_LEFT = 9460           # bytes, of the 512 KiB partition
 OWNERS_ENTRIES = {0: 1004280, 2: OWNERS_ENTRY2, 3: 886792, 4: 14609556}    # the payload bytes of each entry a limit counts
-OWNERS_HXF = 45821836               # the .hxf's bytes
+OWNERS_HXF = 45821886               # the .hxf's bytes
 OWNERS_FEATURES = ('real_costs, build_info, dsp_meter, edit_keep, fs_xl_ids, fx_gate, gate_sidechain, hang_guard, long_press, '
                    'more_blocks, overload_guard, real_names, save_fix, splash, volume_off, io_meter, editor_extras')
-OWNERS_MD5 = '95b6176a86b06a12431d3abae813e2af'
+OWNERS_MD5 = 'a37dd18084f025173f3ef585eeb26747'
 
 
 def test_owners_build_fits_by_block3s_count():
