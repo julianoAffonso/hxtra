@@ -36,7 +36,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 </head>
 <body>
 <main>
-<header><span class="name">HXtra <b>+ HXpad</b></span><button class="lang" id="lang" type="button"></button></header>
+<header><span class="name">HXtra <b>+ HXpad</b> <span id="version"></span></span><button class="lang" id="lang" type="button"></button></header>
 <h1 data-t="title"></h1>
 <p class="soft" data-t="intro"></p>
 
@@ -74,6 +74,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 </main>
 <script>
 "use strict";
+const VERSION = "1";          // the release's: tag hxpad-1
+document.getElementById("version").textContent = VERSION;
 const T = {
  en: {
   other: "Português", title: "Build the firmware in your browser",
@@ -158,7 +160,7 @@ $("go").onclick = async () => {
     if (m.type === "error") return end(/not stock HX Stomp/.test(m.text) ? "wrong" : "fail", "bad", m.text);
     end("done", "ok", m.log + "\nMD5 " + m.md5);
     url = URL.createObjectURL(new Blob([m.bytes], { type: "application/octet-stream" }));
-    $("save").href = url; $("save").download = six ? "HXtra-HXpad-6-snapshots.hxf" : "HXtra-HXpad.hxf";
+    $("save").href = url; $("save").download = "HXtra-HXpad-" + VERSION + (six ? "-6-snapshots" : "") + ".hxf";
     $("get").hidden = $("next").hidden = false;
   };
   w.postMessage({ stock, choice }, [stock]);

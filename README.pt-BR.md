@@ -8,6 +8,8 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
+**[Versão 1](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1)**, sobre o firmware 3.80.0 da HX Stomp.
+
 Esta é a versão de Juliano Affonso do **[HXtra](https://github.com/wisemandenny/hxtra)**, o firmware customizado para a Line 6 HX Stomp criado por
 [wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores. Ela acrescenta os recursos abaixo, que o HXtra não tem, e anda junto com o
 **[HXpad](https://github.com/julianoAffonso/hxpad)**, o editor gratuito da HX Stomp para celulares e tablets Android.
