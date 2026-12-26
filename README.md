@@ -115,7 +115,7 @@ distribute. Please do not share the file you build, here or anywhere.
 
 Then install it with HXpad or Line 6 Updater. To go back, install the official file the same way.
 
-<details><summary>Building it on a computer instead</summary>
+### Building it on a computer instead
 
 With Python 3 and clang (macOS: `xcode-select --install`):
 
@@ -126,8 +126,6 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ```
 
 Add `--six` for six snapshots, `--nam hxtra` for HXtra's own NAM, or `--without bassist costs` to leave parts out; `--help` lists them all.
-
-</details>
 
 ## In this repository
 

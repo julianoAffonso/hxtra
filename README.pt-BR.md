@@ -115,7 +115,7 @@ favor, não compartilhe o arquivo que você montar, aqui nem em outro lugar.
 
 Depois instale pelo HXpad ou pelo Line 6 Updater. Para voltar, instale o arquivo oficial do mesmo jeito.
 
-<details><summary>Montar no computador</summary>
+### Montar no computador
 
 Com Python 3 e clang (macOS: `xcode-select --install`):
 
@@ -126,8 +126,6 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ```
 
 Acrescente `--six` para ter seis snapshots, `--nam hxtra` para o NAM do próprio HXtra, ou `--without bassist costs` para deixar partes de fora; `--help` lista todas.
-
-</details>
 
 ## Neste repositório
 
