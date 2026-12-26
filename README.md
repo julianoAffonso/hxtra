@@ -50,7 +50,7 @@ firmware opens still opens here.
 
 The number in the corner of the screen shows the load the DSP is under now, in per cent, instead of a sum of declared figures.
 
-*Not offered to HXtra yet.*
+*Offered to HXtra, waiting for an answer: [#508](https://github.com/wisemandenny/hxtra/pull/508).*
 
 ### HXtra's settings changed from the app
 
@@ -95,7 +95,7 @@ tried for real. This is that place. It is not meant to compete with HXtra.
 
 What can serve everyone goes to the original as a pull request: five are open, and [#448](https://github.com/wisemandenny/hxtra/pull/448) and
 [#450](https://github.com/wisemandenny/hxtra/pull/450) are already part of HXtra. The Bassist was offered in [#493](https://github.com/wisemandenny/hxtra/issues/493), and
-the real costs are being discussed in [#464](https://github.com/wisemandenny/hxtra/issues/464). The real load and the audit's fixes are still to be offered.
+the real costs are being discussed in [#464](https://github.com/wisemandenny/hxtra/issues/464). The real load was offered in [#508](https://github.com/wisemandenny/hxtra/pull/508), and two of the audit's fixes in [#506](https://github.com/wisemandenny/hxtra/pull/506) and [#507](https://github.com/wisemandenny/hxtra/pull/507).
 
 **If one day HXtra has all of it, this repository will no longer be needed, and it will be closed.** That would be the best ending for it.
 

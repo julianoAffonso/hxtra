@@ -50,7 +50,7 @@ firmware da Line 6 abre continua abrindo aqui.
 
 O número no canto da tela mostra a carga em que o DSP está agora, em porcentagem, em vez de uma soma de valores declarados.
 
-*Ainda não oferecido ao HXtra.*
+*Oferecido ao HXtra, esperando resposta: [#508](https://github.com/wisemandenny/hxtra/pull/508).*
 
 ### Ajustes do HXtra mudados pelo app
 
@@ -95,7 +95,7 @@ serem testadas de verdade. Este é o lugar. A intenção não é competir com o 
 
 O que pode servir a todos vai para o original como pull request: cinco estão abertos, e o [#448](https://github.com/wisemandenny/hxtra/pull/448) e o
 [#450](https://github.com/wisemandenny/hxtra/pull/450) já fazem parte do HXtra. O Bassist foi oferecido na [#493](https://github.com/wisemandenny/hxtra/issues/493),
-e os custos reais estão em conversa na [#464](https://github.com/wisemandenny/hxtra/issues/464). A carga real e as correções da auditoria ainda serão oferecidas.
+e os custos reais estão em conversa na [#464](https://github.com/wisemandenny/hxtra/issues/464). A carga real foi oferecida no [#508](https://github.com/wisemandenny/hxtra/pull/508), e duas correções da auditoria nos [#506](https://github.com/wisemandenny/hxtra/pull/506) e [#507](https://github.com/wisemandenny/hxtra/pull/507).
 
 **Se um dia o HXtra tiver tudo isso, este repositório deixa de ser necessário e será encerrado.** Seria o melhor final para ele.
 
