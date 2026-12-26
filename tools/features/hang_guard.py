@@ -13,7 +13,8 @@ fails if the stock bytes there are not the stop's.
 
 Other stops end in the same loop: a fault, or one of the stock asserts (cpsid i; bkpt) such as the scheduler's check of a task's
 stack. src/m4/hang_guard.s restarts the unit instead, as the stock restart does: the build points the HardFault vector and every
-vector left on the stock bkpt; b . at it (docs/research/features/hang-guard.md)."""
+vector left on the stock bkpt; b . at it. The third fault in a row within 60 s of its boot (by the SysTick's count) stops the unit
+as stock does, so a build or preset that faults at every boot does not restart it for ever (docs/research/features/hang-guard.md)."""
 import struct
 import types
 
@@ -33,6 +34,7 @@ VECTORS, VECTORS_END = 0x10000008, 0x100000e4      # the RAM vector table from N
 HARDFAULT, STOCK_HARDFAULT = 0x1000000c, 0x100009e5
 BKPT = bytes.fromhex('00be fee7')                  # bkpt #0; b .
 RESTART, STOCK_RESTART = 0x100000f0, bytes.fromhex('0948 0a49 0022 4262')     # the stock restart: ldr r0; ldr r1; movs r2, #0
+SYSTICK, SYSTICK_HANDLER, CLOCK_LIT, CLOCK = 0x1000003c, 0x10000635, 0x100006b8, 0x10081008   # the handler counts at CLOCK
 
 
 def layout_of(p):
@@ -46,6 +48,8 @@ def apply(p):
     p.expect(u.bkpt & ~1, BKPT, "the unused vectors' bkpt")
     p.expect(HARDFAULT, struct.pack('<I', STOCK_HARDFAULT), 'the HardFault vector')
     p.expect(RESTART, STOCK_RESTART, 'the stock restart')
+    p.expect(SYSTICK, struct.pack('<I', SYSTICK_HANDLER), 'the SysTick vector')
+    p.expect(CLOCK_LIT, struct.pack('<I', CLOCK), "the SysTick's count")
     restart = struct.pack('<I', p.module(MODULE)['hg_restart'] | 1)
     for va in range(VECTORS, VECTORS_END, 4):
         if va == HARDFAULT or p.u32(va) == u.bkpt:

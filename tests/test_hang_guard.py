@@ -116,15 +116,63 @@ def test_built_points_the_fault_vectors_at_the_restart():
     assert restart_vectors(stock_e0(), built_image(), hg.STOMP.bkpt) == 1 + 6 + 27
 
 
-def test_the_restart_clears_the_dfu_request_and_runs_the_stock_restart(m4emu):
+RECORD, MAGIC, EARLY = 0x10010000, 0x31524748, 6_000_000     # 60 s of the SysTick's count
+
+
+def record(n, magic=MAGIC):
+    return struct.pack('<3I', magic, n, ~(magic + n) & 0xffffffff)
+
+
+def fault(m4emu, words, clock):
+    """Hang Guard's restart, run in unicorn with words at RECORD and the SysTick's count at clock -> whether it restarted the
+    unit, and the words it left at RECORD. When it does not restart, it stops as stock: in a b ., the DFU request kept."""
     e0 = built_image()
     restart = struct.unpack('<I', reader(e0)(hg.HARDFAULT, 4))[0] & ~1
-    m = m4emu.M4(reader(e0)(restart, 0x40), restart)
+    m = m4emu.M4(reader(e0)(restart, 0x100), restart)
     m.map(0x10010000, 0x10000)
+    m.map(0x10081000, 0x1000)
     m.write(DFU_STR, b'BootIntoDfu!\0\0\0\0')
+    m.write(RECORD, words)
+    m.write(hg.CLOCK, struct.pack('<Q', clock))
     m.stub(hg.RESTART)
-    m.call(restart)
-    assert m.calls(hg.RESTART) and m.read(DFU_STR, 16) == bytes(16)
+    m.reg('sp', m4emu.STACK_TOP)
+    m.reg('lr', m4emu.RETURN | 1)
+    m.uc.emu_start(restart | 1, m4emu.RETURN, count=1000)
+    assert m.stray is None
+    if m.calls(hg.RESTART):
+        assert m.reg('pc') == m4emu.RETURN and m.read(DFU_STR, 16) == bytes(16)
+    else:
+        assert m.read(m.reg('pc'), 2) == bytes.fromhex('fee7') and m.read(DFU_STR, 12) == b'BootIntoDfu!'
+    return bool(m.calls(hg.RESTART)), m.read(RECORD, 12)
+
+
+def test_the_restart_clears_the_dfu_request_and_runs_the_stock_restart(m4emu):
+    assert fault(m4emu, bytes(12), 2_100_000) == (True, record(1))
+
+
+def test_the_third_early_fault_in_a_row_stops_and_the_next_power_cycle_starts_over(m4emu):
+    words, seen = bytes(12), []
+    for _ in range(4):
+        restarted, words = fault(m4emu, words, EARLY - 1)
+        seen.append((restarted, words))
+    assert seen == [(True, record(1)), (True, record(2)), (False, record(0)), (True, record(1))]
+
+
+@pytest.mark.parametrize('clock', [EARLY, 1 << 32])                  # 60 s; 11.9 h, when the low word has wrapped
+def test_a_late_fault_ends_the_row(m4emu, clock):
+    assert fault(m4emu, record(2), clock) == (True, record(0))
+
+
+@pytest.mark.parametrize('words', [record(2, magic=MAGIC ^ 1), record(2)[:8] + bytes(4), record(3), record(0xffffffff),
+                                   bytes.fromhex('a5') * 12], ids=['magic', 'check', 'three', 'huge', 'garbled'])
+def test_a_record_that_does_not_agree_counts_as_none(m4emu, words):
+    assert fault(m4emu, words, EARLY - 1) == (True, record(1))
+
+
+def test_the_clock_is_the_systick_count():
+    read = reader(stock_e0())
+    assert read(hg.SYSTICK, 4) == struct.pack('<I', hg.SYSTICK_HANDLER)
+    assert read(hg.CLOCK_LIT, 4) == struct.pack('<I', hg.CLOCK)
 
 
 def test_a_hardfault_vector_that_is_not_stock_fails_the_build():
