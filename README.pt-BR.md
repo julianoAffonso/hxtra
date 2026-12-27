@@ -8,7 +8,7 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
-**[Versão 1.1](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.1)**, sobre o firmware 3.80.0 da HX Stomp.
+**[Versão 1.2](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.2)**, sobre o firmware 3.80.0 da HX Stomp.
 
 Esta é a versão de Juliano Affonso do **[HXtra](https://github.com/wisemandenny/hxtra)**, o firmware customizado para a Line 6 HX Stomp criado por
 [wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores. Ela acrescenta os recursos abaixo, que o HXtra não tem, e anda junto com o
@@ -77,6 +77,13 @@ linha, e assim o HXpad alterna as linhas entre paralelo e série.
 Menos falhas no som quando um preset passa um pouco de 100% de DSP, e um NAM A2 Lite um pouco mais leve. O HXtra tem os dois recursos; aqui são melhorias neles.
 
 *Em análise no HXtra: [#487](https://github.com/wisemandenny/hxtra/pull/487) e [#501](https://github.com/wisemandenny/hxtra/pull/501).*
+
+### Menos travamentos que exigem desligar da tomada
+
+Escolher um preset por USB logo depois de ligar não trava mais o aparelho, e a maioria das falhas que o deixavam parado até cortar a energia agora o
+reinicia. As duas melhorias são trabalho de [kazt81](https://github.com/kazt81).
+
+*Abertos no HXtra: [#510](https://github.com/wisemandenny/hxtra/pull/510) e [#511](https://github.com/wisemandenny/hxtra/pull/511).*
 
 Há também correções vindas de uma auditoria do código, nos medidores de entrada e saída, nos gates, no medidor de DSP e no Edit Keep.
 

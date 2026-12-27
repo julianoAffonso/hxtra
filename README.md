@@ -8,7 +8,7 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Original-project-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Original project"></a>
 </p>
 
-**[Version 1.1](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.1)**, on HX Stomp firmware 3.80.0.
+**[Version 1.2](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.2)**, on HX Stomp firmware 3.80.0.
 
 This is Juliano Affonso's version of **[HXtra](https://github.com/wisemandenny/hxtra)**, the custom firmware for the Line 6 HX Stomp created by
 [wisemandenny](https://github.com/wisemandenny/hxtra) and its contributors. It adds the features below, which HXtra does not have, and goes hand in hand with
@@ -77,6 +77,13 @@ row, so HXpad can switch the rows between parallel and series.
 Fewer dropouts when a preset goes just past 100% DSP, and a slightly lighter NAM A2 Lite. HXtra has both features; these are improvements to them.
 
 *In review at HXtra: [#487](https://github.com/wisemandenny/hxtra/pull/487) and [#501](https://github.com/wisemandenny/hxtra/pull/501).*
+
+### Fewer freezes that need the power cut
+
+A preset chosen over USB soon after start-up no longer freezes the unit, and most faults that used to stop it until the power was cut now restart it.
+Both are the work of [kazt81](https://github.com/kazt81).
+
+*Open at HXtra: [#510](https://github.com/wisemandenny/hxtra/pull/510) and [#511](https://github.com/wisemandenny/hxtra/pull/511).*
 
 It also has fixes from an audit of the code, in the I/O meters, the gates, the DSP meter and Edit Keep.
 
