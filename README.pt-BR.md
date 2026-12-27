@@ -40,7 +40,7 @@ num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
 ### Custos reais: o limite de DSP conta o que o bloco usa de verdade
 
 A HX Stomp recusa um bloco por um número que cada modelo declara, e muitos declaram mais do que usam. Aqui o limite conta o que
-foi medido em dois aparelhos de verdade, o do autor e o de kazt81, que também cedeu as medições com os botões nos extremos. Dos 823 modelos da tabela, 389
+foi medido em dois aparelhos de verdade, o do autor e o de [kazt81](https://github.com/kazt81), que também cedeu as medições com os botões nos extremos. Dos 823 modelos da tabela, 389
 gastam menos do que declaram, então cabem mais deles num preset. Outros 343 gastam mais e são contados como são, o que evita falhas no som. Um preset que o
 firmware da Line 6 abre continua abrindo aqui.
 
@@ -139,6 +139,6 @@ Acrescente `--six` para ter seis snapshots, `--nam hxtra` para o NAM do próprio
 
 ## Créditos e licença
 
-O HXtra é de [wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores; a maior parte do que está aqui é trabalho deles. Obrigado a kazt81 pelos testes e
+O HXtra é de [wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores; a maior parte do que está aqui é trabalho deles. Obrigado a [kazt81](https://github.com/kazt81) pelos testes e
 medições. Licença [GPL-3.0](LICENSE); o material de terceiros está no [NOTICE](NOTICE). Line 6, Helix, HX Stomp e HX Edit são marcas da
 Yamaha Guitar Group, Inc. Os nomes das vozes do Bassist descrevem o som que inspirou cada uma; os donos deles não participam deste projeto.
