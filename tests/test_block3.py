@@ -197,7 +197,7 @@ SLOTS_BUILT_MD5 = {
     'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '6cdeab2dd261d501a87cb7b0724d69a2',
     'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '1dfeb46bfd5e0da3c732fc0aa68dc7fc',      # patch_sidechain.py's strings, after patch_gate.py's
     # the page's default with the two DSP features every HX Stomp page build carries
-    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '8027a52383db400d57eb06ab69ce88f4',
+    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '8af69c0dc4341cba2b6b267eba124bab',
 }
 
 
