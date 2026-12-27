@@ -23,8 +23,8 @@ import patch_menu as pm
 
 XL_PORTED = True
 
-# stop: bkpt #0 in the key queue's put (Stomp 0x28db88fc, XL 0x28dbba24). stack_lit, stack_size: in the request task's creation
-# (Stomp 0x28d969a8), the literal of its stack's base and the mov.w r3 of its size, before the call of the task-create function
+# stop: bkpt #0 in the key queue's put (HX Stomp 0x28db88fc, HX Stomp XL 0x28dbba24). stack_lit, stack_size: in the request task's creation
+# (HX Stomp 0x28d969a8, HX Stomp XL 0x28d9964c), the literal of its stack's base and the mov.w r3 of its size, before the call of the task-create function
 STOMP = types.SimpleNamespace(stop=0x28db89ac, stack_lit=0x28d96a58, stack_base=0x28124210, stack_size=0x28d969c4)
 XL = types.SimpleNamespace(stop=0x28dbbad4, stack_lit=0x28d996fc, stack_base=0x28124298, stack_size=0x28d99668)
 STOP = STOMP.stop
