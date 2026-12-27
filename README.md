@@ -93,7 +93,7 @@ The full set was prepared for the maker's unit; the other combinations were buil
 HXpad needed things from the firmware that no editor had asked for before, and some ideas, such as the Bassist, needed a place to be
 tried for real. This is that place. It is not meant to compete with HXtra.
 
-What can serve everyone goes to the original as a pull request: five are open, and [#448](https://github.com/wisemandenny/hxtra/pull/448) and
+What can serve everyone goes to the original as a pull request: eight are open, and [#448](https://github.com/wisemandenny/hxtra/pull/448) and
 [#450](https://github.com/wisemandenny/hxtra/pull/450) are already part of HXtra. The Bassist was offered in [#493](https://github.com/wisemandenny/hxtra/issues/493), and
 the real costs are being discussed in [#464](https://github.com/wisemandenny/hxtra/issues/464). The real load was offered in [#508](https://github.com/wisemandenny/hxtra/pull/508), and two of the audit's fixes in [#506](https://github.com/wisemandenny/hxtra/pull/506) and [#507](https://github.com/wisemandenny/hxtra/pull/507).
 

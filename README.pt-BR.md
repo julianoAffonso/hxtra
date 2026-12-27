@@ -93,7 +93,7 @@ O conjunto completo foi preparado para o aparelho do autor; as outras combinaç�
 O HXpad precisava de coisas do firmware que nenhum editor tinha pedido antes, e algumas ideias, como o Bassist, precisavam de um lugar para
 serem testadas de verdade. Este é o lugar. A intenção não é competir com o HXtra.
 
-O que pode servir a todos vai para o original como pull request: cinco estão abertos, e o [#448](https://github.com/wisemandenny/hxtra/pull/448) e o
+O que pode servir a todos vai para o original como pull request: oito estão abertos, e o [#448](https://github.com/wisemandenny/hxtra/pull/448) e o
 [#450](https://github.com/wisemandenny/hxtra/pull/450) já fazem parte do HXtra. O Bassist foi oferecido na [#493](https://github.com/wisemandenny/hxtra/issues/493),
 e os custos reais estão em conversa na [#464](https://github.com/wisemandenny/hxtra/issues/464). A carga real foi oferecida no [#508](https://github.com/wisemandenny/hxtra/pull/508), e duas correções da auditoria nos [#506](https://github.com/wisemandenny/hxtra/pull/506) e [#507](https://github.com/wisemandenny/hxtra/pull/507).
 
