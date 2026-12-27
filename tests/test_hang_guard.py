@@ -85,6 +85,11 @@ def test_the_xl_put_has_the_stop_too():
     assert 'hang_guard' in {features.name(m) for m in enabled}
     assert reader(pa.get_entry_swapped(archive, 0))(hg.XL.stop, len(hg.STOCK)) == hg.STOCK
     assert reader(entries[0])(hg.XL.stop, 2) == hg.NOP
+    stock = reader(pa.get_entry_swapped(archive, 0))
+    assert stock(hg.XL.stack_lit, 4) == struct.pack('<I', hg.XL.stack_base) and stock(hg.XL.stack_size, 4) == hg.STACK_MOV[0x1000]
+    base = struct.unpack('<I', reader(entries[0])(hg.XL.stack_lit, 4))[0]
+    assert base >= 0x28e46244 and base % 8 == 0 and reader(entries[0])(base, hg.STACK) == bytes(hg.STACK)
+    assert reader(entries[0])(hg.XL.stack_size, 4) == hg.STACK_MOV[hg.STACK]
     assert restart_vectors(pa.get_entry_swapped(archive, 0), entries[0], hg.XL.bkpt) == 1 + 6 + 27
 
 
@@ -93,6 +98,44 @@ def test_a_put_that_is_not_stock_fails_the_build():
     at = pa._e0_vaddr_to_foff(pa._parse_e0_segments(e0), hg.STOP, 2)
     e0[at:at + 2] = hg.NOP
     with pytest.raises(SystemExit, match="the key queue's stop is not"):
+        menu_entry0(bytes(e0), [hg], {})
+
+
+MAKE_REQ, MAKE_REQ_END = 0x28d969a8, 0x28d96a6c     # the request task's creation, with its literals
+STOCK_END = 0x28e3fadc                              # the stock app's code ends; the code cave follows
+SEM_INIT, LIST_INIT, TASK_CREATE, LOCK_SET = 0x28e249d8, 0x28e24a08, 0x28dada84, 0x28d99728
+
+
+def make_request_task(m4emu, e0):
+    """The request task's creation in Entry 0 e0, the task-create function failing (so it goes no further) -> its arguments
+    (r0 0, r1 the priority, r2 the stack's base, r3 its size)."""
+    m = m4emu.M4(reader(e0)(MAKE_REQ, MAKE_REQ_END - MAKE_REQ), MAKE_REQ)
+    for fn in (SEM_INIT, LIST_INIT, LOCK_SET):
+        m.stub(fn)
+    m.stub(TASK_CREATE, lambda m: m.reg('r0', -1))
+    m.call(MAKE_REQ)
+    (args,) = m.calls(TASK_CREATE)
+    return args
+
+
+def test_stock_gives_the_request_task_4_kb(m4emu):
+    assert make_request_task(m4emu, stock_e0()) == (0, 0x3c, hg.STOMP.stack_base, 0x1000)
+
+
+def test_built_gives_the_request_task_the_stack_in_the_cave(m4emu):
+    e0 = built_image()
+    _, prio, base, size = make_request_task(m4emu, e0)
+    assert (prio, size) == (0x3c, hg.STACK) and base % 8 == 0
+    cave_end = max(d + n for _, _, n, d, _ in pa._parse_e0_segments(e0) if d >= 0x28000000)
+    assert STOCK_END <= base and base + size <= cave_end
+    assert reader(e0)(base, size) == bytes(size)
+
+
+def test_a_request_task_stack_that_is_not_stock_fails_the_build():
+    e0 = bytearray(stock_e0())
+    at = pa._e0_vaddr_to_foff(pa._parse_e0_segments(e0), hg.STOMP.stack_lit, 4)
+    e0[at:at + 4] = bytes(4)
+    with pytest.raises(SystemExit, match="the request task's stack is not"):
         menu_entry0(bytes(e0), [hg], {})
 
 

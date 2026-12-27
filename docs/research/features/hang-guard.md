@@ -28,6 +28,18 @@ A test-only build (not in the repository) held the key task in a sleep for 5, 15
 
 Without the `nop` the unit stopped about 10 s into the first 15 s sleep, when the queue filled.
 
+## The request task's stack [the fault: verified on unit, 2026-12-26, HX Stomp, RAM runs of all-in builds; the fix: verified offline and on unit, 2026-12-27, HX Stomp, RAM runs]
+
+A preset selected over USB (HX Edit's `0x14`) loads in the request task (priority `0x3c`). Its creation, `0x28d969a8`, passes the task-create function `0x28dada84` a stack of `0x1000` bytes at `0x28124210` (the literal at `0x28d96a58`; the size is the `mov.w r3, #0x1000` at `0x28d969c4`). The task-create function fills the stack with `0xffffffff` and puts `0xdeadbeef` in its bottom word; the scheduler (`0x10000759`, from PendSV) checks that word at each switch and, when it has changed, runs `cpsid i; bkpt` at `0x10000770`. With interrupts off and no debugger, the HardFault handler returns to the `bkpt` for ever: the unit answers nothing over USB until a power cycle, and the tick no longer runs.
+
+A preset selected about 20 s after the unit answers can take a deeper branch of the load than one selected a few minutes later: through `0x28da7090`, whose frame is 544 bytes, to a lock taken with `0x28e24a48`, where the task waits. A test build that kept a note across the reset caught it twice, with preset 002: the task's saved stack pointer was `0x14` bytes below its stack, and the scheduler had stopped at its check. A second test build moved the stack to 32 KB and measured the deepest use from the `0xffffffff` fill: 1000 bytes after start-up, 4116 bytes for preset 002 selected 21 s after the unit answered, and 3460 bytes for the same select 3 minutes later; it did not stop.
+
+Of the 4116 bytes, 128 are the frames of three features' hooks open at the deepest point (32 bytes each): more_snapshots at `0x28df2360`, more_blocks at `0x28deb1d4`, and edit_keep at the start of `0x28e0cc80`, which was open twice. Without them the same load would use about 3988 bytes [inferred].
+
+The fix gives the request task `STACK` bytes (8 KB) in the code cave, aligned to 8: the build puts their address in the literal and the size in the `mov.w`, and expects the stock values there. On the HX Stomp XL the creation is the same code; the literal is at `0x28d996fc` (`0x28124298`) and the size at `0x28d99668` [verified offline: tests/test_hang_guard.py].
+
+On a unit, the all-in 1223b with only this stack added was RAM-run twice, each time selecting preset 002 over USB 21 s after it answered, the select that stopped 1223b alone. Both times every request answered, the unit stayed on USB, and a select of preset 120 15 s later answered too. The HX Stomp XL's stack was not run on a unit.
+
 ## The restart [verified offline: tests/test_hang_guard.py; on unit, 2026-12-27, HX Stomp, RAM runs of the all-in 1223b with this restart added]
 
 Other stops end in the same loop. The stock HardFault vector (`0x1000000c`) points at `0x100009e5`: with HFSR's DEBUGEVT set (a `bkpt` with no debugger) it clears the bit and adds 2 to the word at `r0 + 0x18`, then returns. Nothing points `r0` at the exception's frame, so the return goes back to the same `bkpt`; with any other fault it spins in a `b .`. The stock `bkpt`s are about 25, mostly asserts of the form `cpsid i; bkpt; b .`, such as the scheduler's check of a task's stack (`0x10000770`). With interrupts off the tick stops too, so the key queue's fix above cannot help.
