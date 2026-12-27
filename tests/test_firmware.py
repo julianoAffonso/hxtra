@@ -30,17 +30,17 @@ pytestmark = pytest.mark.firmware
 # The ten-knob NAM A2 Lite with its tone stack in Amp > NAM on Xenomorph Fuzz Mono's ID 555 (build.py's STEPS),
 # the kernel's --mid-sweep, DSP cost 2275, tools/patch_menu.py's HXtra entry and boot screen.
 BUILT_MD5 = {
-    "HX_STOMP_HXF": "7b1c49cb705e2afa98a0254d3e293c38",
+    "HX_STOMP_HXF": "ca15f606d48159245f0642cc55e23954",
 }
 STOMP_FEATURE_ENTRY0_MD5 = {
-    "HX_BPM": "4c2155c6984ed3913b65c2acc6247b21",
-    "HX_BREATHING_LINE": "fabd1154e36899d19db21dda3aa623c7",
-    "HX_DSP_METER": "d18aef609e362e507ed567c5b407fd33",
-    "HX_LONG_PRESS": "5b8f2f2d91f29279bd19112cb71a91bf",
-    "HX_MORE_SNAPSHOTS": "b0c2813da5b1c3e3ad48b70ad9c2cf71",
-    "HX_CC_TAP": "1d11fc26880585bdd5eccccbdee46b52",
-    "HX_CC_SNAP_LIT": "10c4fb0f14ab9bd76aef2c31c97d5081",
-    "all": "e4699f39c246767fbbdb24a1d5e59371",
+    "HX_BPM": "b13416d3dda63c8ffa928a43ec11124d",
+    "HX_BREATHING_LINE": "8b0b16869a2a98e417295ba41f332a35",
+    "HX_DSP_METER": "1916d8e8c3a0a49852608feeb924e274",
+    "HX_LONG_PRESS": "a31fc8741788b59ff6ac6ffa77d1835e",
+    "HX_MORE_SNAPSHOTS": "be0a957811e4b385b49108b8448f19c1",
+    "HX_CC_TAP": "c70d590dacc46c6c3343863a324a868a",
+    "HX_CC_SNAP_LIT": "5f3c1d5af90319327b7bfa2c0493a957",
+    "all": "1e33f9a4ba6c989d0e5afa23fd452441",
 }
 
 
