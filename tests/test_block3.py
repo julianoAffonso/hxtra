@@ -191,13 +191,13 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': 'b6d2412673c8d71fba9bfced418cae01',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '6cab8aee971ed5281942d56ac787262b',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'b36a118e22ece4864487dc157ab8c31b',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '5d7e05b087d9737e08c6677907f6081d',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '5b7b74694e92062aa9b304c18ea543e4',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': 'acb5b9c38122806ce196d1cd891a5e75',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '5a90a56c2d5e9046312419f13e21e96f',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'f943549cef9a795594ce9fbe4c92a771',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '988c200450f8178b91fd5c7aacdf8cfb',
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '126a104ce5ee92dbd7608e5ef36131dd',      # patch_sidechain.py's strings, after patch_gate.py's
     # the page's default with the two DSP features every HX Stomp page build carries
-    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '03ebc91ab6f5b93a240eeaba98d78bfe',
+    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '70bdec9c4b3ad9f08be673d0e91f3419',
 }
 
 
