@@ -93,6 +93,14 @@ O NAM A2 Lite é do HXtra. Aqui ele usa um pouco menos de DSP, com o mesmo som.
 
 *Em análise no HXtra: [#501](https://github.com/wisemandenny/hxtra/pull/501).*
 
+### Gravar um IR não reinicia mais o aparelho
+
+Um IR gravado no primeiro minuto depois de ligar podia parar o aparelho, porque outra mensagem para o processador de áudio caía no
+meio dos dados do IR. O firmware da Line 6 tem o mesmo código, sem o reinício que traz o aparelho de volta. Agora cada mensagem sai
+inteira. Sem a correção, cerca de uma partida em cada três falhava nesse teste no aparelho do autor; com ela, nenhuma de 14.
+
+*Em análise no HXtra: [#PRNUM](https://github.com/wisemandenny/hxtra/pull/PRNUM).*
+
 ### Uma correção nos gates
 
 Depois de muitos presets com o gate do FX Loop ou o Input Sidechain do Noise Gate, um lado de um bloco estéreo podia ficar sem os
