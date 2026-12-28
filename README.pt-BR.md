@@ -88,7 +88,7 @@ próprios ajustes. Isso foi visto no simulador, nunca num aparelho.
 
 *Em análise no HXtra: [#507](https://github.com/wisemandenny/hxtra/pull/507).*
 
-## Feito aqui e já aceito pelo HXtra
+## Já aceito pelo HXtra
 
 Estes já estão no ramo de desenvolvimento do HXtra, mas ainda não numa versão lançada por ele. Aqui você já os tem.
 

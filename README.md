@@ -88,7 +88,7 @@ settings. It was seen in the simulator, never on a unit.
 
 *In review at HXtra: [#507](https://github.com/wisemandenny/hxtra/pull/507).*
 
-## Made here, and already taken by HXtra
+## Already taken by HXtra
 
 These are in HXtra's development branch and not yet in one of its releases. You have them here today.
 
