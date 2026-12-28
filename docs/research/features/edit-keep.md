@@ -48,6 +48,8 @@ On the HX Stomp XL (a test build of the XL's features, `HX_FX_GATE`, `HX_GATE_SC
 | Deluxe Comp (Mtr Pos, Mtr Dir, Mtr Size 3, 1, 2), Minotaur | the two traded | the Mtr knobs kept, the Minotaur as written (without: Mtr 0, 0, 0) |
 | amp with its cab, Minotaur, a delay, 1 Switch Looper, each with its full lists | Minotaur and the delay traded | every block and every list count as written, with and without Edit Keep |
 
+After next 381bb263 was merged in [verified on unit from RAM, 2026-12-28]: each of the XL's 128 stored presets was selected, read with `0x16`, written back with `0x15` byte for byte and read again. The 113 with blocks kept every block, with its model, on/off and values; the other 15 had none. In 12, a block's controller assignments came back in another order, the same set, as they do on a build without Edit Keep on the XL.
+
 ## Limits and what is open
 
 - A whole preset from HX Edit that is not the edit buffer's own (a `.hlx` file imported, a preset pasted) matches no note, so its added knobs get their defaults, as without Edit Keep. Loading a preset of the unit from HX Edit is `0x14`, not `0x15`, and is not touched.
