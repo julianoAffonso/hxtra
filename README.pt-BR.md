@@ -1,18 +1,21 @@
 <p align="center"><a href="README.md"><b>Read in English</b></a> &nbsp;|&nbsp; <b>Português</b></p>
 
-<p align="center"><img src="fork/banner-pt.svg" alt="HXtra + HXpad. Firmware para a HX Stomp, feito para editar pelo Android." width="100%"></p>
+<p align="center"><img src="fork/banner-pt.svg" alt="HXtra + HXpad. Firmware para a HX Stomp, para editar no Android ou no computador." width="100%"></p>
 
 <p align="center">
 <a href="https://julianoaffonso.github.io/hxtra/?lang=pt"><img src="https://img.shields.io/badge/Monte-no_navegador-D0BCFF?style=for-the-badge&labelColor=1B1530" alt="Monte no navegador"></a>
-<a href="https://github.com/julianoAffonso/hxpad/releases/latest"><img src="https://img.shields.io/badge/Baixar-HXpad-1FC16B?style=for-the-badge&logo=android&logoColor=white&labelColor=1B1530" alt="Baixar o HXpad"></a>
+<a href="https://github.com/julianoAffonso/hxpad/releases/latest"><img src="https://img.shields.io/badge/Baixar-HXpad-1FC16B?style=for-the-badge&labelColor=1B1530" alt="Baixar o HXpad"></a>
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
 **[Versão 1.2](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.2)**, sobre o firmware 3.80.0 da HX Stomp.
 
 Esta é a versão de Juliano Affonso do **[HXtra](https://github.com/wisemandenny/hxtra)**, o firmware customizado para a Line 6 HX Stomp criado por
-[wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores. Ela acrescenta os recursos abaixo, que o HXtra não tem, e anda junto com o
-**[HXpad](https://github.com/julianoAffonso/hxpad)**, o editor gratuito da HX Stomp para celulares e tablets Android.
+[wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores. Ela anda junto com o **[HXpad](https://github.com/julianoAffonso/hxpad)**,
+o editor gratuito da HX Stomp: você edita num celular ou tablet Android, ou num computador Mac, Windows ou Linux (Windows e Linux ainda não foram testados com um aparelho).
+
+Por cima do HXtra, esta versão deixa você tocar baixo com a guitarra, faz caber mais blocos num preset contando o que cada um usa
+de verdade, mostra a carga real do DSP e deixa o HXpad mudar os ajustes do HXtra, as cores dos snapshots e as linhas.
 
 **Não conhece o HXtra? Comece pelo [projeto original](https://github.com/wisemandenny/hxtra)**, com as demonstrações e a lista completa dos recursos dele. O HXpad funciona com ele, com esta versão e com o firmware da própria Line 6.
 
@@ -24,7 +27,7 @@ Esta é a versão de Juliano Affonso do **[HXtra](https://github.com/wisemandenn
 
 ## Só nesta versão
 
-O HXtra não tem nenhum destes hoje. Onde há um pull request aberto, ele pode vir a ter.
+O HXtra não tem estes hoje. Onde há um pull request aberto, ele pode vir a ter.
 
 ### Bassist: sua guitarra toca o baixo
 
@@ -72,25 +75,35 @@ linha, e assim o HXpad alterna as linhas entre paralelo e série.
 
 *Em análise no HXtra: [#505](https://github.com/wisemandenny/hxtra/pull/505).*
 
-### Overload Guard e NAM refinados
+### Um NAM mais leve
 
-Menos falhas no som quando um preset passa um pouco de 100% de DSP, e um NAM A2 Lite um pouco mais leve. O HXtra tem os dois recursos; aqui são melhorias neles.
+O NAM A2 Lite é do HXtra. Aqui ele usa um pouco menos de DSP, com o mesmo som.
 
-*Em análise no HXtra: [#487](https://github.com/wisemandenny/hxtra/pull/487) e [#501](https://github.com/wisemandenny/hxtra/pull/501).*
+*Em análise no HXtra: [#501](https://github.com/wisemandenny/hxtra/pull/501).*
 
-### Menos travamentos que exigem desligar da tomada
+### Uma correção nos gates
 
-Escolher um preset por USB logo depois de ligar não trava mais o aparelho, e a maioria das falhas que o deixavam parado até cortar a energia agora o
-reinicia. As duas melhorias são trabalho de [kazt81](https://github.com/kazt81).
+Depois de muitos presets com o gate do FX Loop ou o Input Sidechain do Noise Gate, um lado de um bloco estéreo podia ficar sem os
+próprios ajustes. Isso foi visto no simulador, nunca num aparelho.
 
-*Abertos no HXtra: [#510](https://github.com/wisemandenny/hxtra/pull/510) e [#511](https://github.com/wisemandenny/hxtra/pull/511).*
+*Em análise no HXtra: [#507](https://github.com/wisemandenny/hxtra/pull/507).*
 
-Há também correções vindas de uma auditoria do código, nos medidores de entrada e saída, nos gates, no medidor de DSP e no Edit Keep.
+## Feito aqui e já aceito pelo HXtra
+
+Estes já estão no ramo de desenvolvimento do HXtra, mas ainda não numa versão lançada por ele. Aqui você já os tem.
+
+- **Overload Guard:** menos falhas no som quando um preset passa um pouco de 100% de DSP ([#487](https://github.com/wisemandenny/hxtra/pull/487)).
+- **Menos travamentos que exigem desligar da tomada,** trabalho de [kazt81](https://github.com/kazt81): escolher um preset por USB logo
+  depois de ligar não trava mais o aparelho ([#510](https://github.com/wisemandenny/hxtra/pull/510)), e a maioria das falhas agora o
+  reinicia ([#511](https://github.com/wisemandenny/hxtra/pull/511)).
+- **Edit Keep:** os botões a mais mantêm os valores quando um editor grava um preset inteiro ([#450](https://github.com/wisemandenny/hxtra/pull/450),
+  [#506](https://github.com/wisemandenny/hxtra/pull/506)).
+- **Gate do FX Loop e Input Sidechain:** o custo de DSP e os botões deles, medidos num aparelho ([#448](https://github.com/wisemandenny/hxtra/pull/448)).
 
 ### Não quer algum deles? Escolha o do HXtra
 
 [A página](https://julianoaffonso.github.io/hxtra/?lang=pt) deixa montar sem o Bassist, os custos reais, a carga real do DSP, os ajustes pelo USB e o
-Overload Guard, que é do HXtra, refinado aqui. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum. As
+Overload Guard, que é do HXtra, com o refinamento feito aqui. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum. As
 correções menores, as cores e as linhas pelo app ficam em todas as montagens. Para o HXtra completo e sem mudanças, use [a página dele](https://wisemandenny.github.io/hxtra/web/).
 
 O conjunto completo foi preparado para o aparelho do autor; as outras combinações foram montadas e conferidas só no computador.
@@ -100,9 +113,9 @@ O conjunto completo foi preparado para o aparelho do autor; as outras combinaç�
 O HXpad precisava de coisas do firmware que nenhum editor tinha pedido antes, e algumas ideias, como o Bassist, precisavam de um lugar para
 serem testadas de verdade. Este é o lugar. A intenção não é competir com o HXtra.
 
-O que pode servir a todos vai para o original como pull request: oito estão abertos, e o [#448](https://github.com/wisemandenny/hxtra/pull/448) e o
-[#450](https://github.com/wisemandenny/hxtra/pull/450) já fazem parte do HXtra. O Bassist foi oferecido na [#493](https://github.com/wisemandenny/hxtra/issues/493),
-e os custos reais estão em conversa na [#464](https://github.com/wisemandenny/hxtra/issues/464). A carga real foi oferecida no [#508](https://github.com/wisemandenny/hxtra/pull/508), e duas correções da auditoria nos [#506](https://github.com/wisemandenny/hxtra/pull/506) e [#507](https://github.com/wisemandenny/hxtra/pull/507).
+O que pode servir a todos vai para o original como pull request. Quatro deles já fazem parte do HXtra, e seis estão abertos. O
+Bassist foi oferecido na [#493](https://github.com/wisemandenny/hxtra/issues/493), e os custos reais estão em conversa na
+[#464](https://github.com/wisemandenny/hxtra/issues/464).
 
 **Se um dia o HXtra tiver tudo isso, este repositório deixa de ser necessário e será encerrado.** Seria o melhor final para ele.
 
@@ -113,7 +126,7 @@ e os custos reais estão em conversa na [#464](https://github.com/wisemandenny/h
 <td width="50%"><img src="https://raw.githubusercontent.com/julianoAffonso/hxpad/main/docs/ajuda/img/phone_more_blocks.jpg" alt="More Blocks no HXpad"><br><b>More Blocks, até 16 por preset</b></td></tr>
 </table>
 
-O firmware conta ao HXpad com o que foi montado, e o app mostra só o que existe. O HXpad também instala o arquivo que você montou.
+O firmware conta ao HXpad com o que foi montado, e o app mostra só o que existe.
 
 **[Baixar o HXpad](https://github.com/julianoAffonso/hxpad/releases/latest)** · [Ajuda](https://hxpad.app.br/ajuda/) · [hxpad.app.br](https://hxpad.app.br)
 
@@ -124,7 +137,8 @@ O firmware conta ao HXpad com o que foi montado, e o app mostra só o que existe
 Não há firmware pronto para baixar, nem haverá: ele teria dentro o firmware da Line 6, que só ela pode distribuir. Por
 favor, não compartilhe o arquivo que você montar, aqui nem em outro lugar.
 
-Depois instale pelo HXpad ou pelo Line 6 Updater. Para voltar, instale o arquivo oficial do mesmo jeito.
+Depois instale pelo HXpad ou pelo Line 6 Updater. Pelo HXpad isso já foi feito pela rede e uma vez por cabo num Mac; com o cabo num
+tablet ou celular, ainda não. Para voltar, instale o arquivo oficial do mesmo jeito.
 
 ### Montar no computador
 
