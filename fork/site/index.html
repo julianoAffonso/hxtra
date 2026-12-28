@@ -47,11 +47,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 <input type="file" id="file" accept=".hxf"></section>
 
 <section><h2 data-t="withT"></h2><p class="soft" data-t="withHow"></p>
-<label><input type="checkbox" name="with" value="bassist" checked><span data-t="bassist"></span></label>
 <label><input type="checkbox" name="with" value="costs" checked><span data-t="costs"></span></label>
 <label><input type="checkbox" name="with" value="guard" checked><span data-t="guard"></span></label>
 <label><input type="checkbox" name="with" value="load" checked><span data-t="load"></span></label>
 <label><input type="checkbox" name="with" value="editor" checked><span data-t="editor"></span></label>
+<label><input type="checkbox" name="with" value="bassist" checked><span data-t="bassist"></span></label>
 </section>
 
 <section><h2>NAM A2 Lite</h2>
@@ -74,21 +74,21 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 </main>
 <script>
 "use strict";
-const VERSION = "1.2";        // the release's: tag hxpad-1.2
+const VERSION = "1.3";        // the release's: tag hxpad-1.3
 document.getElementById("version").textContent = VERSION;
 const T = {
  en: {
-  other: "Português", title: "Your guitar plays the bass. Build it here.",
-  intro: 'Choose your file, tick what you want, and take away a firmware made your way. It is built right here in the browser, and your file never leaves this device.<br><br>This is Juliano Affonso\'s version of <a href="https://github.com/wisemandenny/hxtra">HXtra</a>, for the HX Stomp, made to go with <a href="https://hxpad.app.br">HXpad</a>, the editor for Android phones and tablets and for Mac, Windows and Linux computers.',
+  other: "Português", title: "More effects in the same preset",
+  intro: 'HXtra is a firmware made by its community for the Line 6 HX Stomp: it adds features the unit does not come with. This page builds the version made to go with <a href="https://hxpad.app.br">HXpad</a>, the free editor for Android and for computers.<br><br><b>How it works:</b> choose Line 6\'s official file, untick what you don\'t want, and save the firmware that comes out. It is all done here in the browser, and your file never leaves this device.<br><br>HXtra is by <a href="https://github.com/wisemandenny/hxtra">wisemandenny</a> and contributors; this version is by Juliano Affonso.',
   riskT: "Before you start", risk: "Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp. It is not for the HX Stomp XL. Make a backup of your presets first. This project is not affiliated with, endorsed by or supported by Line 6.",
   agree: "I understand, and I use it at my own risk.",
   fileT: "Your firmware file", fileHow: "Choose the official HX Stomp 3.80.0 file (.hxf), from Line 6's downloads page.",
-  withT: "What this version adds", withHow: "Untick what you don't want, and the firmware is built without it. The full set, with three or six snapshots, is the one meant for the maker's HX Stomp. The other combinations were built and checked on a computer only.",
-  bassist: "<b>Bassist.</b> Play the guitar, and a bass voice plays along an octave below.",
-  costs: "<b>Real costs.</b> The DSP limit counts what each block was measured to use, not what it declares.",
-  guard: "<b>Overload Guard.</b> HXtra's, with a refinement made here that HXtra has since taken: helps the unit keep up when a preset goes over 100% DSP.",
-  load: "<b>Real DSP load.</b> The number on the screen is the load now, not a sum of declared figures. Needs the Overload Guard.",
-  editor: "<b>Settings from the app.</b> HXpad, on Android or on a computer, can change HXtra's own settings and read the load and the levels.",
+  withT: "What this version adds", withHow: "Untick what you don't want, and the firmware is built without it. Not sure? Leave everything ticked: that is the set used on the maker's HX Stomp. The other combinations were checked on a computer only.",
+  bassist: "<b>Bassist.</b> A block that turns your guitar into a bass sound, one octave down. It plays one note at a time.",
+  costs: "<b>More room for effects.</b> The limit counts what each block was measured to use, so more of them often fit.",
+  guard: "<b>Overload Guard.</b> Fewer dropouts in the sound when a preset asks for a little more than the processor has. HXtra's, refined here.",
+  load: "<b>See how full it is.</b> A number on the screen shows how hard the processor is working now. Needs the Overload Guard.",
+  editor: "<b>Settings from the app.</b> HXpad can change HXtra's own settings, and shows the load and the levels.",
   namOurs: "This version's: same sound, a little lighter on the DSP", namHxtra: "HXtra's original", namNone: "No NAM. Line 6's Xenomorph Fuzz, whose place it takes, comes back",
   kindT: "Snapshots", three: "Three snapshots, as in Line 6's firmware", six: "Six snapshots (HXtra's More Snapshots)",
   go: "Build the firmware", loading: "Loading the tools (about 15 MB)…", build: "Building. It takes a minute or more; keep this page open.",
@@ -99,17 +99,17 @@ const T = {
   foot: '<a href="https://github.com/julianoAffonso/hxtra">Source code and what this version changes</a> · GPL-3.0 · Line 6, Helix, HX Stomp and HX Edit are trademarks of Yamaha Guitar Group, Inc.'
  },
  pt: {
-  other: "English", title: "Sua guitarra toca o baixo. Monte aqui.",
-  intro: 'Escolha o seu arquivo, marque o que você quer e saia com um firmware do seu jeito. Ele é montado aqui mesmo, no navegador, e o seu arquivo não sai deste aparelho.<br><br>Esta é a versão de Juliano Affonso do <a href="https://github.com/wisemandenny/hxtra">HXtra</a>, para a HX Stomp, feita para andar com o <a href="https://hxpad.app.br">HXpad</a>, o editor para celular e tablet Android e para computadores Mac, Windows e Linux.',
+  other: "English", title: "Mais efeitos no mesmo preset",
+  intro: 'O HXtra é um firmware feito pela comunidade para a Line 6 HX Stomp: ele acrescenta recursos que o aparelho não traz de fábrica. Esta página monta a versão feita para andar com o <a href="https://hxpad.app.br">HXpad</a>, o editor gratuito para Android e computador.<br><br><b>Como funciona:</b> escolha o arquivo oficial da Line 6, desmarque o que não quiser e salve o firmware que sai pronto. Tudo acontece aqui no navegador, e o seu arquivo não sai deste aparelho.<br><br>O HXtra é de <a href="https://github.com/wisemandenny/hxtra">wisemandenny</a> e colaboradores; esta versão é de Juliano Affonso.',
   riskT: "Antes de começar", risk: "Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp. Ela não serve para a HX Stomp XL. Faça antes um backup dos seus presets. Este projeto não é afiliado, endossado nem mantido pela Line 6.",
   agree: "Entendi, e o uso é por minha conta e risco.",
   fileT: "Seu arquivo de firmware", fileHow: "Escolha o arquivo oficial da HX Stomp 3.80.0 (.hxf), da página de downloads da Line 6.",
-  withT: "O que esta versão acrescenta", withHow: "Desmarque o que não quiser, e o firmware é montado sem essa parte. O conjunto completo, com três ou seis snapshots, é o preparado para a HX Stomp do autor. As outras combinações foram montadas e conferidas só no computador.",
-  bassist: "<b>Bassist.</b> Toque a guitarra, e uma voz de baixo toca junto, uma oitava abaixo.",
-  costs: "<b>Custos reais.</b> O limite de DSP conta o uso medido de cada bloco, não o que ele declara.",
-  guard: "<b>Overload Guard.</b> É do HXtra, com um refinamento feito aqui que o HXtra já aceitou: ajuda o aparelho a dar conta quando um preset passa de 100% de DSP.",
-  load: "<b>Carga real do DSP.</b> O número na tela é a carga do momento, não uma soma de valores declarados. Precisa do Overload Guard.",
-  editor: "<b>Ajustes pelo app.</b> O HXpad, no Android ou no computador, pode mudar os ajustes do próprio HXtra e ler a carga e os níveis.",
+  withT: "O que esta versão acrescenta", withHow: "Desmarque o que não quiser, e o firmware é montado sem essa parte. Na dúvida, deixe tudo marcado: é o conjunto usado na HX Stomp do autor. As outras combinações foram conferidas só no computador.",
+  bassist: "<b>Bassist.</b> Um bloco que transforma a guitarra em som de baixo, uma oitava abaixo. Toca uma nota por vez.",
+  costs: "<b>Mais espaço para efeitos.</b> O limite conta o que cada bloco gasta de verdade, medido, e muitas vezes cabem mais.",
+  guard: "<b>Overload Guard.</b> Menos falhas no som quando um preset pede um pouco mais do que o processador tem. É do HXtra, refinado aqui.",
+  load: "<b>Ver quanto já usou.</b> Um número na tela mostra o quanto o processador está trabalhando agora. Precisa do Overload Guard.",
+  editor: "<b>Ajustes pelo app.</b> O HXpad pode mudar os ajustes do próprio HXtra, e mostra a carga e os níveis.",
   namOurs: "O desta versão: mesmo som, um pouco mais leve no DSP", namHxtra: "O original do HXtra", namNone: "Sem NAM. O Xenomorph Fuzz da Line 6, que cede o lugar a ele, volta",
   kindT: "Snapshots", three: "Três snapshots, como no firmware da Line 6", six: "Seis snapshots (More Snapshots do HXtra)",
   go: "Montar o firmware", loading: "Carregando as ferramentas (cerca de 15 MB)…", build: "Montando. Leva um minuto ou mais; deixe esta página aberta.",

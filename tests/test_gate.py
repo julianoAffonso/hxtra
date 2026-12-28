@@ -540,8 +540,8 @@ def test_after_the_metronome_and_before_the_gr_knobs():
 
 
 GATE_BUILT_MD5 = {
-    'HX_FX_GATE': '4844c2bded1c82c07f9b0c231588c0c3',
-    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': 'acb06c966d3f1221372d275f61ef0190',      # every DSP and model step, and an Entry 0 renamer
+    'HX_FX_GATE': '7ea1c10bec7854cf08fdf94396f949f2',
+    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': '22fa457a3a15c6ba17ce031cab7c5116',      # every DSP and model step, and an Entry 0 renamer
 }
 
 

@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> &nbsp;|&nbsp; <a href="README.pt-BR.md"><b>Leia em português</b></a></p>
 
-<p align="center"><img src="fork/banner-en.svg" alt="HXtra + HXpad. Your guitar plays the bass. With room to spare." width="100%"></p>
+<p align="center"><img src="fork/banner-en.svg" alt="HXtra + HXpad. More effects in the same preset." width="100%"></p>
 
 <p align="center">
 <a href="https://julianoaffonso.github.io/hxtra/?lang=en"><img src="https://img.shields.io/badge/Build_it-in_your_browser-D0BCFF?style=for-the-badge&labelColor=1B1530" alt="Build it in your browser"></a>
@@ -8,23 +8,28 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Original-project-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Original project"></a>
 </p>
 
-**[Version 1.2](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.2)**, on HX Stomp firmware 3.80.0.
+**[Version 1.3](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.3)**, on HX Stomp firmware 3.80.0.
 
-## Your guitar plays the bass. With room to spare.
+## More effects in the same preset
 
-The HX Stomp fits in a backpack. What it can do just grew.
+HXtra is a firmware made by its community for the Line 6 HX Stomp: it adds features the unit does not come with. This is the version made
+to go with **[HXpad](https://github.com/julianoAffonso/hxpad)**, the free editor for Android phones and tablets and for computers.
 
-- **No bass player?** Play your guitar, and the **Bassist** block plays a bass voice one octave below.
-- **"No room for another block."** Often there is. The limit now counts what each block really uses, not what it declares.
-- **No guessing.** The screen shows the load the DSP is under right now.
-- **Set it up on a big screen.** With **[HXpad](https://github.com/julianoAffonso/hxpad)**, the free editor, you change it all from an Android
-  phone or tablet, or a Mac, Windows or Linux computer (Windows and Linux have not been tried with a unit yet).
+What it adds to HXtra:
 
-This is Juliano Affonso's version of **[HXtra](https://github.com/wisemandenny/hxtra)**, the custom firmware for the Line 6 HX Stomp created by
-[wisemandenny](https://github.com/wisemandenny/hxtra) and its contributors. You build yours [in the browser](https://julianoaffonso.github.io/hxtra/?lang=en),
-from Line 6's official file, which never leaves your device.
+- **More room for effects.** The unit often says there is no room while there still is. Here the limit counts what each block was
+  measured to use, so more presets fit what you want in them.
+- **You see how full it is.** A number on the screen shows how hard the processor is working right now.
+- **Everything from the app.** HXtra's own settings, which could only be changed on the unit, can be changed in HXpad too.
+- **A bass sound from your guitar.** The **Bassist** block turns what you play into a bass, one octave down: good for recording a bass
+  line, or practising one, without owning a bass.
 
-**New to HXtra? Start with [the original project](https://github.com/wisemandenny/hxtra)**, for the demos and the full list of its features. HXpad works with it, with this version and with Line 6's own firmware.
+You build your firmware [in the browser](https://julianoaffonso.github.io/hxtra/?lang=en), in a few minutes, from Line 6's official file. The
+file never leaves your device. To go back to Line 6's firmware, install that same file.
+
+HXtra was created by [wisemandenny](https://github.com/wisemandenny/hxtra) and its contributors; this version is Juliano Affonso's.
+**New to HXtra? See [the original project](https://github.com/wisemandenny/hxtra)** for the demos and the full list of its features. HXpad works
+with it, with this version and with Line 6's own firmware. On Windows and Linux, HXpad has not been tried with a unit yet.
 
 > [!WARNING]
 > Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp, its
@@ -35,17 +40,6 @@ from Line 6's official file, which never leaves your device.
 ## Only in this version
 
 HXtra does not have these today. Where a pull request is open, it may get them one day.
-
-### Bassist: your guitar plays the bass
-
-A new block, under Pitch/Synth. You play the guitar and it plays a bass voice one octave below, one note at a time: it follows single notes and
-mostly the root of a chord. Fast strumming can make it miss notes.
-
-- **Voice** chooses among five characters: Precision, Jazz, Hofner, Acoustic and Moog.
-- **Tone**, **Body** and **Range** shape it, and **Level** sets its volume.
-- It takes about 6% of the DSP, so there is room for an amp and effects beside it.
-
-*Offered to HXtra, waiting for an answer: [#493](https://github.com/wisemandenny/hxtra/issues/493).*
 
 ### Real costs: the DSP limit counts what a block really uses
 
@@ -61,6 +55,17 @@ firmware opens still opens here.
 The number in the corner of the screen shows the load the DSP is under now, in per cent, instead of a sum of declared figures.
 
 *Offered to HXtra, waiting for an answer: [#508](https://github.com/wisemandenny/hxtra/pull/508).*
+
+### Bassist: a bass sound from your guitar
+
+A new block, under Pitch/Synth. You play the guitar and it plays a bass voice one octave below, one note at a time: it follows single notes and
+mostly the root of a chord. Fast strumming can make it miss notes.
+
+- **Voice** chooses among five characters: Precision, Jazz, Hofner, Acoustic and Moog.
+- **Tone**, **Body** and **Range** shape it, and **Level** sets its volume.
+- It takes about 6% of the DSP, so there is room for an amp and effects beside it.
+
+*Offered to HXtra, waiting for an answer: [#493](https://github.com/wisemandenny/hxtra/issues/493).*
 
 ### HXtra's settings changed from the app
 
@@ -102,7 +107,9 @@ These are in HXtra's development branch and not yet in one of its releases. You 
 - **Overload Guard:** fewer dropouts when a preset goes just past 100% DSP ([#487](https://github.com/wisemandenny/hxtra/pull/487)).
 - **Fewer freezes that need the power cut,** by [kazt81](https://github.com/kazt81): a preset chosen over USB soon after start-up no
   longer freezes the unit ([#510](https://github.com/wisemandenny/hxtra/pull/510)), and most faults now restart it
-  ([#511](https://github.com/wisemandenny/hxtra/pull/511)).
+  ([#511](https://github.com/wisemandenny/hxtra/pull/511)). And with no room left for a USB notice, the unit keeps the event
+  for later instead of failing: a fix by HXtra's author, not in the development branch yet
+  ([#530](https://github.com/wisemandenny/hxtra/pull/530)).
 - **Edit Keep:** added knobs keep their values when an editor writes a whole preset ([#450](https://github.com/wisemandenny/hxtra/pull/450),
   [#506](https://github.com/wisemandenny/hxtra/pull/506)).
 - **FX Loop gate and Input Sidechain:** their DSP cost and knobs, measured on a unit ([#448](https://github.com/wisemandenny/hxtra/pull/448)).
