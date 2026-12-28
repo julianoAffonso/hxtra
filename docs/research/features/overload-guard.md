@@ -128,6 +128,8 @@ On an HX Stomp XL [verified on unit, 2026-12-25, RAM run]: the M4 side above wit
 - Back on a light preset: no notice, and PAGE still turned the footswitch mode in the Play view and the Menu's page.
 - Not checked: the sound, and the count in frame word 252, which that build could not show.
 
+Again on 2026-12-28 [verified on unit, RAM run], with next 381bb263 merged in, so with #487's DSP side, the same 4 scripts: the same 40 checks passed, none failed. The notice came up 0.6–0.7 s and 1.1–1.2 s after the write was sent and stayed 1.97–2.14 s. The 10 writes made while over 100% returned in 2.52–2.58 s, never more than 1.13 s between answers.
+
 ## On a unit [2026-12-19 and 20, HX Stomp, RAM run]
 
 These runs are of #442's code, which gave every block the bucket asked for away.
