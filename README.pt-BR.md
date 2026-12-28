@@ -99,7 +99,7 @@ Um IR gravado no primeiro minuto depois de ligar podia parar o aparelho, porque 
 meio dos dados do IR. O firmware da Line 6 tem o mesmo código, sem o reinício que traz o aparelho de volta. Agora cada mensagem sai
 inteira. Sem a correção, cerca de uma partida em cada três falhava nesse teste no aparelho do autor; com ela, nenhuma de 14.
 
-*Em análise no HXtra: [#PRNUM](https://github.com/wisemandenny/hxtra/pull/PRNUM).*
+*Em análise no HXtra: [#531](https://github.com/wisemandenny/hxtra/pull/531).*
 
 ### Uma correção nos gates
 

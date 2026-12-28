@@ -99,7 +99,7 @@ An IR stored in the first minute after start-up could stop the unit, because ano
 middle of the IR's data. Line 6's firmware has the same code, with no restart to bring it back. Now each message goes
 out whole. Without the fix, about one start in three failed that test on the maker's unit; with it, none of 14 did.
 
-*In review at HXtra: [#PRNUM](https://github.com/wisemandenny/hxtra/pull/PRNUM).*
+*In review at HXtra: [#531](https://github.com/wisemandenny/hxtra/pull/531).*
 
 ### A fix in the gates
 
