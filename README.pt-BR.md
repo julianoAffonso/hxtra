@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md"><b>Read in English</b></a> &nbsp;|&nbsp; <b>Português</b></p>
 
-<p align="center"><img src="fork/banner-pt.svg" alt="HXtra + HXpad. Firmware para a HX Stomp, para editar no Android ou no computador." width="100%"></p>
+<p align="center"><img src="fork/banner-pt.svg" alt="HXtra + HXpad. Sua guitarra toca o baixo. E ainda sobra espaço." width="100%"></p>
 
 <p align="center">
 <a href="https://julianoaffonso.github.io/hxtra/?lang=pt"><img src="https://img.shields.io/badge/Monte-no_navegador-D0BCFF?style=for-the-badge&labelColor=1B1530" alt="Monte no navegador"></a>
@@ -10,12 +10,19 @@
 
 **[Versão 1.2](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.2)**, sobre o firmware 3.80.0 da HX Stomp.
 
-Esta é a versão de Juliano Affonso do **[HXtra](https://github.com/wisemandenny/hxtra)**, o firmware customizado para a Line 6 HX Stomp criado por
-[wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores. Ela anda junto com o **[HXpad](https://github.com/julianoAffonso/hxpad)**,
-o editor gratuito da HX Stomp: você edita num celular ou tablet Android, ou num computador Mac, Windows ou Linux (Windows e Linux ainda não foram testados com um aparelho).
+## Sua guitarra toca o baixo. E ainda sobra espaço.
 
-Por cima do HXtra, esta versão deixa você tocar baixo com a guitarra, faz caber mais blocos num preset contando o que cada um usa
-de verdade, mostra a carga real do DSP e deixa o HXpad mudar os ajustes do HXtra, as cores dos snapshots e as linhas.
+A HX Stomp cabe na mochila. O que ela consegue fazer cresceu.
+
+- **Falta baixista?** Toque a guitarra, e o bloco **Bassist** toca uma voz de baixo uma oitava abaixo.
+- **"Não cabe mais nada."** Cabe, muitas vezes. O limite passa a contar o que cada bloco usa de verdade, e não o que ele declara.
+- **Sem adivinhar.** A tela mostra a carga em que o DSP está agora.
+- **Ajuste na tela grande.** Com o **[HXpad](https://github.com/julianoAffonso/hxpad)**, o editor gratuito, você muda tudo de um celular ou
+  tablet Android, ou de um computador Mac, Windows ou Linux (Windows e Linux ainda não foram testados com um aparelho).
+
+Esta é a versão de Juliano Affonso do **[HXtra](https://github.com/wisemandenny/hxtra)**, o firmware customizado para a Line 6 HX Stomp criado por
+[wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores. Você monta o seu [no navegador](https://julianoaffonso.github.io/hxtra/?lang=pt),
+a partir do arquivo oficial da Line 6, e ele não sai do seu aparelho.
 
 **Não conhece o HXtra? Comece pelo [projeto original](https://github.com/wisemandenny/hxtra)**, com as demonstrações e a lista completa dos recursos dele. O HXpad funciona com ele, com esta versão e com o firmware da própria Line 6.
 
