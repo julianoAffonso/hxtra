@@ -182,6 +182,18 @@ Acrescente `--six` para ter seis snapshots, `--nam hxtra` para o NAM do próprio
 
 ## Créditos e licença
 
-O HXtra é de [wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores; a maior parte do que está aqui é trabalho deles. Obrigado a [kazt81](https://github.com/kazt81) pelos testes e
-medições. Licença [GPL-3.0](LICENSE); o material de terceiros está no [NOTICE](NOTICE). Line 6, Helix, HX Stomp e HX Edit são marcas da
+Esta versão se apoia no trabalho de outras pessoas. Obrigado a todas elas.
+
+- **[Denny Wiseman (wisemandenny)](https://github.com/wisemandenny)**, que faz o [HXtra](https://github.com/wisemandenny/hxtra). A maior parte do que está aqui é trabalho desse projeto.
+- **[Derek Bui (nocaseguy)](https://github.com/nocaseguy)**, pelo [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite), em que o HXtra se baseia: o bloco NAM A2 Lite, o montador e o
+  simulador, o carregador da RAM e a página que monta o firmware.
+- **[Kazuki Terada (kazt81)](https://github.com/kazt81)**, pelos recursos e correções levados ao HXtra e pelos testes e medições num aparelho de verdade em que esta versão se apoia.
+- **Quem mais contribuiu com o HXtra:** [Shawn Cothran](https://github.com/shawncothran), [muetze](https://github.com/muetze-online), [NorthernAudio](https://github.com/NorthernAudio), [rockycpa](https://github.com/rockycpa), [Jerry Chuang](https://github.com/jerry20091103),
+  [Victor Louvisse Lamanna](https://github.com/victorlouvisse), [Suddl3](https://github.com/Suddl3), [Sthub](https://github.com/sthubb) e [Alo81](https://github.com/Alo81).
+- **[scottlynn73](https://github.com/scottlynn73)**, pelo [HX Effects NAM Lite](https://github.com/scottlynn73/hx-effects-nam-lite), em que o suporte ao HX Effects se baseia.
+- **[Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler)**, de Steven Atkinson, e **[TONE3000](https://www.tone3000.com)**, a equipe e os músicos que compartilham suas capturas lá.
+- **[ghidra-sharc](https://github.com/roblg/ghidra-sharc)**, de onde vêm as tabelas de instruções SHARC do montador, e **[HelixHelp](https://helixhelp.com/)**, de Jason Shimmy, pelo
+  equipamento real de cada modelo.
+
+Licença [GPL-3.0](LICENSE); o material de terceiros está no [NOTICE](NOTICE). Line 6, Helix, HX Stomp e HX Edit são marcas da
 Yamaha Guitar Group, Inc. Os nomes das vozes do Bassist descrevem o som que inspirou cada uma; os donos deles não participam deste projeto.
