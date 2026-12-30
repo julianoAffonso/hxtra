@@ -27,7 +27,7 @@
 - **As luzes dos footswitches ficam certas**, com a correção de kazt81, ligada por padrão.
 - Depois de ligar, o primeiro preset com o Bassist leva cerca de 0,4 s para começar a soar (na 1.3, cerca de 0,34 s), contados num simulador.
 - A montagem da 1.4 com tudo marcado rodou na HX Stomp do autor, da memória: 12 partidas a frio com todos os presets selecionados no primeiro
-  minuto, e cerca de 180.000 pedidos de estado, sem nenhum erro.
+  minuto, e cerca de 180.000 pedidos de estado, sem nenhum erro. Agora está instalada nela, e os presets, IRs e ajustes continuaram iguais.
 - Para quem usa scripts: o `build.py` avisa quando o Distortion Mix é montado sem os custos reais, e o `hx_ctl` e o `hx_devtest` têm pequenas
   correções.
 

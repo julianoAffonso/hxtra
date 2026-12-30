@@ -26,7 +26,7 @@
 - **Footswitch lights stay right**, with kazt81's fix, on by default.
 - After power-up, the first preset with the Bassist takes about 0.4 s to start sounding (1.3: about 0.34 s), as counted in a simulator.
 - The 1.4 build with every box ticked ran on the maker's HX Stomp from memory: 12 cold starts with every preset selected in the first minute,
-  and about 180,000 status requests, with no error.
+  and about 180,000 status requests, with no error. It is now installed there, and the presets, IRs and settings stayed the same.
 - For those who script: `build.py` warns when Distortion Mix is built without Real costs, and `hx_ctl` and `hx_devtest` have small fixes.
 
 ## More effects in the same preset
