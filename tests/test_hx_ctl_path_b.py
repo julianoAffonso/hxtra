@@ -38,3 +38,15 @@ def test_split_and_join_make_way_for_a_block_outside_them(pos, split, join):
     sec[0][22][19][20][17][13] = 5
     put(sec, 1, pos)
     assert ends(sec) == ((True, split), (True, join))
+
+
+@pytest.mark.parametrize("routing", (0x12, 0x13, 0x24))
+def test_a_split_or_join_down_and_the_more_blocks_flag_stay(routing):
+    """Low nibble: stock's routing, 2..4 a split or join down. High nibble: More Blocks' serial or tail flag."""
+    sec = preset()
+    put(sec, 1, 2)
+    sec[0][21] = routing
+    put(sec, 0, 1)
+    assert sec[0][21] == routing
+    put(sec, 0, 1, clear_path_b=True)
+    assert sec[0][21] == routing & 0xf0
