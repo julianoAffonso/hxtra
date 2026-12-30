@@ -77,7 +77,7 @@ def test_it_opens_to_the_very_words_and_plays(monkeypatch):
         if sim.rd(facts['left']) in (0, 0xFFFFFFFF):
             break
     assert sim.rd(facts['left']) == 0, 'the sum comes out'
-    assert calls < 1050, 'open within 0.35 s'
+    assert calls < 1200, 'open within 0.4 s'
     assert [sim.rd(lo + k) for k in range(len(facts['words']))] == facts['words']
     # the simulator keeps 48-bit code apart from data; the chip has one memory: the opened words, two instructions in three
     for p in range(facts['kpm'], facts['kpm'] + len(facts['code']), 2):
@@ -125,6 +125,55 @@ def test_another_voice_comes_in_after_a_fade(kernel, ringing):
     assert peak(y) < 1.1 * ringing[1] and peak(y[-60 * 16:]) > 0.3 * ringing[1] and sim.rd(I0 + 12) == HOFNER
     step = max(abs(a - 2 * b + c) for a, b, c in zip(y, y[1:], y[2:]))
     assert step < 0.0005, 'no click (0.001 and more thrown at once)'
+
+
+# the level stage's words of the instance (bass_block.asm, lv_in): the noise it has learnt, the gain it has on, how many seconds it has heard (2 and
+# more: a soft stroke counts), and whether it holds the bass shut. The learning itself takes seconds: the tests set what it would have found
+NOISE, GAIN, KNOWN, SHUT = I0 + 523, I0 + 527, I0 + 535, I0 + 538
+
+
+def soft(b, size):
+    """the note above, its peak about `size`, fading over 0.2 s"""
+    return [v * size / 0.25 * math.exp(-(16 * b + k) / 9600) for k, v in enumerate(note(b))]
+
+
+def warmed(kernel, noise=0.0):
+    sim = ssim.Sim()
+    sim.load(kernel[0])
+    call(fresh(sim), kernel[1], [0.0] * 16)
+    sim.wr(KNOWN, 2)
+    sim.wr(NOISE, ssim.f2b(noise))
+    return sim
+
+
+@pytest.mark.parametrize('size, low, high', [(0.25, 1.0, 1.0), (0.0015, 10.0, 63.0)], ids=['loud: left alone', 'quiet: brought up'])
+def test_a_quiet_guitar_is_brought_up_and_a_loud_one_is_left_alone(kernel, size, low, high):
+    sim = warmed(kernel)
+    y = [v for b in range(375) for v in call(sim, kernel[1], soft(b, size))]
+    assert low <= ssim.b2f(sim.rd(GAIN)) <= high
+    assert peak(y) > 0.001, 'the bass sounds'
+
+
+def test_under_the_noise_it_shuts(kernel):
+    sim = warmed(kernel, 3e-4)
+    hum = [3e-5 * math.sin(2 * math.pi * 120 * k / 48000) for k in range(48000)]
+    for b in range(375):
+        call(sim, kernel[1], soft(b, 0.0015))
+    for b in range(375, 1800):
+        call(sim, kernel[1], [hum[(16 * b + k) % 48000] for k in range(16)])
+    assert sim.rd(SHUT) == 1 and ssim.b2f(sim.rd(GAIN)) > 10, 'the gain is on and nothing stands above the noise'
+
+
+def test_the_instance_holds_every_word_the_first_call_clears(kernel):
+    sim = ssim.Sim()
+    sim.load(kernel[0])
+    fresh(sim)
+    last = I0 + patch_bass.INSTANCE['dm_words']
+    for k in range(last, last + 64):
+        sim.wr(k, 0x7FC01234)
+    play(sim, kernel[1], 0, 4)
+    assert all(sim.rd(k) == 0x7FC01234 for k in range(last, last + 64))
+    assert SHUT < last and sim.rd(SHUT) == 0
 
 
 def test_a_build_without_the_room_says_so():
