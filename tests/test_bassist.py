@@ -127,9 +127,9 @@ def test_another_voice_comes_in_after_a_fade(kernel, ringing):
     assert step < 0.0005, 'no click (0.001 and more thrown at once)'
 
 
-# the level stage's words of the instance (bass_block.asm, lv_in): the noise it has learnt, the gain it has on, how many seconds it has heard (2 and
-# more: a soft stroke counts), and whether it holds the bass shut. The learning itself takes seconds: the tests set what it would have found
-NOISE, GAIN, KNOWN, SHUT = I0 + 523, I0 + 527, I0 + 535, I0 + 538
+# the level stage's words of the instance (bass_block.asm, lv_in): the noise it has learnt, the recent stroke peak, the gain it has on, how many
+# seconds it has heard (2 and more: a soft stroke counts), and whether it holds the bass shut. The learning itself takes seconds: the tests set it
+NOISE, PEAK, GAIN, KNOWN, SHUT = I0 + 523, I0 + 524, I0 + 525, I0 + 537, I0 + 539
 
 
 def soft(b, size):
@@ -146,12 +146,54 @@ def warmed(kernel, noise=0.0):
     return sim
 
 
-@pytest.mark.parametrize('size, low, high', [(0.25, 1.0, 1.0), (0.0015, 10.0, 63.0)], ids=['loud: left alone', 'quiet: brought up'])
+@pytest.mark.parametrize('size, low, high', [(0.25, 1.0, 1.0), (0.0015, 3.0, 32.0)], ids=['loud: left alone', 'quiet: brought up'])
 def test_a_quiet_guitar_is_brought_up_and_a_loud_one_is_left_alone(kernel, size, low, high):
     sim = warmed(kernel)
     y = [v for b in range(375) for v in call(sim, kernel[1], soft(b, size))]
     assert low <= ssim.b2f(sim.rd(GAIN)) <= high
     assert peak(y) > 0.001, 'the bass sounds'
+
+
+class Stage:
+    """the level stage alone, as the kernel's step calls it: a sample at 6 kHz in, the same sample with its gain out"""
+
+    def __init__(self):
+        text = open(os.path.join(BLOCK, 'bass_block.asm')).read().replace('BS_DM_BASE', '0xC0000').replace('BS_PM_BASE', '0x8C200')
+        secs, sym = sasm.assemble(text, 'bass_block.asm')
+        self.sim, self.entry = ssim.Sim(), sym['LV_IN']
+        self.sim.load(secs)
+        for k in range(patch_bass.INSTANCE['dm_words']):
+            self.sim.wr(I0 + k, 0)
+        for reg, value in ((0x10, I0), (0x12, I0 + 128), (0x18, sym['BS_POOL'] + 32), (0x2C, 1), (0x24, 1)):
+            self.sim.set(reg, value)
+        self.n = 0
+
+    def strokes(self, size, seconds):
+        """a 100 Hz note struck every 0.25 s, its peak `size`: -> the largest sample out over the last half second, and the gain then"""
+        out, steps = [], int(seconds * 6000)
+        for k in range(steps):
+            x = size * math.exp(-(self.n % 1500) / 600) * math.sin(2 * math.pi * 100 * self.n / 6000)
+            self.sim.wr(I0 + 131, ssim.f2b(x))
+            self.sim.call(self.entry, limit=5000)
+            self.n += 1
+            if k >= steps - 3000:
+                out.append(abs(ssim.b2f(self.sim.rd(I0 + 131))))
+        return max(out), ssim.b2f(self.sim.rd(GAIN))
+
+
+def test_softer_in_is_softer_out_and_never_mute_in_any_order():
+    stage, heard = Stage(), {}
+    stage.strokes(0.05, 3.0)                            # loud first: the stage has known louder than all that follows
+    for size in (0.05, 0.01, 0.0025, 0.000625):
+        out, gain = stage.strokes(size, 2.0)            # judged from 1.5 s on
+        heard[size] = out, gain
+    out = [heard[s][0] for s in (0.05, 0.01, 0.0025, 0.000625)]
+    assert out == sorted(out, reverse=True) and heard[0.05][1] == 1.0
+    for size, (o, gain) in heard.items():
+        seen = size if size >= 0.0145 else 0.0145 * (size / 0.0145) ** 0.3
+        assert abs(20 * math.log10(o / seen)) < 3.0, (size, gain)
+    again, _ = stage.strokes(0.0025, 2.0)               # and upwards: the same as on the way down
+    assert abs(20 * math.log10(again / heard[0.0025][0])) < 1.0
 
 
 def test_under_the_noise_it_shuts(kernel):
@@ -161,7 +203,7 @@ def test_under_the_noise_it_shuts(kernel):
         call(sim, kernel[1], soft(b, 0.0015))
     for b in range(375, 1800):
         call(sim, kernel[1], [hum[(16 * b + k) % 48000] for k in range(16)])
-    assert sim.rd(SHUT) == 1 and ssim.b2f(sim.rd(GAIN)) > 10, 'the gain is on and nothing stands above the noise'
+    assert sim.rd(SHUT) == 1 and ssim.b2f(sim.rd(GAIN)) > 3, 'the gain is on and nothing stands above the noise'
 
 
 def test_the_instance_holds_every_word_the_first_call_clears(kernel):
