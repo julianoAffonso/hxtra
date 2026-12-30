@@ -29,7 +29,7 @@ var STOCK_MD5 = {
   "329e3a26d60d3de1988b6785fa833ee1": "HX_Stomp_XL",
 };
 var BUILT_MD5 = {
-  "HX_Stomp": "1e337a36230c65112cfd10a20dfcd104",
+  "HX_Stomp": "187f31c923f38805d51ed0a65ad0ce8f",
 };
 
 // build.py's KERNEL, STEPS and E3_MAX (tests/test_web_build.py keeps them equal): the kernel
@@ -154,6 +154,7 @@ var SOURCES = [
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
   "src/m4/gr.s",
+  "src/m4/hang_guard.s",
   "src/m4/hold_blink.inc",
   "src/m4/hold_time.inc",
   "src/m4/io_meter.s",

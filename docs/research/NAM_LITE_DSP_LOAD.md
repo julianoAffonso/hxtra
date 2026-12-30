@@ -323,7 +323,7 @@ most likely the 9 far layers' DMA against the core's memory accesses (nodma: ~3.
 - **Entry 2.** Eight or more zero words in a row get their own section, which the image holds as a
   zero-fill block, and the Mid band's part of EQ_TAB past mid_table() (300 words nothing reads) is
   zero: 1,272 B less with 3 slots, 1,268 B with 2 and with 1 (`block3.ENTRY2_BASE`). Block 3's room
-  is as before, and 137 selections of DSP options that had no NAM slot now fit one; none loses a
+  is as before, and 134 selections of DSP options that had no NAM slot now fit one; none loses a
   slot [verified offline].
 - **dm_words.** With one or two slots the DM ring is layer 4 (d = 41, 3 x 224 words), which needs
   dm_words 0x333; STEPS declared 0x303, the figure for layers 3 and 10 with three slots, so the
