@@ -29,7 +29,7 @@ var STOCK_MD5 = {
   "329e3a26d60d3de1988b6785fa833ee1": "HX_Stomp_XL",
 };
 var BUILT_MD5 = {
-  "HX_Stomp": "a2ccac569934436345a0604a8f083fae",
+  "HX_Stomp": "69d4bdc15614286fd13968ed29e82a1e",
 };
 
 // build.py's KERNEL and E3_MAX (tests/test_web_build.py keeps them equal): the kernel command.
@@ -115,6 +115,7 @@ var SOURCES = [
   "tools/features/tap_color.py",
   "tools/features/tap_command.py",
   "tools/features/tuner.py",
+  "tools/features/usb_guard.py",
   "tools/features/usb_input.py",
   "tools/features/usb_monitor.py",
   "tools/features/volume_off.py",

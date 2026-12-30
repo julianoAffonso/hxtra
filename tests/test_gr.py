@@ -612,8 +612,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': '4deea3d1bcb113b7a432a858b6d431f4',
-    'HX_GR HX_CLICK': 'dff60ed9f40c06bf2ede8bf276f132c6',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': 'c6ddb5a1bf3521c82407c94323135d0c',
+    'HX_GR HX_CLICK': '534d408254ed1c6a9464f2a46a694390',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -631,7 +631,7 @@ def test_gr_build(tmp_path, flags):
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    shown = 'gr, blocks_off, edit_keep, fs_xl_ids, hang_guard, metronome, save_fix, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, edit_keep, fs_xl_ids, hang_guard, save_fix, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
+    shown = 'gr, blocks_off, edit_keep, fs_xl_ids, hang_guard, metronome, save_fix, splash, usb_guard; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, edit_keep, fs_xl_ids, hang_guard, save_fix, splash, usb_guard; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
     assert 'ALL OK' in r.stdout and f'Entry 0: features {shown}\n' in r.stdout
     assert r.stdout.count(': Mtr Position, Mtr Direction, Mtr Size on slots') == len(pc.COMP_MODELS)
     assert hashlib.md5(out.read_bytes()).hexdigest() == GR_BUILT_MD5[flags]
