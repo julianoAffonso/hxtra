@@ -55,6 +55,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 .steps{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:16px;counter-reset:n}
 .steps li{counter-increment:n;color:var(--soft)}.steps li::before{content:counter(n);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--key);color:#1B1530;font-weight:800;margin-bottom:14px}
 .steps b{color:var(--text)}
+.clip{display:block;width:100%;height:auto;aspect-ratio:16/9;margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:20px}
 #build{scroll-margin-top:16px;padding-top:clamp(48px,8vw,88px)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
@@ -77,6 +78,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 <div style="--c:#FFB829"><b class="big">&minus;1 <span data-t="octave"></span></b><h3 data-t="g3T"></h3><p data-t="g3"></p></div>
 <div style="--c:#1FC16B"><b class="big">USB</b><h3 data-t="g4T"></h3><p data-t="g4"></p></div></div>
 <p class="fine" style="margin-left:0" data-t="gainNote"></p></div>
+<div class="block" id="bassist"><h2 data-t="bassT"></h2>
+<p class="fine" style="margin-left:0" data-t="bassP"></p>
+<video class="clip" controls preload="none" playsinline width="1280" height="720" poster="bassist.jpg" src="bassist.mp4"></video>
+<p class="fine" style="margin-left:0" data-t="bassCredit"></p></div>
 <div class="block"><h2 data-t="howT"></h2><ol class="steps"><li data-t="s1"></li><li data-t="s2"></li><li data-t="s3"></li></ol></div>
 </div>
 <main id="build"><h2 style="font-size:clamp(28px,4.6vw,44px);letter-spacing:-.025em;line-height:1.1" data-t="buildT"></h2>
@@ -130,6 +135,8 @@ const T = {
   g3T: "Record a bass line with your guitar", g3: "The Bassist block plays a bass voice under your single notes, with five characters to choose from. One note at a time: it is not for strumming.",
   g4T: "Set it all from the screen", g4: "HXtra's own settings, which used to be changed on the unit only, are in HXpad, on a tablet, a phone or a computer.",
   gainNote: "HXtra brings much more, such as NAM captures and extra blocks: see <a href=\"https://github.com/wisemandenny/hxtra\">the original project</a>, by Denny Wiseman and contributors. This version is by Juliano Affonso.",
+  bassT: "Hear the Bassist", bassP: "The same guitar takes, slow chords and then fast strumming, through the HX Stomp's own octave blocks, a chain of them and the Bassist in its five voices, evened in loudness. Then loud and 18 dB softer, through the Bassist before its latest changes and now, with nothing evened out.",
+  bassCredit: "Guitar in the video: <a href=\"https://zenodo.org/records/3371780\">GuitarSet</a> by Xi, Bittner, Pauwels, Ye and Bello, CC BY 4.0; cut, resampled and processed. The Precision voice was fitted to an old bass recorded by <a href=\"https://freesound.org/people/tim.kahn/packs/2774/\">tim.kahn</a>, CC BY 4.0.",
   howT: "Three steps, and a way back", s1: "<b>Choose Line 6's official file.</b> It stays on your device: this page has no firmware in it and sends nothing.", s2: "<b>Untick what you don't want.</b> The firmware is built here in the browser, in a minute or more, and checked.", s3: "<b>Install it.</b> With HXpad or Line 6 Updater. To go back, install the official file the same way.",
   buildT: "Build your firmware",
   riskT: "Before you start", risk: "Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp. It is not for the HX Stomp XL. Make a backup of your presets first. This project is not affiliated with, endorsed by or supported by Line 6.",
@@ -162,6 +169,8 @@ const T = {
   g3T: "Grave uma linha de baixo com a guitarra", g3: "O bloco Bassist toca uma voz de baixo embaixo das suas notas, com cinco timbres para escolher. Uma nota por vez: não serve para levada de acordes.",
   g4T: "Ajuste tudo pela tela", g4: "Os ajustes do próprio HXtra, que antes só mudavam no aparelho, estão no HXpad, no tablet, no celular ou no computador.",
   gainNote: "O HXtra traz muito mais, como capturas NAM e blocos extras: veja <a href=\"https://github.com/wisemandenny/hxtra\">o projeto original</a>, de Denny Wiseman e colaboradores. Esta versão é de Juliano Affonso.",
+  bassT: "Ouça o Bassist", bassP: "Os mesmos trechos de guitarra, acordes lentos e depois batida rápida, nos blocos de oitava da própria HX Stomp, numa cadeia deles e no Bassist com os seus cinco timbres, com o volume igualado. Depois forte e 18 dB mais fraco, no Bassist de antes das últimas mudanças e no de agora, sem igualar nada.",
+  bassCredit: "Guitarra do vídeo: <a href=\"https://zenodo.org/records/3371780\">GuitarSet</a>, de Xi, Bittner, Pauwels, Ye e Bello, CC BY 4.0; cortada, reamostrada e processada. O timbre Precision foi ajustado com um baixo antigo gravado por <a href=\"https://freesound.org/people/tim.kahn/packs/2774/\">tim.kahn</a>, CC BY 4.0.",
   howT: "Três passos, e um caminho de volta", s1: "<b>Escolha o arquivo oficial da Line 6.</b> Ele fica no seu aparelho: esta página não traz firmware nenhum e não envia nada.", s2: "<b>Desmarque o que não quiser.</b> O firmware é montado aqui no navegador, em um minuto ou mais, e conferido.", s3: "<b>Instale.</b> Pelo HXpad ou pelo Line 6 Updater. Para voltar, instale o arquivo oficial do mesmo jeito.",
   buildT: "Monte o seu firmware",
   riskT: "Antes de começar", risk: "Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp. Ela não serve para a HX Stomp XL. Faça antes um backup dos seus presets. Este projeto não é afiliado, endossado nem mantido pela Line 6.",
