@@ -36,11 +36,11 @@ T_["far"] = [*(far["lo"] - base["lo"]), *(far["dh"] - base["dh"])]; P0 = base
 g = tosharc.Gen()
 g.sym.update(ivoice=("R", "i", 5, 1), region=("F", "i", 6, 1), body=("F", "i", 7, 1), tone=("F", "i", 8, 1), level=("F", "i", 9, 1), on=("R", "i", 10, 1))
 n = g.inst(11, "R", "init kvoice left age re cb cand cnt note loud hc sel nb hp tick five gi moved closed free same near held wait lost go ju gone fr first")
-n = g.inst(n, "F", "kbody ktone kregion vbody two top_ touch:12 bd:3 ce q sl ce2 ev e1 e2 dk dkr ex fl pk ref cur hs f1 f2 r1 n1 n2 u v y hl hpk hy hz j1 j2 s1 s2 o1 o2 cr ci er ei t nw top dbtop lvl gl s55a s55b sq:6 bl:10 pb0:2 pa1:2 pb2:2 pa2:2")
+n = g.inst(n, "F", "kbody ktone kregion vbody two top_ touch:12 bd:3 ce q sl ce2 ev e1 e2 dk dkr ex fl pk ref cur hs f1 f2 r1 n1 n2 u v y hl hpk hy hz j1 j2 s1 s2 o1 o2 cr ci er ei t nw top dbtop lvl gl s55a s55b sq:6 bl:7 die d1 tune pb0:2 pa1:2 pb2:2 pa2:2")
 TMP = n; n = g.inst(n, "F", "raw ar u_ au A shut hold lone jump p f m big x_ y_ zr zi c_ o_ gh mute grown lev w_ d_ a_ b_ arg res al xa xb semi_c same_p r_ s_")
 n = g.inst(n, "R", "stroke up_ b_i q_ h9 lo_i best_ sung rises vt idx nbh"); TEMPS = set(range(TMP, n)); PERSIST = n
 n = g.inst(n, "F", f"y0 oc:12 so:6 lo:{NH} dh:{NH} g:{NH} si:8"); t0 = n; n = g.inst(n, "F", "rin:16 e:8 as_h:8"); TEMPS |= set(range(t0, n))
-n = g.inst(n, "F", f"zr0:{NB} zi0:{NB} zr1:{NB} zi1:{NB} br:{NB} bi:{NB} as_:{NB} w:{NB} db:{NB}"); n = g.inst(n, "R", f"pl:{NB}"); n = g.inst(n, "F", "hist:168 lpg die d1 tune"); WORDS = n
+n = g.inst(n, "F", f"zr0:{NB} zi0:{NB} zr1:{NB} zi1:{NB} br:{NB} bi:{NB} as_:{NB} w:{NB} db:{NB}"); n = g.inst(n, "R", f"pl:{NB}"); n = g.inst(n, "F", "hist:168 lpg"); WORDS = n
 SAVE_AT = WORDS                                                      # the caller's registers, after the words the first call clears
 NT = g.table(0, "F", "PR0:8 PR1:8 PI0:8 PI1:8 CEN:8 DC:10 DS:10 LPC:8 PAL:2 PC2:2"); VT_AT = 0
 nt = g.table(NT, "F", f"FAR:20 VT:{5*STRIDE}")

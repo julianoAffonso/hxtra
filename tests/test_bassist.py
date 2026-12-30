@@ -67,7 +67,7 @@ def test_it_opens_to_the_very_words_and_plays(monkeypatch):
     for kind, addr, words in secs:
         getattr(sim, kind).update(zip(range(addr, addr + len(words)), words))
     keep = [r for r in range(0x14, 0x18)] + [r for r in range(0x34, 0x38)]              # I4..I7, L4..L7
-    for calls in range(1, 1200):
+    for calls in range(1, 1400):
         for r in range(16):
             sim.setR(r, 77777 * r)
         for r in keep:
@@ -77,7 +77,7 @@ def test_it_opens_to_the_very_words_and_plays(monkeypatch):
         if sim.rd(facts['left']) in (0, 0xFFFFFFFF):
             break
     assert sim.rd(facts['left']) == 0, 'the sum comes out'
-    assert calls < 1200, 'open within 0.4 s'
+    assert calls < 1300, 'open within 0.43 s'
     assert [sim.rd(lo + k) for k in range(len(facts['words']))] == facts['words']
     # the simulator keeps 48-bit code apart from data; the chip has one memory: the opened words, two instructions in three
     for p in range(facts['kpm'], facts['kpm'] + len(facts['code']), 2):

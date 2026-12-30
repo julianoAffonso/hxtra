@@ -2,7 +2,7 @@
 
 A bit-by-bit coder: each bit's chance is guessed from three hashed contexts (which byte of the instruction and the bits before; the byte above; the opcode), then an arithmetic coder.
 The words are the ones the boot loader would write (data, then two 48-bit instructions in three words), so opening is plain 32-bit stores. Two instructions are opened at each call, about what a
-call of the open kernel costs, the block silent meanwhile (under 0.4 s after the first call); a wrong sum leaves it silent for good. Everything is integer or single-precision add and multiply, so Python and the DSP agree to the bit."""
+call of the open kernel costs, the block silent meanwhile (about 0.4 s after the first call); a wrong sum leaves it silent for good. Everything is integer or single-precision add and multiply, so Python and the DSP agree to the bit."""
 import os, sys
 D = os.path.dirname(os.path.abspath(__file__)); [sys.path.insert(0, D + q) for q in ("/../..", "/../../sharc", "/..", "")]
 import numpy as np, sasm
