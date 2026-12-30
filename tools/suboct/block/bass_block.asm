@@ -1,6 +1,6 @@
 // The bass block: guitar in, one bass voice an octave down, out. Made by tools/suboct/block/kernel.py from the steps of bass.c; do not edit by hand.
-// Then, by hand: the level stage (lv_in, called by step, and the shut-off it sets) and its 23 words of the instance.
-// Called once per 16 samples with I0 the instance (540 words), I1 the input, I2 the output. Knobs at DM(5..10, I0): voice 0-4, region, body, tone 0-10, level dB, on.
+// Then, by hand: the level stage (lv_in, called by step, and the shut-off it sets) and its 26 words of the instance.
+// Called once per 16 samples with I0 the instance (543 words), I1 the input, I2 the output. Knobs at DM(5..10, I0): voice 0-4, region, body, tone 0-10, level dB, on.
 .section dm BS_DM_BASE
 BS_CON:
     .word 0x3f7c55e1, 0x3f7bcdb1, 0x3f7b293a, 0x3f7a688f, 0x3f798bc6, 0x3f7892f7, 0x3f777e3f, 0x3f764dbc
@@ -110,7 +110,7 @@ CUSTOM_AMP_ENTRY:
     IF NE JUMP bs_go;                    // the first call: every word of ours to 0, then what does not start there
     I4 = I0;
     MODIFY(I4, 11);
-    LCNTR = 529, DO su_z UNTIL LCE;
+    LCNTR = 532, DO su_z UNTIL LCE;
 su_z:   DM(I4, M4) = R0;
 bs_go:
     I1 = I0;
@@ -1387,6 +1387,9 @@ _b1531:  MODIFY(I5, M4);
     R6 = DM(539, I0);
     R6 = PASS R6;
     IF NE R4 = R4 - R4;                   // nothing above the noise: shut
+    R6 = DM(542, I0);
+    R6 = PASS R6;
+    IF NE R4 = R4 - R4;                   // nothing but what stands still: shut
     R6 = DM(6, I2);
     F7 = F6 - F5, R8 = PM(-3, I9);
     COMP(F6, F5), R9 = PM(-4, I9);
@@ -1665,6 +1668,9 @@ _b1546:
     R4 = DM(-29, I2);
     COMP(F4, F6);
     IF GT DM(8, I2) = R5;
+    R4 = DM(542, I0);
+    R4 = PASS R4;
+    IF NE DM(8, I2) = R5;                  // and muted
     R4 = DM(25, I1);
     R6 = DM(11, I2);
     F6 = F6 - F4;
@@ -1928,8 +1934,9 @@ sr_e:   F1 = F1 * F3;
     RTS;
 
 // The level stage (tools/suboct in the study: follow.c). The block is as before down to a recent stroke peak of 0.0145; under it a gain, boost only, that is a
-// smooth function of that peak (softer in is still softer out), and a shut-off under the idle noise. At and above it the gain is exactly 1.
-// The recent peak: of the last two halves of 0.7 s in which something was played, and at once of a louder one.
+// smooth function of that peak (softer in is still softer out, by 0.06 dB a dB), and a shut-off under the idle noise. At and above it the gain is exactly 1.
+// The recent peak: of the last three halves of 0.5 s in which something was played, and at once of a louder one.
+// A struck string jumps, then dies away: what does neither for 180 ms (mains hum, or hum under a knob turned up) is shut and muted when brought up.
 // in: DM(3, I2) the high-passed sample. out: DM(3, I2) with the gain, DM(4, I2) and F4 its size, 539 = 1 when nothing stands above the noise
 lv_in:
     R4 = DM(3, I2);
@@ -2050,6 +2057,25 @@ lv_20:
     DM(531, I0) = R4;
     R8 = DM(517, I0);
     DM(517, I0) = R4;
+    R5 = DM(540, I0);                    // a jump over where the level has stood, or a fall under it: it moves
+    R4 = 0x3fa66666;
+    F4 = F4 * F5;
+    COMP(F8, F4);
+    IF GT JUMP (PC, lv_new);
+    R4 = 0x3f6b851f;
+    F4 = F4 * F5;
+    COMP(F8, F4);
+    IF LT JUMP (PC, lv_new);
+    F5 = MAX(F5, F8);
+    R4 = DM(541, I0);
+    R4 = R4 + 1;
+    JUMP (PC, lv_st);
+lv_new:
+    F5 = PASS F8;
+    R4 = 0;
+lv_st:
+    DM(540, I0) = R5;
+    DM(541, I0) = R4;
     R4 = DM(537, I0);                   // heard: above the noise, and the noise known or far above it
     R5 = 2;
     COMP(R4, R5);
@@ -2071,16 +2097,36 @@ lv_kn:
     F4 = F4 * F5;
     COMP(F8, F4);
     IF LE JUMP (PC, lv_no);
+    R4 = DM(535, I0);
+    R4 = PASS R4;
+    IF NE JUMP (PC, lv_no);
     R4 = 1;                                 // something was played
     DM(535, I0) = R4;
+    R4 = DM(524, I0);                     // from nothing: believed 18 steps of 20 ms later
+    R4 = PASS R4;
+    IF NE JUMP (PC, lv_no);
+    R4 = DM(534, I0);
+    R5 = 7;
+    COMP(R4, R5);
+    IF GE JUMP (PC, lv_no);
+    DM(534, I0) = R5;
 lv_no:
     DM(518, I0) = R8;
     R5 = DM(530, I0);
     F5 = MAX(F5, F8);
+    R4 = DM(541, I0);                      // standing still: not played
+    R6 = 9;
+    COMP(R4, R6);
+    IF LT JUMP (PC, lv_h);
+    R5 = 0;
+    DM(535, I0) = R5;
+lv_h:
     DM(530, I0) = R5;
     R4 = DM(535, I0);
     R6 = DM(524, I0);
     R4 = PASS R4;
+    IF EQ JUMP (PC, lv_r);
+    R6 = PASS R6;                           // from nothing, only once the half is over
     IF EQ JUMP (PC, lv_r);
     F6 = MAX(F6, F5);
     DM(524, I0) = R6;
@@ -2088,15 +2134,17 @@ lv_r:
     R7 = DM(534, I0);
     R7 = R7 + 1;
     DM(534, I0) = R7;
-    R9 = 35;
+    R9 = 25;
     COMP(R7, R9);
     IF LT JUMP (PC, lv_gain);
     R4 = PASS R4;                           // a half over: kept if something was played in it
     IF EQ JUMP (PC, lv_z);
+    R7 = DM(528, I0);                    // the largest of the last three
     R6 = DM(529, I0);
     DM(528, I0) = R6;
     DM(529, I0) = R5;
     F6 = MAX(F6, F5);
+    F6 = MAX(F6, F7);
     DM(524, I0) = R6;
 lv_z:
     R4 = 0;
@@ -2123,7 +2171,7 @@ lv_gain:
     F1 = PASS F7;
     CALL DIV;
     CALL LOG2;
-    R5 = 0x3f333333;
+    R5 = 0x3f70a3d7;
     F0 = F0 * F5;
     CALL EXP2;
     R5 = 0x42000000;
@@ -2171,6 +2219,20 @@ lv_o:
     R6 = 1;
 lv_s:
     DM(539, I0) = R6;
+    R6 = DM(541, I0);                      // standing still and brought up: shut and muted, until it moves (the gain may go back to 1 first)
+    R7 = 9;
+    COMP(R6, R7);
+    R6 = 0;
+    IF LT JUMP (PC, lv_hm);
+    R5 = 0x3f800000;
+    COMP(F4, F5);
+    IF GT JUMP (PC, lv_hy);
+    R6 = DM(542, I0);
+    JUMP (PC, lv_hm);
+lv_hy:
+    R6 = 1;
+lv_hm:
+    DM(542, I0) = R6;
     R5 = DM(3, I2);
     F5 = F5 * F4;
     DM(3, I2) = R5;

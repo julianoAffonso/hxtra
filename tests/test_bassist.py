@@ -129,7 +129,7 @@ def test_another_voice_comes_in_after_a_fade(kernel, ringing):
 
 # the level stage's words of the instance (bass_block.asm, lv_in): the noise it has learnt, the recent stroke peak, the gain it has on, how many
 # seconds it has heard (2 and more: a soft stroke counts), and whether it holds the bass shut. The learning itself takes seconds: the tests set it
-NOISE, PEAK, GAIN, KNOWN, SHUT = I0 + 523, I0 + 524, I0 + 525, I0 + 537, I0 + 539
+NOISE, PEAK, GAIN, KNOWN, SHUT, HUM = I0 + 523, I0 + 524, I0 + 525, I0 + 537, I0 + 539, I0 + 542
 
 
 def soft(b, size):
@@ -137,18 +137,20 @@ def soft(b, size):
     return [v * size / 0.25 * math.exp(-(16 * b + k) / 9600) for k, v in enumerate(note(b))]
 
 
-def warmed(kernel, noise=0.0):
+def warmed(kernel, noise=0.0, stroke=0.0):
+    """stroke: the recent stroke peak, as after some playing (from nothing the first stroke is believed only 0.36 s later)"""
     sim = ssim.Sim()
     sim.load(kernel[0])
     call(fresh(sim), kernel[1], [0.0] * 16)
     sim.wr(KNOWN, 2)
     sim.wr(NOISE, ssim.f2b(noise))
+    sim.wr(PEAK, ssim.f2b(stroke))
     return sim
 
 
 @pytest.mark.parametrize('size, low, high', [(0.25, 1.0, 1.0), (0.0015, 3.0, 32.0)], ids=['loud: left alone', 'quiet: brought up'])
 def test_a_quiet_guitar_is_brought_up_and_a_loud_one_is_left_alone(kernel, size, low, high):
-    sim = warmed(kernel)
+    sim = warmed(kernel, stroke=size)
     y = [v for b in range(375) for v in call(sim, kernel[1], soft(b, size))]
     assert low <= ssim.b2f(sim.rd(GAIN)) <= high
     assert peak(y) > 0.001, 'the bass sounds'
@@ -185,19 +187,37 @@ def test_softer_in_is_softer_out_and_never_mute_in_any_order():
     stage, heard = Stage(), {}
     stage.strokes(0.05, 3.0)                            # loud first: the stage has known louder than all that follows
     for size in (0.05, 0.01, 0.0025, 0.000625):
-        out, gain = stage.strokes(size, 2.0)            # judged from 1.5 s on
+        out, gain = stage.strokes(size, 2.5)            # judged from 2 s on: a softer passage is taken up in 1.5 to 2 s
         heard[size] = out, gain
     out = [heard[s][0] for s in (0.05, 0.01, 0.0025, 0.000625)]
     assert out == sorted(out, reverse=True) and heard[0.05][1] == 1.0
     for size, (o, gain) in heard.items():
-        seen = size if size >= 0.0145 else 0.0145 * (size / 0.0145) ** 0.3
+        seen = size if size >= 0.0145 else 0.0145 * (size / 0.0145) ** 0.06
         assert abs(20 * math.log10(o / seen)) < 3.0, (size, gain)
     again, _ = stage.strokes(0.0025, 2.0)               # and upwards: the same as on the way down
     assert abs(20 * math.log10(again / heard[0.0025][0])) < 1.0
 
 
+@pytest.mark.parametrize('mains', (50, 60))
+def test_hum_after_soft_playing_is_shut_until_something_is_played(mains):
+    stage = Stage()
+    stage.strokes(0.003, 3.0)
+    assert ssim.b2f(stage.sim.rd(GAIN)) > 2 and stage.sim.rd(HUM) == 0, 'a soft player: brought up, and not taken for hum'
+    held = []
+    for k in range(18000):                              # the player stops and the hum stays: 1.6 times as large as their strokes
+        t = stage.n / 6000
+        x = 0.003 * (math.sin(2 * math.pi * mains * t) + 0.5 * math.sin(4 * math.pi * mains * t) + 0.3 * math.sin(6 * math.pi * mains * t))
+        stage.sim.wr(I0 + 131, ssim.f2b(x))
+        stage.sim.call(stage.entry, limit=5000)
+        stage.n += 1
+        held.append(stage.sim.rd(HUM))
+    assert held.index(1) < 0.3 * 6000 and all(held[int(0.3 * 6000):]), 'shut within 300 ms, and stays'
+    stage.strokes(0.003, 1.0)
+    assert stage.sim.rd(HUM) == 0, 'played again'
+
+
 def test_under_the_noise_it_shuts(kernel):
-    sim = warmed(kernel, 3e-4)
+    sim = warmed(kernel, 3e-4, 0.0015)
     hum = [3e-5 * math.sin(2 * math.pi * 120 * k / 48000) for k in range(48000)]
     for b in range(375):
         call(sim, kernel[1], soft(b, 0.0015))
@@ -215,7 +235,7 @@ def test_the_instance_holds_every_word_the_first_call_clears(kernel):
         sim.wr(k, 0x7FC01234)
     play(sim, kernel[1], 0, 4)
     assert all(sim.rd(k) == 0x7FC01234 for k in range(last, last + 64))
-    assert SHUT < last and sim.rd(SHUT) == 0
+    assert HUM < last and sim.rd(SHUT) == 0 and sim.rd(HUM) == 0
 
 
 def test_a_build_without_the_room_says_so():
