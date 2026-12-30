@@ -355,18 +355,8 @@ _b681:
     R5 = PM(-2, I8);
     COMP(R4, R5);
     IF GE JUMP (PC, _b682);
-    I4 = I0;
-    MODIFY(I4, 364);
-    I5 = 0;
-    LCNTR = 8, DO _b683 UNTIL LCE;
     R5 = DM(-21, I3);
-    R6 = I5;
-    R6 = R5 + R6, R7 = I0;
-    R6 = R6 + R7, R4 = DM(-32, I4);
-    I6 = R6;
-    DM(348, I6) = R4;
-    MODIFY(I4, M4);
-_b683:  MODIFY(I5, M4);
+    CALL copy8;
     R4 = PM(-1, I8);
     R4 = R5 + R4;
     DM(-21, I3) = R4;
@@ -596,18 +586,8 @@ _b703:  MODIFY(I5, M4);
     R4 = DM(26, I0);
     R4 = PASS R4;
     IF NE JUMP (PC, _b706);
-    I4 = I0;
-    MODIFY(I4, 364);
-    I5 = 0;
-    LCNTR = 8, DO _b707 UNTIL LCE;
     R5 = DM(24, I0);
-    R6 = I5;
-    R6 = R5 + R6, R7 = I0;
-    R6 = R6 + R7, R4 = DM(-32, I4);
-    I6 = R6;
-    DM(348, I6) = R4;
-    MODIFY(I4, M4);
-_b707:  MODIFY(I5, M4);
+    CALL copy8;
     R4 = PM(-1, I8);
     R4 = R5 + R4, R5 = PM(-2, I8);
     COMP(R4, R5), DM(24, I0) = R4;
@@ -623,6 +603,19 @@ _b706:
     R4 = PM(-7, I8);
     DM(26, I0) = R4;
 _b709:
+    RTS;
+copy8:                                  // the eight levels into the history at slot R5
+    I4 = I0;
+    MODIFY(I4, 364);
+    I5 = 0;
+    LCNTR = 8, DO cp_e UNTIL LCE;
+    R6 = I5;
+    R6 = R5 + R6, R7 = I0;
+    R6 = R6 + R7, R4 = DM(-32, I4);
+    I6 = R6;
+    DM(348, I6) = R4;
+    MODIFY(I4, M4);
+cp_e:  MODIFY(I5, M4);
     RTS;
 turn:
 // the note: voices.turn
