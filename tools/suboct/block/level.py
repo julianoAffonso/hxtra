@@ -18,8 +18,8 @@ def _k(ms):                              # follow.c's K(), in single precision
     return F(1) - np.exp(F(-1000) / (F(ms) * F(6000)))
 
 
-C = dict(inv600=F(1) / F(600), k1=_k(1), k80=_k(80), k5=_k(5), k100=_k(100), cflat=F(2.2), quiet=F(10) * F(0.006), rise=F(1.25), nmax2=F(2) * F(0.006),
-         npk=F(1.6), forget=F(2) * F(1.6), floor=F(1e-4), played=F(1.3), ncap=F(0.02), nrel=F(0.25), p0=F(0.0145), slope=F(1) - F(0.06), gmax=F(32),
+C = dict(inv600=F(1) / F(600), k1=_k(1), k80=_k(80), k5=_k(5), k100=_k(100), cflat=F(2.2), quiet=F(10) * F(0.0004), rise=F(1.25), nmax2=F(2) * F(0.006),
+         npk=F(1.6), forget=F(2) * F(1.6), floor=F(3e-4), played=F(1.3), ncap=F(0.02), nrel=F(0.25), p0=F(0.0145), slope=F(1) - F(0.06), gmax=F(32),
          one=F(1), near=F(1.01), close=F(0.72), tiny=F(3e-5), jump=F(1.3), die=F(1) - F(0.08))
 CODE = r"""
 // The level stage (tools/suboct/block/level.py; follow.c). The block is as before down to a recent stroke peak of 0.0145; under it a gain,

@@ -2122,7 +2122,7 @@ lv_more:
     COMP(F6, F4);
     IF GE JUMP (PC, lv_f);
     R4 = DM(523, I0);
-    R5 = 0x3d75c290;
+    R5 = 0x3b83126e;
     COMP(F4, F5);
     IF GE JUMP (PC, lv_f);
     R9 = 1;
@@ -2208,7 +2208,7 @@ lv_kn:
     F4 = F4 * F5;
     COMP(F8, F4);
     IF LE JUMP (PC, lv_no);
-    R5 = 0x38d1b717;
+    R5 = 0x399d4952;
     COMP(F8, F5);
     IF LE JUMP (PC, lv_no);
     R4 = DM(521, I0);
