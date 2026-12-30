@@ -40,7 +40,7 @@ n = g.inst(n, "F", "kbody ktone kregion vbody two top_ touch:12 bd:3 ce q sl ce2
 TMP = n; n = g.inst(n, "F", "raw ar u_ au A shut hold lone jump p f m big x_ y_ zr zi c_ o_ gh mute grown lev w_ d_ a_ b_ arg res al xa xb semi_c same_p r_ s_")
 n = g.inst(n, "R", "stroke up_ b_i q_ h9 lo_i best_ sung rises vt idx nbh"); TEMPS = set(range(TMP, n)); PERSIST = n
 n = g.inst(n, "F", f"y0 oc:12 so:6 lo:{NH} dh:{NH} g:{NH} si:8"); t0 = n; n = g.inst(n, "F", "rin:16 e:8 as_h:8"); TEMPS |= set(range(t0, n))
-n = g.inst(n, "F", f"zr0:{NB} zi0:{NB} zr1:{NB} zi1:{NB} br:{NB} bi:{NB} as_:{NB} w:{NB} db:{NB}"); n = g.inst(n, "R", f"pl:{NB}"); n = g.inst(n, "F", "hist:168 lpg die d1"); WORDS = n
+n = g.inst(n, "F", f"zr0:{NB} zi0:{NB} zr1:{NB} zi1:{NB} br:{NB} bi:{NB} as_:{NB} w:{NB} db:{NB}"); n = g.inst(n, "R", f"pl:{NB}"); n = g.inst(n, "F", "hist:168 lpg die d1 tune"); WORDS = n
 SAVE_AT = WORDS                                                      # the caller's registers, after the words the first call clears
 NT = g.table(0, "F", "PR0:8 PR1:8 PI0:8 PI1:8 CEN:8 DC:10 DS:10 LPC:8 PAL:2 PC2:2"); VT_AT = 0
 nt = g.table(NT, "F", f"FAR:20 VT:{5*STRIDE}")
@@ -208,15 +208,23 @@ if moved == 0 and free == 0:
         if near >= 30: free = 1
         if closed == 1: shut = 1.0
 if go > 0:
+    if go > 18: shut = 1.0
     go = go - 1
-    if go == 0: t = nw
+    if go == 0:
+        t = nw
+        if vt != 4: t = flt(fix(p - tune)) + tune
 elif moved == 0:
     if re >= 150 and same > (120 if p > 14.5 else 24) or re >= 540:
         moved = 1; wait = 0; held = 0; lost = 0; top = -99.0
-        if d_ >= 0.6: nw = p; go = 18; ju = 18
+        if d_ >= 0.6:
+            nw = p; go = 18; ju = 18
+            if vt != 4 and closed == 0: go = 72
 elif d_ < 0.6:
-    if held < 600: t = t + (p - t) * 0.004
-    elif same > 0: t = t + (p - t) * 0.0008
+    if vt == 4:
+        if held < 600: t = t + (p - t) * 0.004
+        elif same > 0: t = t + (p - t) * 0.0008
+    elif held == 600 and same > 0:
+        x_ = p - tune; tune = tune + (x_ - flt(fix(x_))) * 0.5
     wait = 0; lost = 0; held = held + 1; top = max(top, lev)
 else:
     if wait == 0 or abs(p - nw) > 0.5: nw = p; wait = 0
@@ -229,7 +237,7 @@ else:
                 if grown > 2.0 and lev > top - 6.0: best_ = 1
             elif (sung == 0 or grown > 2.0) and lev > top - 12.0: best_ = 1
         d_ = nw - t
-        if best_ == 1 and min(abs(d_ - 12.0), abs(d_ - 19.0)) > 0.8: held = 0; lost = 0; top = -99.0; go = 18; ju = 18; wait = 0
+        if best_ == 1 and min(abs(d_ - 12.0), abs(d_ - 19.0)) > 0.8: held = 0; lost = 0; top = -99.0; ju = 18; wait = 0; go = 66 if vt != 4 else 18
 if ju > 0: jump = 1.0; ju = ju - 1
 if re < 100000000: re = re + 1
 """,
@@ -283,7 +291,7 @@ for k in range(10):
     p = DC[k]; s_ = DS[k]; y_ = y_ + (a_ * p - b_ * s_ + two * (c_ * p - d_ * s_)) * g[k]
     x_ = a_ * cr - b_ * ci; b_ = a_ * ci + b_ * cr; a_ = x_; x_ = c_ * er - d_ * ei; d_ = c_ * ei + d_ * er; c_ = x_
 """
-BEGIN = "if init == 0:\n" + "".join(f"    {n} = {v}\n" for n, v in INITV.items()) + """    t = nw = 10.350006; top = dbtop = hpk = -99.0; hy = 1.0; cr = 1.0; er = 1.0; kvoice = ivoice; ktone = tone; kbody = body
+BEGIN = "if init == 0:\n" + "".join(f"    {n} = {v}\n" for n, v in INITV.items()) + """    t = nw = 10.0; top = dbtop = hpk = -99.0; hy = 1.0; cr = 1.0; er = 1.0; kvoice = ivoice; ktone = tone; kbody = body
     for k in range(8): oc[k] = LPC[k]
     ktone = min(max(ktone, 0.0), 10.0); kbody = min(max(kbody, 0.0), 10.0)
 lvl = exp2(level * 0.166096405)
@@ -470,8 +478,10 @@ def shrink(t):
     sub('cascade:                                // F8', 'out8:                                   // R0 the input at 6 kHz: a step, then its eight samples out at I7\n'
         + first.replace('bs_o0', 'bs_o') + '    RTS;\ncascade:                                // F8')
     # the two oscillators are turned and held at size 1 the same way
-    body = ''.join(f'    {q};\n' for q in ('F9 = F7 * F8, R7 = PM(-26, I8)', 'F4 = F4 * F8', 'F6 = F6 - F9', 'F4 = F4 + F5, R5 = PM(11, I9)', 'F8 = F6 * F6',
-                                          'F9 = F4 * F4', 'F8 = F8 + F9', 'F7 = F7 * F8', 'F5 = F5 - F7'))
+    # (its lines are read from the text: the numbers in the constants' places are the compiler's)
+    found = re.findall(r'    F5 = F5 \* F7, R8 = DM\(29, I2\);\n((?:    .*;\n){9})', t)
+    assert len(found) == 2 and found[0] == found[1] and found[0].endswith('    F5 = F5 - F7;\n'), found
+    body = found[0]
     def turned(old_a, old_b, mid, end, new):
         nonlocal t
         head = f'    R4 = DM({old_a});\n    R5 = DM(28, I2);\n    F6 = F4 * F5, R7 = DM({old_b});\n    F5 = F5 * F7, R8 = DM(29, I2);\n'
