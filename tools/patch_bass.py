@@ -7,7 +7,9 @@ Run where build.py runs tools/patch_hold_sustain.py (HX_BASS_VOICE=1). It adds t
 host, with the knobs Voice, Tone, Body, Range and Level, and On, hidden, which the block's on/off drives: as Hold Sustain's, the block is of kind 24, never bypassed, and is silent
 when off, so that the guitar never goes down the bass's path. Its kernel (tools/suboct/block) goes into Entry 2 packed, with the routine that opens it (pack.py), at the bottom of
 Block 3's room, which the features of tools/block3.py fill from the top. It fits beside one NAM slot.
-After power-up the first Bassist is silent for 0.34 s while it opens.
+After power-up the first Bassist is silent for 0.4 s while it opens.
+With HX_BASSIST_LEVEL=1 the kernel has its level stage (tools/suboct/block/level.py): soft playing comes out nearly as loud as hard. Without it the
+block fades as the player plays softer.
 """
 import argparse
 import os
@@ -29,7 +31,7 @@ NAME, DISPLAY = 'HD2_PitchBassistMono', 'Bassist'
 PRESET_ID = 383
 DSP_COST = 590                          # 5.9%: measured on the unit (2026-12-24, the load meter, the guitar playing: 18.15% empty, 24.0% with it)
 CLONE, CATEGORY, HOST = 'L6SPB_PolyPitch', 8, 'HD2_VolPanVolMono'
-INSTANCE = {'dm_words': 520, 'pm_words': 0x0d, 'sdram_words': 0}
+INSTANCE = {'dm_words': 544, 'pm_words': 0x0d, 'sdram_words': 0}
 REGISTRY = (0x611e90, 0, 0x611ef4, 0x611ddd)            # as tools/patch_hold_sustain.py's
 VOICES = ('Precision', 'Jazz', 'Hofner', 'Acoustic', 'Moog')
 # (slot, name, pid, type, min, max, default, meta); types: 3 float, 2 int, 1 bool

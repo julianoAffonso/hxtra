@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make_site.py - the page that builds this version in the browser.
 
-usage: make_site.py pins STOCK.hxf      builds every choice with clang (144, some minutes); writes fork/site/m4.json.gz (this repository's own Cortex-M4 code,
+usage: make_site.py pins STOCK.hxf      builds every choice with clang (432; near two hours on four cores); writes fork/site/m4.json.gz (this repository's own Cortex-M4 code,
                                         assembled: a browser has no assembler) and fork/site/pins.json (the MD5s to expect)
        make_site.py site DIR            the page's folder, ready to publish; no firmware file is needed or read
 

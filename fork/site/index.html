@@ -20,6 +20,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:14px;p
 .warn{border-color:var(--warn)}
 label{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer}
 input[type=radio],input[type=checkbox]{width:20px;height:20px;margin:3px 0 0;accent-color:var(--key);flex:none}
+label.sub{margin-left:32px}
 input[type=file]{width:100%;padding:12px;border:1px dashed var(--line);border-radius:10px;color:var(--soft);font:inherit}
 button,.button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:13px 22px;background:var(--key);color:#1B1530;cursor:pointer;text-decoration:none;display:inline-block}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -98,6 +99,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 <label><input type="checkbox" name="with" value="load" checked><span data-t="load"></span></label>
 <label><input type="checkbox" name="with" value="editor" checked><span data-t="editor"></span></label>
 <label><input type="checkbox" name="with" value="bassist" checked><span data-t="bassist"></span></label>
+<label class="sub"><input type="checkbox" name="with" value="level" checked><span data-t="level"></span></label>
+<label><input type="checkbox" name="with" value="leds" checked><span data-t="leds"></span></label>
 </section>
 
 <section><h2>NAM A2 Lite</h2>
@@ -120,7 +123,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 </main>
 <script>
 "use strict";
-const VERSION = "1.3";        // the release's: tag hxpad-1.3
+const VERSION = "1.4";        // the release's: tag hxpad-1.4
 document.getElementById("version").textContent = VERSION;
 const T = {
  en: {
@@ -132,11 +135,11 @@ const T = {
   gainT: "What you gain", octave: "octave",
   g1T: "models take less than they declare", g1: "Out of the 823 in the table, measured on real units. Another 343 take more than they declare, and are counted as they are, which avoids dropouts.",
   g2T: "You see how full it is", g2: "A number on the screen shows how hard the processor is working now, and Overload Guard cuts down on dropouts when a preset goes a little past the limit.",
-  g3T: "Record a bass line with your guitar", g3: "The Bassist block plays a bass voice under your single notes, with five characters to choose from. One note at a time: it is not for strumming.",
+  g3T: "Record a bass line with your guitar", g3: "The Bassist block plays a bass voice under your single notes, with five voices to choose from. One note at a time, up to about the 3rd fret of the G string: it is not for strumming. If your guitar hums or hisses loudly, turn on the gate of the Input block and raise its threshold until the noise stops.",
   g4T: "Set it all from the screen", g4: "HXtra's own settings, which used to be changed on the unit only, are in HXpad, on a tablet, a phone or a computer.",
   gainNote: "HXtra brings much more, such as NAM captures and extra blocks: see <a href=\"https://github.com/wisemandenny/hxtra\">the original project</a>, by Denny Wiseman and contributors. This version is by Juliano Affonso.",
   bassT: "Hear the Bassist", bassP: "The same guitar takes, slow chords and then fast strumming, through the HX Stomp's own octave blocks, a chain of them and the Bassist in its five voices, evened in loudness. Then loud and 18 dB softer, through the Bassist before its latest changes and now, with nothing evened out.",
-  bassCredit: "Guitar in the video: <a href=\"https://zenodo.org/records/3371780\">GuitarSet</a> by Xi, Bittner, Pauwels, Ye and Bello, CC BY 4.0; cut, resampled and processed. The Precision voice was fitted to an old bass recorded by <a href=\"https://freesound.org/people/tim.kahn/packs/2774/\">tim.kahn</a>, CC BY 4.0.",
+  bassCredit: "Guitar in the video: <a href=\"https://zenodo.org/records/3371780\">GuitarSet</a> by Xi, Bittner, Pauwels, Ye and Bello, CC BY 4.0; cut, resampled and processed. No voice is a sample. Thanks to those whose recordings the voices were fitted to: <b>tim.kahn</b>'s old Fender Precision Bass (freesound.org packs <a href=\"https://freesound.org/people/tim.kahn/packs/2774/\">2774</a> and <a href=\"https://freesound.org/people/tim.kahn/packs/9130/\">9130</a>, CC BY 4.0); <a href=\"https://github.com/sfzinstruments\">Karoryfer</a>'s Growlybass, Meatbass and Swagbass (CC0); the <a href=\"https://theremin.music.uiowa.edu/MIS.html\">University of Iowa Musical Instrument Samples</a>; and Garzul's Minimoog recordings on freesound.org (CC0). GuitarSet also served to measure how the block finds notes.",
   howT: "Three steps, and a way back", s1: "<b>Choose Line 6's official file.</b> It stays on your device: this page has no firmware in it and sends nothing.", s2: "<b>Untick what you don't want.</b> The firmware is built here in the browser, in a minute or more, and checked.", s3: "<b>Install it.</b> With HXpad or Line 6 Updater. To go back, install the official file the same way.",
   buildT: "Build your firmware",
   riskT: "Before you start", risk: "Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp. It is not for the HX Stomp XL. Make a backup of your presets first. This project is not affiliated with, endorsed by or supported by Line 6.",
@@ -144,6 +147,8 @@ const T = {
   fileT: "Your firmware file", fileHow: "Choose the official HX Stomp 3.80.0 file (.hxf), from Line 6's downloads page.",
   withT: "What this version adds", withHow: "Untick what you don't want, and the firmware is built without it. Not sure? Leave everything ticked: that is the set used on the maker's HX Stomp. The other combinations were checked on a computer only.",
   bassist: "<b>Bassist.</b> A block that turns your guitar into a bass sound, one octave down. It plays one note at a time.",
+  level: "<b>Bassist: soft playing comes out nearly as loud.</b> Untick it and the bass gets softer as you play softer.",
+  leds: "<b>Footswitch lights stay right.</b> A light's colour that got lost on its way to the footswitch is sent again. A fix by kazt81.",
   costs: "<b>More room for effects.</b> The limit counts what each block was measured to use, so more of them often fit.",
   guard: "<b>Overload Guard.</b> Fewer dropouts in the sound when a preset asks for a little more than the processor has. HXtra's, refined here.",
   load: "<b>See how full it is.</b> A number on the screen shows how hard the processor is working now. Needs the Overload Guard.",
@@ -166,11 +171,11 @@ const T = {
   gainT: "O que você ganha", octave: "oitava",
   g1T: "modelos gastam menos do que declaram", g1: "Dos 823 da tabela, medidos em aparelhos de verdade. Outros 343 gastam mais do que declaram e são contados como são, o que evita falhas no som.",
   g2T: "Você vê quanto já usou", g2: "Um número na tela mostra o quanto o processador está trabalhando agora, e o Overload Guard reduz as falhas quando um preset passa um pouco do limite.",
-  g3T: "Grave uma linha de baixo com a guitarra", g3: "O bloco Bassist toca uma voz de baixo embaixo das suas notas, com cinco timbres para escolher. Uma nota por vez: não serve para levada de acordes.",
+  g3T: "Grave uma linha de baixo com a guitarra", g3: "O bloco Bassist toca uma voz de baixo embaixo das suas notas, com cinco timbres para escolher. Uma nota por vez, até mais ou menos a 3ª casa da corda sol: não serve para levada de acordes. Se a guitarra zumbe ou chia muito, ligue o gate do bloco Input e suba o limiar (threshold) até o ruído parar.",
   g4T: "Ajuste tudo pela tela", g4: "Os ajustes do próprio HXtra, que antes só mudavam no aparelho, estão no HXpad, no tablet, no celular ou no computador.",
   gainNote: "O HXtra traz muito mais, como capturas NAM e blocos extras: veja <a href=\"https://github.com/wisemandenny/hxtra\">o projeto original</a>, de Denny Wiseman e colaboradores. Esta versão é de Juliano Affonso.",
   bassT: "Ouça o Bassist", bassP: "Os mesmos trechos de guitarra, acordes lentos e depois batida rápida, nos blocos de oitava da própria HX Stomp, numa cadeia deles e no Bassist com os seus cinco timbres, com o volume igualado. Depois forte e 18 dB mais fraco, no Bassist de antes das últimas mudanças e no de agora, sem igualar nada.",
-  bassCredit: "Guitarra do vídeo: <a href=\"https://zenodo.org/records/3371780\">GuitarSet</a>, de Xi, Bittner, Pauwels, Ye e Bello, CC BY 4.0; cortada, reamostrada e processada. O timbre Precision foi ajustado com um baixo antigo gravado por <a href=\"https://freesound.org/people/tim.kahn/packs/2774/\">tim.kahn</a>, CC BY 4.0.",
+  bassCredit: "Guitarra do vídeo: <a href=\"https://zenodo.org/records/3371780\">GuitarSet</a>, de Xi, Bittner, Pauwels, Ye e Bello, CC BY 4.0; cortada, reamostrada e processada. Nenhum timbre é uma amostra. Obrigado a quem gravou o que serviu para ajustá-los: o Fender Precision Bass antigo de <b>tim.kahn</b> (pacotes <a href=\"https://freesound.org/people/tim.kahn/packs/2774/\">2774</a> e <a href=\"https://freesound.org/people/tim.kahn/packs/9130/\">9130</a> do freesound.org, CC BY 4.0); o Growlybass, o Meatbass e o Swagbass da <a href=\"https://github.com/sfzinstruments\">Karoryfer</a> (CC0); as <a href=\"https://theremin.music.uiowa.edu/MIS.html\">amostras de instrumentos da University of Iowa</a>; e as gravações de Minimoog de Garzul no freesound.org (CC0). O GuitarSet também serviu para medir como o bloco acha as notas.",
   howT: "Três passos, e um caminho de volta", s1: "<b>Escolha o arquivo oficial da Line 6.</b> Ele fica no seu aparelho: esta página não traz firmware nenhum e não envia nada.", s2: "<b>Desmarque o que não quiser.</b> O firmware é montado aqui no navegador, em um minuto ou mais, e conferido.", s3: "<b>Instale.</b> Pelo HXpad ou pelo Line 6 Updater. Para voltar, instale o arquivo oficial do mesmo jeito.",
   buildT: "Monte o seu firmware",
   riskT: "Antes de começar", risk: "Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp. Ela não serve para a HX Stomp XL. Faça antes um backup dos seus presets. Este projeto não é afiliado, endossado nem mantido pela Line 6.",
@@ -178,6 +183,8 @@ const T = {
   fileT: "Seu arquivo de firmware", fileHow: "Escolha o arquivo oficial da HX Stomp 3.80.0 (.hxf), da página de downloads da Line 6.",
   withT: "O que esta versão acrescenta", withHow: "Desmarque o que não quiser, e o firmware é montado sem essa parte. Na dúvida, deixe tudo marcado: é o conjunto usado na HX Stomp do autor. As outras combinações foram conferidas só no computador.",
   bassist: "<b>Bassist.</b> Um bloco que transforma a guitarra em som de baixo, uma oitava abaixo. Toca uma nota por vez.",
+  level: "<b>Bassist: tocar fraco sai quase no mesmo volume.</b> Desmarque, e o baixo fica mais fraco quando você toca mais fraco.",
+  leds: "<b>Luzes dos footswitches sempre certas.</b> A cor que se perde no caminho até a luz de um footswitch é enviada de novo. Correção de kazt81.",
   costs: "<b>Mais espaço para efeitos.</b> O limite conta o que cada bloco gasta de verdade, medido, e muitas vezes cabem mais.",
   guard: "<b>Overload Guard.</b> Menos falhas no som quando um preset pede um pouco mais do que o processador tem. É do HXtra, refinado aqui.",
   load: "<b>Ver quanto já usou.</b> Um número na tela mostra o quanto o processador está trabalhando agora. Precisa do Overload Guard.",
@@ -212,6 +219,8 @@ const box = (v) => document.querySelector('[name=with][value=' + v + ']');
 document.querySelectorAll("[name=kind],[name=nam],[name=with]").forEach((r) => { r.onchange = () => {
   if (r.value === "guard" && !r.checked) box("load").checked = false;         // the load is measured in the guard
   if (r.value === "load" && r.checked) box("guard").checked = true;
+  if (r.value === "bassist" && !r.checked) box("level").checked = false;       // the level stage is the Bassist's
+  if (r.value === "level" && r.checked) box("bassist").checked = true;
   forget();
 }; });
 function lock(on) { busy = on; document.querySelectorAll("input").forEach((i) => { i.disabled = on; }); ready(); }

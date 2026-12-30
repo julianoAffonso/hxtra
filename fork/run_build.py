@@ -12,10 +12,10 @@ import sys
 from types import SimpleNamespace
 
 FLAGS = ('HX_REAL_COSTS HX_BUILD_INFO HX_DSP_METER HX_FX_GATE HX_GATE_SC HX_LONG_PRESS HX_MORE_BLOCKS HX_OVERLOAD_GUARD HX_LOAD_METER '
-         'HX_REAL_NAMES HX_VOLUME_OFF HX_IO_METER HX_EDITOR_EXTRAS HX_BASS_VOICE HX_NAM_SLOTS').split()
+         'HX_REAL_NAMES HX_VOLUME_OFF HX_IO_METER HX_EDITOR_EXTRAS HX_BASS_VOICE HX_BASSIST_LEVEL HX_LED_RESEND HX_NAM_SLOTS').split()
 # what a person may leave out, which gives back HXtra's own way: a choice's name and its switch
-CHOICES = {'bassist': 'HX_BASS_VOICE', 'costs': 'HX_REAL_COSTS', 'load': 'HX_LOAD_METER', 'editor': 'HX_EDITOR_EXTRAS', 'guard': 'HX_OVERLOAD_GUARD'}
-NEEDS = {'load': 'guard'}                       # the load is measured in the guard's wait
+CHOICES = {'bassist': 'HX_BASS_VOICE', 'level': 'HX_BASSIST_LEVEL', 'leds': 'HX_LED_RESEND', 'costs': 'HX_REAL_COSTS', 'load': 'HX_LOAD_METER', 'editor': 'HX_EDITOR_EXTRAS', 'guard': 'HX_OVERLOAD_GUARD'}
+NEEDS = {'load': 'guard', 'level': 'bassist'}   # the load is measured in the guard's wait; the level stage is the Bassist's
 NAM = ('ours', 'hxtra', 'none')                 # this version's kernel, HXtra's (fork/hxtra), or no NAM block
 SIX = 'HX_MORE_SNAPSHOTS'
 
@@ -92,7 +92,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description='Builds this version from the official HX Stomp 3.80.0 file.')
     ap.add_argument('stock')
     ap.add_argument('out')
-    ap.add_argument('--without', nargs='+', default=[], choices=CHOICES, help='what to leave as HXtra has it (load goes with guard)')
+    ap.add_argument('--without', nargs='+', default=[], choices=CHOICES, help='what to leave as HXtra has it (load goes with guard, level with bassist)')
     ap.add_argument('--nam', default='ours', choices=NAM, help="the NAM block: this version's, HXtra's, or none")
     ap.add_argument('--six', action='store_true', help='six snapshots')
     a = ap.parse_args()

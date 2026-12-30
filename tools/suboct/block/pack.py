@@ -2,16 +2,18 @@
 
 A bit-by-bit coder: each bit's chance is guessed from three hashed contexts (which byte of the instruction and the bits before; the byte above; the opcode), then an arithmetic coder.
 The words are the ones the boot loader would write (data, then two 48-bit instructions in three words), so opening is plain 32-bit stores. Two instructions are opened at each call, about what a
-call of the open kernel costs, the block silent meanwhile (under 0.35 s after the first call); a wrong sum leaves it silent for good. Everything is integer or single-precision add and multiply, so Python and the DSP agree to the bit."""
+call of the open kernel costs, the block silent meanwhile (about 0.4 s after the first call); a wrong sum leaves it silent for good. Everything is integer or single-precision add and multiply, so Python and the DSP agree to the bit."""
 import os, sys
 D = os.path.dirname(os.path.abspath(__file__)); [sys.path.insert(0, D + q) for q in ("/../..", "/../../sharc", "/..", "")]
 import numpy as np, sasm
-ASM = D + "/bass_block.asm"                                           # kernel.build(False), written by `kernel.py packed`
-SLOTS, LR = 2700, 0.3; K1, K2 = 0x9E3779B1, 0x2F0B4C47; F = np.float32; M32 = 0xFFFFFFFF; TOP = (1 << 31) - 1
+# SLOTS, the coder's table, is room in Block 3 as much as the kernel is: a smaller one packs a little worse (Entry 2 has the bytes) and leaves the words to the builds' features
+ASM = D + "/bass_block.asm"                                           # kernel.build(), written by kernel.py
+PLAIN = D + "/bass_plain.asm"                                         # the same without the level stage (kernel.build(stage=False))
+SLOTS, LR = 2100, 0.3; K1, K2 = 0x9E3779B1, 0x2F0B4C47; F = np.float32; M32 = 0xFFFFFFFF; TOP = (1 << 31) - 1
 def image(dm):
     """the kernel assembled with its data at normal word dm -> (words, entry's 48-bit address). The code starts at an even instruction, three words to two."""
     from block3 import nw, pm_at
-    text = open(ASM).read(); size = lambda d, p: sasm.assemble(text.replace("BS_DM_BASE", hex(d)).replace("BS_PM_BASE", hex(p)), "bass.asm")
+    text = open(ASM if os.environ.get("HX_BASSIST_LEVEL") else PLAIN).read(); size = lambda d, p: sasm.assemble(text.replace("BS_DM_BASE", hex(d)).replace("BS_PM_BASE", hex(p)), "bass.asm")
     secs, _ = size(dm, pm_at(dm + 1200)); n = sum(len(s.words) for s in secs if s.kind == "dm"); pm = pm_at(dm + n + 5)
     while nw(pm - 2) >= dm + n: pm -= 2
     secs, sym = size(dm, pm); d = [int(w) & M32 for s in secs if s.kind == "dm" for w in s.words]; c = [w for s in secs if s.kind == "pm" for w in s.words]; c += [0] * (len(c) & 1)

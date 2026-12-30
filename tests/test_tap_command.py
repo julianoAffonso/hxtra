@@ -532,8 +532,8 @@ def test_builds_alongside_every_other_feature():
 
 # HX Stomp Entry 0 with Tap Command as before the XL port: its XL code sits under .if XL_TAP_COMMAND, so re-pin only on purpose
 STOMP_E0_MD5 = {
-    ('HX_CC_TAP',): 'e7b087d06ddf5de9ff3ab28c38eeae0b',
-    ('HX_CC_TAP', 'HX_TAP_COLOR'): '38c6183a1d2c239ba8be825f3f75b093',
+    ('HX_CC_TAP',): 'c3569de69710e5bf8948f62f2fd70c43',
+    ('HX_CC_TAP', 'HX_TAP_COLOR'): '3bb82aee33cb431b342d0d855367bbac',
 }
 
 

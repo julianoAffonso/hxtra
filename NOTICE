@@ -41,6 +41,18 @@ MIT licence): src/sharc/nam_a2.asm and tools/sharc/nam_multi_kernel.asm are
 independent implementations of the A2 WaveNet arithmetic, written from the
 model file format; no NeuralAmpModelerCore source is included.
 
+The Bassist's voices (tools/suboct/block/tables.py) are tables fitted to
+recordings of single notes; no audio is included and no voice is a sample.
+Precision: an old Fender Precision Bass recorded by tim.kahn
+(https://freesound.org/people/tim.kahn/packs/2774/ and .../packs/9130/),
+licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Jazz, Acoustic, Hofner: Karoryfer's Growlybass, Meatbass and Swagbass (CC0,
+https://github.com/sfzinstruments). Acoustic: University of Iowa Musical
+Instrument Samples (https://theremin.music.uiowa.edu/MIS.html). Moog: Minimoog
+recordings by Garzul (freesound.org sounds 213656, 213655, 213900, CC0).
+Note finding was measured on GuitarSet, by Xi, Bittner, Pauwels, Ye and Bello
+(https://zenodo.org/records/3371780, CC BY 4.0).
+
 Trademarks
 ----------
 Line 6, Helix, HX Stomp, HX Effects and HX Edit are trademarks of Yamaha Guitar Group,

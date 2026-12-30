@@ -8,7 +8,22 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
-**[Versão 1.3](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.3)**, sobre o firmware 3.80.0 da HX Stomp.
+**[Versão 1.4](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.4)**, sobre o firmware 3.80.0 da HX Stomp.
+
+## Novidades da 1.4
+
+- **O USB do aparelho quase nunca para de responder** quando duas coisas chegam ao mesmo tempo. Numa HX Stomp, rodando da memória: 3 pedidos de
+  controle em cerca de 736.000 ficaram sem resposta, cada um por meio segundo, contra 48 em 4.487 antes. einkahumor achou a falha e consertou
+  primeiro.
+- **Um Bassist novo.** Nas quatro vozes de cordas, a nota nova vem no seu traste e fica parada, e o bloco aprende a afinação da sua guitarra.
+  No Precision e no Jazz, os agudos somem como os de uma corda. Quem toca fraco é trazido para cima, a batida fraca não é mais tomada por ruído,
+  o zumbido da rede elétrica não vira nota, e notas acima da faixa do Bassist ficam em silêncio em vez de saírem erradas. As cinco vozes têm
+  ajustes de timbre novos e o mesmo volume. O autor ouviu numa HX Stomp; esses detalhes foram conferidos num simulador, não medidos no aparelho.
+- **Uma opção para o toque fraco**, na [página de montagem](https://julianoaffonso.github.io/hxtra/?lang=pt): ligada por padrão.
+- **As luzes dos footswitches ficam certas**, com a correção de kazt81, ligada por padrão.
+- Depois de ligar, o primeiro preset com o Bassist leva cerca de 0,4 s para começar a soar (na 1.3, cerca de 0,34 s).
+- Para quem usa scripts: o `build.py` avisa quando o Distortion Mix é montado sem os custos reais, e o `hx_ctl` e o `hx_devtest` têm pequenas
+  correções.
 
 ## Mais efeitos no mesmo preset
 
@@ -62,10 +77,23 @@ Um bloco novo, em Pitch/Synth. Você toca a guitarra e ele toca uma voz de baixo
 num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
 
 - **Voice** escolhe entre cinco timbres: Precision, Jazz, Hofner, Acoustic e Moog.
+- Ele toca até mais ou menos a 3ª casa da corda sol. Acima disso, fica em silêncio.
 - **Tone**, **Body** e **Range** moldam o som, e **Level** acerta o volume.
 - Ele usa cerca de 6% do DSP, então sobra espaço para um amplificador e efeitos ao lado.
+- **Quem toca fraco** sai quase no mesmo volume de quem toca forte. Para o baixo ficar mais fraco quando você toca mais fraco, desmarque essa
+  opção na página de montagem.
+- **Guitarra que zumbe ou chia muito:** o chiado pode fazer surgir uma nota quando se toca muito fraco. Ligue o gate do bloco **Input** e suba o
+  limiar (threshold) até o ruído parar.
 
 *Oferecido ao HXtra, esperando resposta: [#493](https://github.com/wisemandenny/hxtra/issues/493).*
+
+### Luzes dos footswitches sempre certas
+
+Depois de trocar de preset, o aparelho pode perder a cor da luz de um footswitch, que fica errada até mudar de novo. Aqui a cor é enviada outra
+vez. A falha foi achada e corrigida por [kazt81](https://github.com/kazt81). No aparelho do autor, com perdas forçadas e contadas por uma versão
+de teste (as luzes em si não foram olhadas), 5 de 34 conferências deixaram uma luz errada sem a correção, e 0 de 30 com ela.
+
+*Em conversa no HXtra: [#514](https://github.com/wisemandenny/hxtra/pull/514).*
 
 ### Ajustes do HXtra mudados pelo app
 
@@ -124,7 +152,7 @@ Estes já estão no ramo de desenvolvimento do HXtra, mas ainda não numa versã
 
 ### Não quer algum deles? Escolha o do HXtra
 
-[A página](https://julianoaffonso.github.io/hxtra/?lang=pt) deixa montar sem o Bassist, os custos reais, a carga real do DSP, os ajustes pelo USB e o
+[A página](https://julianoaffonso.github.io/hxtra/?lang=pt) deixa montar sem o Bassist ou só sem o reforço do toque fraco, sem a correção das luzes, os custos reais, a carga real do DSP, os ajustes pelo USB e o
 Overload Guard, que é do HXtra, com o refinamento feito aqui. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum. As
 correções menores, as cores e as linhas pelo app ficam em todas as montagens. Para o HXtra completo e sem mudanças, use [a página dele](https://wisemandenny.github.io/hxtra/web/).
 
@@ -135,7 +163,7 @@ O conjunto completo foi preparado para o aparelho do autor; as outras combinaç�
 O HXpad precisava de coisas do firmware que nenhum editor tinha pedido antes, e algumas ideias, como o Bassist, precisavam de um lugar para
 serem testadas de verdade. Este é o lugar. A intenção não é competir com o HXtra.
 
-O que pode servir a todos vai para o original como pull request. Quatro deles já fazem parte do HXtra, e seis estão abertos. O
+O que pode servir a todos vai para o original como pull request. Quatro deles já fazem parte do HXtra, e sete estão abertos. O
 Bassist foi oferecido na [#493](https://github.com/wisemandenny/hxtra/issues/493), e os custos reais estão em conversa na
 [#464](https://github.com/wisemandenny/hxtra/issues/464).
 
@@ -172,7 +200,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python fork/run_build.py HX_Stomp_v3.80.0.hxf my-hxtra.hxf
 ```
 
-Acrescente `--six` para ter seis snapshots, `--nam hxtra` para o NAM do próprio HXtra, ou `--without bassist costs` para deixar partes de fora; `--help` lista todas.
+Isso monta o mesmo arquivo que a página. Acrescente `--six` para ter seis snapshots, `--nam hxtra` para o NAM do próprio HXtra, ou `--without bassist level costs` para deixar partes de fora; `--help` lista todas.
 
 ## Neste repositório
 
@@ -184,10 +212,19 @@ Acrescente `--six` para ter seis snapshots, `--nam hxtra` para o NAM do próprio
 
 Esta versão se apoia no trabalho de outras pessoas. Obrigado a todas elas.
 
+- **As gravações que serviram para ajustar os timbres do Bassist** (nenhum timbre é uma amostra, e não há áudio neste repositório): um Fender
+  Precision Bass antigo gravado por **tim.kahn**, pacotes [2774](https://freesound.org/people/tim.kahn/packs/2774/) e
+  [9130](https://freesound.org/people/tim.kahn/packs/9130/) do freesound.org, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); o
+  Growlybass, o Meatbass e o Swagbass da **[Karoryfer](https://github.com/sfzinstruments)** (CC0); as
+  **[amostras de instrumentos da University of Iowa](https://theremin.music.uiowa.edu/MIS.html)**, livres para qualquer uso; e gravações de
+  Minimoog de **Garzul** (sons 213656, 213655 e 213900 do freesound.org, CC0). A busca das notas foi medida no
+  **[GuitarSet](https://zenodo.org/records/3371780)**, de Xi, Bittner, Pauwels, Ye e Bello (CC BY 4.0).
+
 - **[Denny Wiseman (wisemandenny)](https://github.com/wisemandenny)**, que faz o [HXtra](https://github.com/wisemandenny/hxtra). A maior parte do que está aqui é trabalho desse projeto.
 - **[Derek Bui (nocaseguy)](https://github.com/nocaseguy)**, pelo [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite), em que o HXtra se baseia: o bloco NAM A2 Lite, o montador e o
   simulador, o carregador da RAM e a página que monta o firmware.
-- **[Kazuki Terada (kazt81)](https://github.com/kazt81)**, pelos recursos e correções levados ao HXtra e pelos testes e medições num aparelho de verdade em que esta versão se apoia.
+- **[Kazuki Terada (kazt81)](https://github.com/kazt81)**, pelos recursos e correções levados ao HXtra, entre eles a correção das luzes dos footswitches, e pelos testes e medições num aparelho de verdade em que esta versão se apoia.
+- **[einkahumor](https://github.com/einkahumor)**, por achar por que o USB do aparelho parava de responder e como consertar.
 - **Quem mais contribuiu com o HXtra:** [Shawn Cothran](https://github.com/shawncothran), [muetze](https://github.com/muetze-online), [NorthernAudio](https://github.com/NorthernAudio), [rockycpa](https://github.com/rockycpa), [Jerry Chuang](https://github.com/jerry20091103),
   [Victor Louvisse Lamanna](https://github.com/victorlouvisse), [Suddl3](https://github.com/Suddl3), [Sthub](https://github.com/sthubb) e [Alo81](https://github.com/Alo81).
 - **[scottlynn73](https://github.com/scottlynn73)**, pelo [HX Effects NAM Lite](https://github.com/scottlynn73/hx-effects-nam-lite), em que o suporte ao HX Effects se baseia.
