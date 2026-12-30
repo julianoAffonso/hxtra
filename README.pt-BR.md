@@ -194,8 +194,8 @@ O firmware conta ao HXpad com o que foi montado, e o app mostra só o que existe
 Não há firmware pronto para baixar, nem haverá: ele teria dentro o firmware da Line 6, que só ela pode distribuir. Por
 favor, não compartilhe o arquivo que você montar, aqui nem em outro lugar.
 
-Depois instale pelo HXpad ou pelo Line 6 Updater. Pelo HXpad isso já foi feito pela rede e uma vez por cabo num Mac; com o cabo num
-tablet ou celular, ainda não. Para voltar, instale o arquivo oficial do mesmo jeito.
+Depois instale pelo HXpad ou pelo Line 6 Updater. Pelo HXpad isso já foi feito pela rede, uma vez por cabo num Mac e uma vez com o cabo
+num tablet Android, que foi como esta versão entrou; num celular, ainda não. Para voltar, instale o arquivo oficial do mesmo jeito.
 
 ### Montar no computador
 

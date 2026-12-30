@@ -191,8 +191,8 @@ The firmware tells HXpad what it was built with, and the app shows only what is 
 There is no finished firmware to download, and there will not be: it would contain Line 6's firmware, which only Line 6 may
 distribute. Please do not share the file you build, here or anywhere.
 
-Then install it with HXpad or Line 6 Updater. With HXpad it has been done over the network and once by cable from a Mac; with the cable
-in a tablet or phone, not yet. To go back, install the official file the same way.
+Then install it with HXpad or Line 6 Updater. With HXpad it has been done over the network, once by cable from a Mac and once with the
+cable in an Android tablet, which is how this version went in; with a phone, not yet. To go back, install the official file the same way.
 
 ### Building it on a computer instead
 
