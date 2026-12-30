@@ -348,6 +348,9 @@ def splice(t, words):
     t = _sub(t, "    DM(4, I2) = R4;\n// the stroke\n", "    DM(4, I2) = R4;\n    CALL lv_in;\n// the stroke\n")
     old = "    CALL level_;\n    R4 = DM(16, I2);\n    R5 = DM(31, I2);\n    F4 = F4 * F5, R5 = DM(2, I1);\n"
     t = _sub(t, old, old + "    R6 = DM(%d, I0);\n    R6 = PASS R6;\n    IF NE R4 = R4 - R4;                   // nothing above the noise: shut\n    R6 = DM(%d, I0);\n    R6 = PASS R6;\n    IF NE R4 = R4 - R4;                   // nothing but what stands still: shut\n" % (at["shut"], at["hum"]))
-    old = "    COMP(F4, F6);\n    IF GT DM(8, I2) = R5;\n"
-    t = _sub(t, old, old + "    R4 = DM(%d, I0);\n    R4 = PASS R4;\n    IF NE DM(8, I2) = R5;                  // and muted\n" % at["hum"])
+    # t > top: shut. The compiler names the registers as it likes: the one that holds 1.0 is read from it, and R4 is loaded anew right after
+    old = re.findall(r"    COMP\(F4, F\d\);\n    IF GT DM\(8, I2\) = R[0-35-9];\n(?=    R4 = DM\()", t)
+    assert len(old) == 1, old
+    one = old[0].rsplit("= ", 1)[1].split(";")[0]
+    t = _sub(t, old[0], old[0] + "    R4 = DM(%d, I0);\n    R4 = PASS R4;\n    IF NE DM(8, I2) = %s;                  // and muted\n" % (at["hum"], one))
     return t.rstrip("\n") + "\n" + code, end

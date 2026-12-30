@@ -495,7 +495,8 @@ def shrink(t):
 
 
 def main():
-    open(OUT, 'w').write(build())
+    text = build()                      # before the file is opened: a failure leaves it as it was
+    open(OUT, 'w').write(text)
     print(f'[+] Wrote {os.path.relpath(OUT)}')
 
 
