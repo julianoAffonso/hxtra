@@ -17,10 +17,16 @@
 - **A new Bassist.** On the four stringed voices a new note comes on its fret and stays there, and the block learns your guitar's tuning. On
   Precision and Jazz the highs fade as a string's do. Soft playing is brought up, soft strumming is no longer taken for noise, mains hum plays no
   note, and notes above the Bassist's range are silent instead of wrong. The five voices have new tone settings and are equally loud.
-  The maker listened to it on an HX Stomp; these details were checked in a simulator, not measured on the unit.
+  The maker listened to it on an HX Stomp. Measured there, 1.3 against 1.4 with the same passages:
+  - Playing 18 dB softer, the bass fell 16 to 23 dB before and falls 2 to 5 dB now.
+  - Pitch between semitones, on one passage with our own pitch tracker (a rough figure): Precision 7.2% before and 3.2% now, Jazz 7.3 and 2.2,
+    Hofner 6.1 and 2.1, Acoustic 6.6 and 2.8, Moog 7.2 and 6.9.
+  - With hum or hiss at −60 dB, it is silent about 1 s after the last strum.
 - **A switch for the soft playing**, in [the setup page](https://julianoaffonso.github.io/hxtra/?lang=en): on by default.
 - **Footswitch lights stay right**, with kazt81's fix, on by default.
-- After power-up, the first preset with the Bassist takes about 0.4 s to start sounding (1.3: about 0.34 s).
+- After power-up, the first preset with the Bassist takes about 0.4 s to start sounding (1.3: about 0.34 s), as counted in a simulator.
+- The 1.4 build with every box ticked ran on the maker's HX Stomp from memory: 12 cold starts with every preset selected in the first minute,
+  and about 180,000 status requests, with no error.
 - For those who script: `build.py` warns when Distortion Mix is built without Real costs, and `hx_ctl` and `hx_devtest` have small fixes.
 
 ## More effects in the same preset
@@ -87,8 +93,9 @@ mostly the root of a chord. Fast strumming can make it miss notes.
 ### Footswitch lights that stay right
 
 After a preset change the unit can lose the colour of a footswitch's light, which then stays wrong until it changes again. Here the colour is sent
-again. The fault was found and fixed by [kazt81](https://github.com/kazt81). On the maker's unit, with losses forced and counted by a test build
-(the lights themselves were not watched), 5 of 34 checks left a light wrong without the fix, and 0 of 30 with it.
+again. The fault was found and fixed by [kazt81](https://github.com/kazt81). On the maker's unit, with losses forced and counted by a test build,
+5 of 34 checks left a light wrong without the fix, and 0 of 30 with it. With 1.4 itself, the maker pressed FS1 to FS3, changed presets and watched
+the lights: all right.
 
 *Being discussed at HXtra: [#514](https://github.com/wisemandenny/hxtra/pull/514).*
 

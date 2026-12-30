@@ -18,10 +18,16 @@
 - **Um Bassist novo.** Nas quatro vozes de cordas, a nota nova vem no seu traste e fica parada, e o bloco aprende a afinação da sua guitarra.
   No Precision e no Jazz, os agudos somem como os de uma corda. Quem toca fraco é trazido para cima, a batida fraca não é mais tomada por ruído,
   o zumbido da rede elétrica não vira nota, e notas acima da faixa do Bassist ficam em silêncio em vez de saírem erradas. As cinco vozes têm
-  ajustes de timbre novos e o mesmo volume. O autor ouviu numa HX Stomp; esses detalhes foram conferidos num simulador, não medidos no aparelho.
+  ajustes de timbre novos e o mesmo volume. O autor ouviu numa HX Stomp. Medido nela, a 1.3 contra a 1.4 com os mesmos trechos:
+  - Tocando 18 dB mais fraco, o baixo caía de 16 a 23 dB antes e cai de 2 a 5 dB agora.
+  - Afinação entre semitons, num trecho, com o nosso próprio medidor de altura (número aproximado): Precision 7,2% antes e 3,2% agora, Jazz 7,3
+    e 2,2, Hofner 6,1 e 2,1, Acoustic 6,6 e 2,8, Moog 7,2 e 6,9.
+  - Com zumbido ou chiado a −60 dB, fica em silêncio cerca de 1 s depois da última batida.
 - **Uma opção para o toque fraco**, na [página de montagem](https://julianoaffonso.github.io/hxtra/?lang=pt): ligada por padrão.
 - **As luzes dos footswitches ficam certas**, com a correção de kazt81, ligada por padrão.
-- Depois de ligar, o primeiro preset com o Bassist leva cerca de 0,4 s para começar a soar (na 1.3, cerca de 0,34 s).
+- Depois de ligar, o primeiro preset com o Bassist leva cerca de 0,4 s para começar a soar (na 1.3, cerca de 0,34 s), contados num simulador.
+- A montagem da 1.4 com tudo marcado rodou na HX Stomp do autor, da memória: 12 partidas a frio com todos os presets selecionados no primeiro
+  minuto, e cerca de 180.000 pedidos de estado, sem nenhum erro.
 - Para quem usa scripts: o `build.py` avisa quando o Distortion Mix é montado sem os custos reais, e o `hx_ctl` e o `hx_devtest` têm pequenas
   correções.
 
@@ -91,7 +97,8 @@ num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
 
 Depois de trocar de preset, o aparelho pode perder a cor da luz de um footswitch, que fica errada até mudar de novo. Aqui a cor é enviada outra
 vez. A falha foi achada e corrigida por [kazt81](https://github.com/kazt81). No aparelho do autor, com perdas forçadas e contadas por uma versão
-de teste (as luzes em si não foram olhadas), 5 de 34 conferências deixaram uma luz errada sem a correção, e 0 de 30 com ela.
+de teste, 5 de 34 conferências deixaram uma luz errada sem a correção, e 0 de 30 com ela. Com a própria 1.4, o autor apertou FS1 a FS3, trocou
+de preset e olhou as luzes: tudo certo.
 
 *Em conversa no HXtra: [#514](https://github.com/wisemandenny/hxtra/pull/514).*
 
