@@ -13,10 +13,10 @@ It adds:
     down the bass's path (the block is meant for one side of a split);
   - the kernel src/sharc/bassist.asm (made by tools/bassist/kernel.py), in Entry 2 packed, with the routine that opens it
     (tools/sharc/sharc_pack.py), in the Block 3 room tools/block3.py gives it: ROOM words, at the bottom of which the kernel
-    opens over its packed words, two instructions a call. After power-up the first Bassist is silent for 0.34 s while it opens.
+    opens over its packed words, two instructions a call. After power-up the first Bassist is silent while it opens: about 0.36 s, 0.4 s with the level stage.
 With HX_BASSIST_LEVEL=1 the kernel is src/sharc/bassist_level.asm: the same with a level stage (tools/bassist/level.py), with
-which soft playing comes out nearly as loud. It takes the same words of Block 3 (its coder's table is smaller: 2,250 words for
-2,700) and more bytes of Entry 2, so fewer selections of DSP features fit beside it.
+which very soft playing no longer fades while the passage is at a moderate level. It takes the same words of Block 3 and more
+bytes of Entry 2, so fewer selections of DSP features fit beside it.
 Entry 3's string section then goes back to its stock place, as after Hold Sustain; with HX_MIDI_BLOCK or HX_PHONES_BLOCK it stays
 at the tail for their add-models to grow in place (a move home here and a copy to the tail again would pass Entry 3's partition).
 """
@@ -42,7 +42,6 @@ FLAG = 'HX_BASSIST'
 ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'bassist.asm')
 LEVEL_FLAG = 'HX_BASSIST_LEVEL'
 LEVEL_ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'bassist_level.asm')
-LEVEL_TABLE = 2250                  # the coder's table with the level stage: with sharc_pack.SLOTS the two don't fit ROOM
 NAME, DISPLAY = 'HD2_PitchBassistMono', 'Bassist'
 PRESET_ID = feature.PRESET_ID      # 383
 DSP_COST = 590                      # 5.9%: the load meter on the unit, the guitar playing, 18.15% empty and 24.0% with the block
@@ -53,9 +52,9 @@ INSTANCE = {'dm_words': 520, 'pm_words': 0x0d, 'sdram_words': 0}    # the kernel
 LEVEL_INSTANCE = {**INSTANCE, 'dm_words': 544}                              # with the level stage, 543
 REGISTRY = (0x611e90, 0, 0x611ef4, 0x611ddd)    # a hooked primitive's init, 0, ? and control function (the generic store:
 #                                                 pid p into DM(p, I0)), as tools/patch_hold_sustain.py's
-# The words of Block 3 the packed kernel takes, at the bottom of the room beside 1 NAM slot or none (sharc_pack.plan needs 6,118
-# at most): the kernel as it opens (3,045), the packed words over its end, the coder's 2,700-word table and the opener.
-# tests/test_bassist.py checks it. With the level stage the table is LEVEL_TABLE words.
+# The words of Block 3 the packed kernel takes, at the bottom of the room beside 1 NAM slot or none (sharc_pack.plan needs 6,103
+# at most, with the level stage; 5,668 without): the kernel as it opens, the packed words over its end, the coder's table
+# (sharc_pack.SLOTS) and the opener. tests/test_bassist.py checks it.
 ROOM = 6150
 VOICES = ('Precision', 'Jazz', 'Hofner', 'Acoustic', 'Moog')
 # (slot, name, pid, type, min, max, default, meta) by display order, On last and hidden. Types: 3 float, 2 int, 1 bool.
@@ -107,7 +106,7 @@ def kernel_ldr(prim, log=print, level=False):
     """The LDR blocks of the packed kernel and its opener in dsp_place(), and of the registry record of the primitive prim, its
     process function the opener."""
     lo, hi = dsp_place()
-    secs, entry, facts = sharc_pack.plan(source(level), lo, hi, LEVEL_TABLE if level else sharc_pack.SLOTS)
+    secs, entry, facts = sharc_pack.plan(source(level), lo, hi)
     ldr = []
     for kind, addr, words in secs:
         ldr += (pa.pack_init_l48 if kind == 'pm' else pa.pack_init_l32)(addr, words)

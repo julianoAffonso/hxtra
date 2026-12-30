@@ -87,7 +87,7 @@ def test_web_worker_runs_it_after_the_metronome_and_before_the_knob_tools():
 
 
 def test_off_unless_asked_for_and_last_on_the_page():
-    assert feature.FLAG not in m4cache.web_flags() + m4cache.web_options() and m4cache.web_dsp()[-1] == feature.FLAG
+    assert feature.FLAG not in m4cache.web_flags() + m4cache.web_options() and [f for f in m4cache.web_dsp() if f not in block3.PART_OF][-1] == feature.FLAG     # a part's box goes after
     assert not hasattr(feature, 'apply') and not hasattr(feature, 'SETTINGS')    # its M4 hooks are tools/features/blocks_off.py's
 
 

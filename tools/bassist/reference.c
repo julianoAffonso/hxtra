@@ -10,6 +10,8 @@
 #define LOUD 256.0f                   /* +48 dBFS below 180 Hz: no music. Such a sample, or one that is no number, would stay in the filters: silence and a fresh start */
 #define LOUD 256.0f                   /* +48 dBFS below 180 Hz: no music. Such a sample, or one that is no number, would stay in the filters: silence and a fresh start */
 #define PI 3.14159265f
+#define DAMP 72                      /* a stringed voice: 12 ms of the old note damped before the new one after a stroke, */
+#define DAMP_LATE 66                 /* 11 ms with no stroke (longer let more hum through) */
 #ifdef LEVEL                           /* the level stage (HX_BASSIST_LEVEL): soft playing comes out nearly as loud. Without LEVEL none of it is there */
 #define P0 0.0145f                     /* the stroke peak under which the block fades without the stage: at and above it, no gain */
 #define BETA 0.06f                     /* dB of level the block sees per dB of input under P0 */
@@ -20,22 +22,24 @@
 #define FIRST 18                       /* 20 ms units: from nothing, the first stroke is believed this much later (hum has stood still by then) */
 #define JUMP 1.3f                      /* a jump: this much over where the level has stood */
 #define DIE 0.08f                      /* a fall: this share under it (0.7 dB; a struck string does that in 240 ms) */
-#define FL 1e-4f                       /* no stroke under -80 dBFS */
+#define FL 3e-4f                       /* no stroke under -70 dBFS: hiss under a soft player is not taken for strokes before it is learnt */
 #define NPK 1.6f                       /* the comparator opens this much over the idle noise's own peak */
 #define NCAP 0.02f                     /* the noise term's ceiling, -34 dBFS */
 #define NREL 0.25f                     /* and never above this share of the recent peak */
-#define NMAX 0.006f                    /* what is louder than this on average (-44 dBFS) is never taken for noise */
+#define NMAX 0.006f                    /* before the noise is known (two seconds), a stroke over twice this is believed */
+#define NQ 4e-4f                       /* what is louder than this on average (-68 dBFS) is never taken for noise: a soft, even strum is flat too */
 #define FLAT 2.2f                      /* largest over smallest 100 ms average of a second that is still noise */
 #endif
 typedef struct { float b0, b1, b2, a1, a2; } Q;
 typedef struct {                     /* constants and knobs */
   Q in[4], hp55, eq[3], out[3];
-  float gain[NB], pr[NB], pi[NB];                  /* the bank: one complex pole twice, gain of both */
+  float gain[NB], pr[NB], pi[NB];                  /* of these only gain[0] is used: 1 = a stringed voice (a new note is a fretted one), 0 = the Moog */
   float gr[NB][2], gi[NB][2], qr[NB][2], qi[NB][2];
   float cen[NB];                                   /* band centres, semitones over 55 Hz */
   float lo[NH], dh[NH], sn[NH], dc[NH], ds[NH];    /* harmonics: level, register, stroke, dispersion */
   float touch, comp, fill, body, two, detune, top; /* top: highest note played, semitones; above it the bass is silent */
   float ft[4], fv[4];                              /* the fall: times, dB */
+  float die;                                       /* the highs dying: dB per harmonic above the second, reached 1.2 s after the stroke */
 } P;
 typedef struct {
   float si[4][2], s55[2], seq[3][2], so[3][2];
@@ -43,6 +47,8 @@ typedef struct {
   float ce, q, sl, ce2, ev, e1, e2, dk, fl, pk, ref, cur, hs, f1, f2, r1, n1, n2, g[NH];
   float u, v, y, hl, hp, hy, hz, j1, j2, s1, s2, o1, o2, ph, off, t, nw, top, pt, last, dBtop, y0;
   int n, left, age, re, cb, cand, cnt, note, loud, hc, sel, nb, hi, hm;
+  float tune;                                      /* a stringed voice: the guitar's tuning against A440, semitones */
+  float d1;                                        /* how far the highs have died */
   int moved, closed, free_, same, near_, held, wait, lost, go, ju, gone, fr, first;
 #ifdef LEVEL
   float w20, w20p, wn, wsum, wmin, wmax, nf, pkr, G; int c20, c100, cw, isopen, known, flat; float p1, smax, prev, now, half; int sage, rose, st, shut; float sref;
@@ -66,7 +72,7 @@ static void track(S *s, float ar) {
   s->w20 = mx(s->w20, ar); s->wn += ar * (1.0f / 600);
   s->p1 = follow(s->p1, ar, K(1), K(80)); s->smax = mx(s->smax, s->p1);
   if (++s->c100 == 600) { s->wmin = s->cw == 0 ? s->wn : mn(s->wmin, s->wn); s->wmax = s->cw == 0 ? s->wn : mx(s->wmax, s->wn); s->wsum = s->cw == 0 ? s->wn : s->wsum + s->wn; s->wn = 0; s->c100 = 0;
-    if (++s->cw == 10) { s->cw = 0; int flat = s->wmax < FLAT * s->wmin && s->wsum < 10.0f * NMAX;    /* every second: is it noise */
+    if (++s->cw == 10) { s->cw = 0; int flat = s->wmax < FLAT * s->wmin && s->wsum < 10.0f * NQ;    /* every second: is it noise */
       /* the noise's peak falls at once and, over two flat seconds, rises a quarter a second at most */
       if (flat && s->smax < s->nf) s->nf = s->smax; else if (flat && s->flat) s->nf = s->nf > 0 ? mn(s->smax, 1.25f * s->nf) : s->smax; else if (s->smax < s->nf) s->nf = s->smax;
       /* two flat seconds, and the "strokes" not clearly above what they hold: they were that noise. Forget them */
@@ -88,7 +94,7 @@ static void track(S *s, float ar) {
 #endif
 
 static inline float semis(const S *s, int k) {                                       /* what band k reads */
-  float f = atan2f(s->bi[k], s->br[k]) * (FD / (2 * PI)); return 12.0f * log2f(mn(mx(f, 70.0f), 235.0f) / 55.0f);
+  float f = atan2f(s->bi[k], s->br[k]) * (FD / (2 * PI)); return 12.0f * log2f(mn(mx(f, 70.0f), 400.0f) / 55.0f);
 }
 static int louder(const S *s, int k) { float l = k > 0 ? s->a[k - 1] : -1, r = k < NB - 1 ? s->a[k + 1] : -1; return l > r ? k - 1 : k + 1; }
 
@@ -114,28 +120,33 @@ static void choose(S *s, const P *p, const float *am, float age_ms) {           
   s->hm = (s->hm + 1) % 5;
 }
 
-static float turn(S *s, float age_new, float *shut, float *hold, float *lone) {       /* turn; returns `jump` */
+static float turn(S *s, int fret, float age_new, float *shut, float *hold, float *lone) {       /* turn; returns `jump` */
   const float MS = FD / 1000; int c = s->hc, stroke = age_new; float p = semis(s, c), age, jump = 0; *shut = *hold = *lone = 0;
   int same = fabsf(p - semis(s, louder(s, c))) < 0.5f; float grown = s->db[c] - s->hist[s->hi][c], lev = s->db[c]; int fresh = s->pl[c] > 0;
   if (stroke) { s->re = 0; s->wait = s->same = s->near_ = 0; s->moved = s->closed = s->free_ = 0; }
   s->same = same ? s->same + 1 : 0; age = s->re / MS;
   if (!s->moved && !s->free_) { *hold = 1; if (age >= 10.5f) { s->near_ = fabsf(p - s->t) <= 0.6f ? s->near_ + 1 : 0; s->closed |= s->near_ == 0; s->free_ = s->near_ >= 30; if (s->closed) *shut = 1; } }
-  if (s->go) { if (--s->go == 0) s->t = s->nw; }
-  else if (!s->moved) { if ((age >= 25 && s->same > (p > 14.5f ? 120 : 24)) || age >= 90) { s->moved = 1; s->wait = s->held = s->lost = 0; s->top = -99; if (fabsf(p - s->t) >= 0.6f) { s->nw = p; s->go = 18; s->ju = 18; } } }
-  else if (fabsf(p - s->t) < 0.6f) { s->t += (p - s->t) * (s->held < 600 ? 0.004f : same ? 0.0008f : 0); s->wait = s->lost = 0; s->held++; s->top = mx(s->top, lev); }
+  if (s->go) { if (s->go > 18) *shut = 1; if (--s->go == 0) s->t = fret ? floorf(p - s->tune + 0.5f) + s->tune : s->nw; }   /* fretted: the old note is damped, then the new one's fret */
+  else if (!s->moved) { if ((age >= 25 && s->same > (p > 14.5f ? 120 : 24)) || age >= 90) { s->moved = 1; s->wait = s->held = s->lost = 0; s->top = -99; if (fabsf(p - s->t) >= 0.6f) { s->nw = p; s->go = fret && !s->closed ? DAMP : 18; s->ju = 18; } } }        /* already damped: no wait */
+  else if (fabsf(p - s->t) < 0.6f) { if (!fret) s->t += (p - s->t) * (s->held < 600 ? 0.004f : same ? 0.0008f : 0); else if (s->held == 600 && same) s->tune += 0.5f * (p - s->tune - floorf(p - s->tune + 0.5f));   /* a fretted note stands still; 100 ms into it the frets are moved to the guitar's */ s->wait = s->lost = 0; s->held++; s->top = mx(s->top, lev); }
   else {
     if (s->wait == 0 || fabsf(p - s->nw) > 0.5f) { s->nw = p; s->wait = 0; }
     s->wait++; s->lost++; s->nw += (p - s->nw) * 0.1f; int sung = s->held > 480, rises = s->nw > s->t; *lone = sung;
     int plucked = fresh && s->wait > 300 && (s->nw < s->t || s->lost > 600);
     int late = s->wait > 300 && (s->held < 480 || s->lost < 660) && (s->held < 360 || (grown > (rises ? 2.0f : sung ? 2.0f : -99.0f) && lev > s->top - (rises ? 6.0f : 12.0f)));
-    if ((plucked || late) && mn(fabsf(s->nw - s->t - 12), fabsf(s->nw - s->t - 19)) > 0.8f) { s->held = s->lost = 0; s->top = -99; s->go = 18; s->ju = 18; s->wait = 0; }
+    if ((plucked || late) && mn(fabsf(s->nw - s->t - 12), fabsf(s->nw - s->t - 19)) > 0.8f) { s->held = s->lost = 0; s->top = -99; s->go = fret ? DAMP_LATE : 18; s->ju = 18; s->wait = 0; }
   }
+  /* fretted, 50 to 150 ms after a stroke: the fret was chosen while the reading still moved, and it now says another, steadily: step to it */
+  if (fret && s->moved && !s->go && s->re > 300 && s->re < 900 && fabsf(p - s->t) > 0.75f && s->same > 30) { s->go = DAMP_LATE; s->ju = 18; }
+  /* above what the block plays (240 Hz on the guitar), read in the note's band or loudly in the top one: silence, not a wrong note. A low
+     string ringing under a melody keeps the bass: the reading is its own and its band the louder */
+  if (p > 25.5f || (semis(s, NB - 1) > 25.5f && s->db[NB - 1] > s->db[c] - 9.0f)) *shut = 1;
   if (s->ju) { jump = 1; s->ju--; }
   s->re++; return jump;
 }
 
 void bass_run(S *s, const P *p, const float *x, float *y, float *d, int n) { extern void bass_step(S *, const P *, const float *, float *, float *); for (int i = 0; i < n; i++) bass_step(s, p, x + 8 * i, y + 8 * i, d ? d + 4 * i : 0); }
-void bass_init(S *s) { memset(s, 0, sizeof *s); s->age = 1000000; s->hc = -1; s->first = 1; s->t = s->nw = 12 * log2f(100.0f / 55.0f); s->top = -99; s->dBtop = -99; s->moved = s->free_ = 1; s->held = 1 << 28; s->hy = 1; s->hp = -99; s->fr = 6000; s->re = 0; s->cb = 0; s->pt = 1e9f; }
+void bass_init(S *s) { memset(s, 0, sizeof *s); s->age = 1000000; s->hc = -1; s->first = 1; s->t = s->nw = 10; s->top = -99; s->dBtop = -99; s->moved = s->free_ = 1; s->held = 1 << 28; s->hy = 1; s->hp = -99; s->fr = 6000; s->re = 0; s->cb = 0; s->pt = 1e9f; }
 
 /* one step: eight samples in, eight out (eight samples late: the interpolation) */
 void bass_step(S *s, const P *p, const float *x, float *out, float *dbg) {
@@ -181,7 +192,7 @@ void bass_step(S *s, const P *p, const float *x, float *out, float *dbg) {
   s->ev = follow(s->ev, au, K(1), K(60)); s->e1 += K(1.2f) * (s->ev - s->e1); s->e2 += K(1.2f) * (s->e1 - s->e2); s->dk += K(1.2f) * (expf(-mx(sec - 0.05f, 0) * 20.0f) - s->dk);
   s->fl += K(1.2f) * (mx(s->e2 * p->fill * s->dk - A, 0) - s->fl); A += s->fl;
   /* the note */
-  float shut, hold, lone, jump = turn(s, stroke, &shut, &hold, &lone), f = 55.0f * exp2f(s->t / 12);
+  float shut, hold, lone, jump = turn(s, p->gain[0] > 0, stroke, &shut, &hold, &lone), f = 55.0f * exp2f(s->t / 12);
   s->ph += PI * f / FD; if (s->ph > PI) s->ph -= 2 * PI;
   s->off += PI * f * p->detune / FD; if (s->off > PI) s->off -= 2 * PI;
   /* steady */
@@ -194,6 +205,7 @@ void bass_step(S *s, const P *p, const float *x, float *out, float *dbg) {
   s->hs += K(10) * (s->cur - s->hs);
   float fa = p->fv[3]; for (k = 2; k >= 0; k--) if (sec < p->ft[k + 1]) fa = p->fv[k] + (p->fv[k + 1] - p->fv[k]) * (sec - p->ft[k]) / (p->ft[k + 1] - p->ft[k]);
   s->f1 += K(3) * (fa - s->f1); s->f2 += K(3) * (s->f1 - s->f2); s->n1 += K(3) * (expf(-sec / 0.120f) - s->n1); s->n2 += K(3) * (s->n1 - s->n2);
+  s->d1 += K(120) * (mn(sec / 1.2f, 1) - s->d1);
   s->r1 += K(3) * (mn(1, mx(0, (f / 2 - 41) / 41)) - s->r1); float r = 0.24f + 0.4f * s->r1;
   /* the hand */
   s->hl = follow(s->hl, ar, K(1), K(12)); float l = dB(s->hl + 1e-5f); s->hp = mx(l, s->hp - 40 / FD);
@@ -205,7 +217,7 @@ void bass_step(S *s, const P *p, const float *x, float *out, float *dbg) {
   s->j1 += K(0.75f) * (jump - s->j1); s->j2 += K(0.75f) * (s->j1 - s->j2); s->s1 += K(1.5f) * (shut - s->s1); s->s2 += K(1.5f) * (s->s1 - s->s2); s->o1 += K(2) * (shut - s->o1); s->o2 += K(2) * (s->o1 - s->o2);
   float mute = (1 - 0.7f * s->j2) * (1 - 0.95f * mx(s->s2, s->o2));
   /* ten harmonics: two of their gains renewed at each step, so each every 0.8 ms */
-  for (i = 0; i < 2; i++) { h = (s->n * 2 + i) % NH; s->g[h] = lin(p->lo[h] + p->dh[h] * r + (h < 2 ? 0 : p->sn[h] * s->n2 + p->touch * s->hs)); }
+  for (i = 0; i < 2; i++) { h = (s->n * 2 + i) % NH; s->g[h] = lin(p->lo[h] + p->dh[h] * r + (h < 2 ? 0 : p->sn[h] * s->n2 + p->touch * s->hs - p->die * (h - 1) * s->d1)); }
   float cr = cosf(s->ph), ci = sinf(s->ph), wr = cr, wi = ci, y = 0, er = 0, ei = 0, vr = 0, vi = 0;
   if (p->two > 0) { er = vr = cosf(s->ph + s->off); ei = vi = sinf(s->ph + s->off); }
   for (h = 0; h < NH; h++) { float o = wr * p->dc[h] - wi * p->ds[h];

@@ -77,6 +77,7 @@ body:
         - label: MIDI and Phones blocks (HX_MIDI_BLOCK)
         - label: Hold Sustain block (HX_HOLD_SUSTAIN)
         - label: Bassist block (HX_BASSIST)
+        - label: Bassist soft playing (HX_BASSIST_LEVEL)
         - label: Distortion Mix knobs on the distortions (HX_DIST_XOVER)
         - label: Real block names (HX_REAL_NAMES)
   - type: dropdown

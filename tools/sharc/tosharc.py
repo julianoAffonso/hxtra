@@ -104,6 +104,7 @@ class Fn:
         if isinstance(n, ast.Call):
             f = n.func.id
             if f in ("max", "min"): a, t, _ = s.x(n.args[0]); b, u, _ = s.x(n.args[1]); assert t == u, ast.dump(n); return s.alu(f"{t}{{d}} = {f.upper()}({t}{{0}}, {t}{{1}})", (a, b), t)
+            if f == "fix": a, t, _ = s.x(n.args[0]); return s.alu("R{d} = FIX F{0}", (a,), "R")
             if f in ("abs", "flt"): a, t, _ = s.x(n.args[0]); return s.alu({"abs": f"{t}{{d}} = ABS {t}{{0}}", "flt": "F{d} = FLOAT R{0}"}[f], (a,), "F" if f == "flt" else t)
             return s.math({"log2": "LOG2", "exp2": "EXP2", "sqrt": "SQRT"}[f], n.args)
         raise SyntaxError(ast.dump(n))

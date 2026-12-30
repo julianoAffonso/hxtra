@@ -57,7 +57,7 @@ def planned(slots, level=False):
     """sharc_pack.plan at the block's place beside `slots` NAM slots -> (sections, the opener's entry, facts, lo, hi)."""
     lo = block3.room(slots)[0]
     hi = block3.nw(block3.pm_at(lo + pb.ROOM))
-    return (*sharc_pack.plan(pb.source(level), lo, hi, pb.LEVEL_TABLE if level else sharc_pack.SLOTS), lo, hi)
+    return (*sharc_pack.plan(pb.source(level), lo, hi), lo, hi)
 
 
 class Block:
@@ -255,7 +255,7 @@ def test_every_word_opens_as_packed(slots):
     block.instance(I0)
     calls = block.open(facts)
     assert block.most_opening < 7000, 'opening takes more of the DSP than the open block plays with'
-    assert calls == len(facts['words']) // 3 and calls * 16 < 0.35 * RATE       # two instructions a call: 0.34 s
+    assert calls == len(facts['words']) // 3 and calls * 16 < 0.37 * RATE       # two instructions a call: 0.36 s
     assert [block.sim.dm[lo + i] for i in range(len(facts['words']))] == facts['words']
     outside = [a for a in block.written if not (lo <= a < hi or BO <= a < BO + 16)]
     assert not outside, [hex(a) for a in outside[:8]]

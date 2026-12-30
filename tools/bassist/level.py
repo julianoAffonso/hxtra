@@ -19,8 +19,8 @@ def _k(ms):                              # reference.c's K(), in single precisio
     return F(1) - np.exp(F(-1000) / (F(ms) * F(6000)))
 
 
-C = dict(inv600=F(1) / F(600), k1=_k(1), k80=_k(80), k5=_k(5), k100=_k(100), cflat=F(2.2), quiet=F(10) * F(0.006), rise=F(1.25), nmax2=F(2) * F(0.006),
-         npk=F(1.6), forget=F(2) * F(1.6), floor=F(1e-4), played=F(1.3), ncap=F(0.02), nrel=F(0.25), p0=F(0.0145), slope=F(1) - F(0.06), gmax=F(32),
+C = dict(inv600=F(1) / F(600), k1=_k(1), k80=_k(80), k5=_k(5), k100=_k(100), cflat=F(2.2), quiet=F(10) * F(0.0004), rise=F(1.25), nmax2=F(2) * F(0.006),
+         npk=F(1.6), forget=F(2) * F(1.6), floor=F(3e-4), played=F(1.3), ncap=F(0.02), nrel=F(0.25), p0=F(0.0145), slope=F(1) - F(0.06), gmax=F(32),
          one=F(1), near=F(1.01), close=F(0.72), tiny=F(3e-5), jump=F(1.3), die=F(1) - F(0.08))
 CODE = r"""
 // The level stage (tools/bassist/level.py; reference.c under LEVEL). The block is as before down to a recent stroke peak of 0.0145; under it a gain,
@@ -349,6 +349,9 @@ def splice(t, words):
     t = _sub(t, "    DM(4, I2) = R4;\n// the stroke\n", "    DM(4, I2) = R4;\n    CALL lv_in;\n// the stroke\n")
     old = "    CALL level_;\n    R4 = DM(16, I2);\n    R5 = DM(31, I2);\n    F4 = F4 * F5, R5 = DM(2, I1);\n"
     t = _sub(t, old, old + "    R6 = DM(%d, I0);\n    R6 = PASS R6;\n    IF NE R4 = R4 - R4;                   // nothing above the noise: shut\n    R6 = DM(%d, I0);\n    R6 = PASS R6;\n    IF NE R4 = R4 - R4;                   // nothing but what stands still: shut\n" % (at["shut"], at["hum"]))
-    old = "    COMP(F4, F6);\n    IF GT DM(8, I2) = R5;\n"
-    t = _sub(t, old, old + "    R4 = DM(%d, I0);\n    R4 = PASS R4;\n    IF NE DM(8, I2) = R5;                  // and muted\n" % at["hum"])
+    # t > top: shut. The compiler names the registers as it likes: the one that holds 1.0 is read from it, and R4 is loaded anew right after
+    old = re.findall(r"    COMP\(F4, F\d\);\n    IF GT DM\(8, I2\) = R[0-35-9];\n(?=    R4 = DM\()", t)
+    assert len(old) == 1, old
+    one = old[0].rsplit("= ", 1)[1].split(";")[0]
+    t = _sub(t, old[0], old[0] + "    R4 = DM(%d, I0);\n    R4 = PASS R4;\n    IF NE DM(8, I2) = %s;                  // and muted\n" % (at["hum"], one))
     return t.rstrip("\n") + "\n" + code, end

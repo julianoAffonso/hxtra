@@ -30,16 +30,16 @@ IN, GIN = df2(np.vstack([butter(2, 180.0, FS)] * 2 + [butter(4, 1500, FS)])); LP
 H55, H30 = (butter(2, f, FD, high=True)[0] for f in (55, 30)); T_ = dict(voice=[], far=[])
 def split(v, body):
     q = T.params(v, body).astype(float); s = q[:55].reshape(11, 5); r = q[79:]; return dict(bell=np.r_[s[6], s[7]], bank=r[:64].reshape(4, 8, 2).transpose(0, 2, 1).ravel(), cen=r[64:72], lo=r[72:82], dh=r[82:92], sn=r[92:102], dc=r[102:112], ds=r[112:122], touch=r[122], comp=r[123], fill=r[124], body=r[125], two=r[126], det=r[127], ft=r[129:133], fv=r[133:137])
-assert len(T.params("jazz")) == 55 + 24 + 137
+assert len(T.params("jazz")) == 55 + 24 + 138
 for v in ORDER:
     a, m = split(v, 0.0), split(v, 5.0); t = a["ft"].copy(); t[1:] = np.maximum(t[1:], t[:-1] + 1e-3); sn = a["sn"]; assert np.allclose(sn[1:], sn[1] + 0.28 * np.arange(9), atol=1e-6) and a["ft"][0] == a["fv"][0] == 0
-    T_["voice"] += [*a["lo"], *a["dh"], a["touch"], a["comp"], a["fill"], VOICE[v]["tone"], sn[1] - 0.28, 0.0, *a["ft"][1:], *(np.diff(a["fv"]) / np.diff(t)), *[q[0] for q in BODY[v]], *[q[1] for q in BODY[v]], *(np.array(LEVEL[v]) + 20 * np.log10(VOICE[v]["body"]))]
+    T_["voice"] += [*a["lo"], *a["dh"], a["touch"], a["comp"], a["fill"], VOICE[v]["tone"], sn[1] - 0.28, 0.0, *a["ft"][1:], *(np.diff(a["fv"]) / np.diff(t)), *[q[0] for q in BODY[v]], *[q[1] for q in BODY[v]], *(np.array(LEVEL[v]) + 20 * np.log10(VOICE[v]["body"])), VOICE[v].get("die", 0.0)]
 STRIDE = len(T_["voice"]) // 5; far = split("moog", 10.0); base = split("moog", 0.0); f_ = VOICE["moog"]["far"]
 T_["far"] = [*(far["lo"] - base["lo"]), *(far["dh"] - base["dh"])]; P0 = base
 g = tosharc.Gen()
 g.sym.update(ivoice=("R", "i", 5, 1), region=("F", "i", 6, 1), body=("F", "i", 7, 1), tone=("F", "i", 8, 1), level=("F", "i", 9, 1), on=("R", "i", 10, 1))
 n = g.inst(11, "R", "init kvoice left age re cb cand cnt note loud hc sel nb hp tick five gi moved closed free same near held wait lost go ju gone fr first")
-n = g.inst(n, "F", "kbody ktone kregion vbody two top_ touch:12 bd:3 ce q sl ce2 ev e1 e2 dk dkr ex fl pk ref cur hs f1 f2 r1 n1 n2 u v y hl hpk hy hz j1 j2 s1 s2 o1 o2 cr ci er ei t nw top dbtop lvl gl s55a s55b sq:6 bl:10 pb0:2 pa1:2 pb2:2 pa2:2")
+n = g.inst(n, "F", "kbody ktone kregion vbody two top_ touch:12 bd:3 ce q sl ce2 ev e1 e2 dk dkr ex fl pk ref cur hs f1 f2 r1 n1 n2 u v y hl hpk hy hz j1 j2 s1 s2 o1 o2 cr ci er ei t nw top dbtop lvl gl s55a s55b sq:6 bl:7 die d1 tune pb0:2 pa1:2 pb2:2 pa2:2")
 TMP = n; n = g.inst(n, "F", "raw ar u_ au A shut hold lone jump p f m big x_ y_ zr zi c_ o_ gh mute grown lev w_ d_ a_ b_ arg res al xa xb semi_c same_p r_ s_")
 n = g.inst(n, "R", "stroke up_ b_i q_ h9 lo_i best_ sung rises vt idx nbh"); TEMPS = set(range(TMP, n)); PERSIST = n
 n = g.inst(n, "F", f"y0 oc:12 so:6 lo:{NH} dh:{NH} g:{NH} si:8"); t0 = n; n = g.inst(n, "F", "rin:16 e:8 as_h:8"); TEMPS |= set(range(t0, n))
@@ -48,7 +48,7 @@ SAVE_AT = WORDS                                                      # the calle
 NT = g.table(0, "F", "PR0:8 PR1:8 PI0:8 PI1:8 CEN:8 DC:10 DS:10 LPC:8 PAL:2 PC2:2"); VT_AT = 0
 nt = g.table(NT, "F", f"FAR:20 VT:{5*STRIDE}")
 A_ = g.sym['touch'][2]; g.sym.update({q: ('F', 'i', A_ + i, 1) for i, q in enumerate('comp fill fc sn0'.split(), 1)}, ft0=('F', 'i', A_ + 5, 7))
-k = {f"K{str(m).replace('.','_')}": K(m) for m in (0.75, 1, 1.2, 1.5, 2, 3, 4, 5, 8, 10, 12, 15, 16, 25, 60, 80, 250, 1500)}; g.consts.update(k); g.consts.update(GIN=GIN, DB=float(20 * np.log10(2)), PEX=float(np.exp(-1 / 720)), PDK=float(np.exp(-20 / FD)), D250=1 - K(250), W0=float(np.pi * 55 / FD))
+k = {f"K{str(m).replace('.','_')}": K(m) for m in (120, 0.75, 1, 1.2, 1.5, 2, 3, 4, 5, 8, 10, 12, 15, 16, 25, 60, 80, 250, 1500)}; g.consts.update(k); g.consts.update(GIN=GIN, DB=float(20 * np.log10(2)), PEX=float(np.exp(-1 / 720)), PDK=float(np.exp(-20 / FD)), D250=1 - K(250), W0=float(np.pi * 55 / FD))
 def hp(name, c, x, s): return f"xb = {x}\ny_ = {float(c[0])!r} * xb + {s}a\n{s}a = {float(c[1])!r} * xb - {float(c[4])!r} * y_ + {s}b\n{s}b = {float(c[2])!r} * xb - {float(c[5])!r} * y_\n"
 
 STEP = "raw = raw * GIN\n" + hp("", H55, "raw", "s55") + """
@@ -104,6 +104,7 @@ hs = hs + (cur - hs) * K10
 x_ = flt(age) * 0.000166666667; d_ = 0.0
 for k in range(3): d_ = d_ + (min(max(x_, ft0[k]), ft0[k + 1]) - ft0[k]) * ft0[k + 4]
 f1 = f1 + (d_ - f1) * K3; f2 = f2 + (f1 - f2) * K3; n1 = n1 + (ex - n1) * K3; n2 = n2 + (n1 - n2) * K3
+d1 = d1 + (min(x_ * 0.833333333, 1.0) - d1) * K120
 r1 = r1 + (min(1.0, max(0.0, (f * 0.5 - 41.0) * 0.0243902439)) - r1) * K3; r_ = 0.24 + 0.4 * r1
 'the hand'
 hl = hl + (ar - hl) * (K1 if ar > hl else K12); x_ = log2(hl + 0.00001) * DB; hpk = max(x_, hpk - 0.00666666667)
@@ -133,10 +134,10 @@ if arg < 0.004: x_ = arg * 250.0; res = res * x_ * x_
 x_ = w_ * w_; a_ = 1.0 - x_ * (0.5 - x_ * 0.0416666667); b_ = w_ * (1.0 - x_ * (0.166666667 - x_ * 0.00833333333))
 """,
  semis="""
-'idx = a band -> semi_c = what it reads, semitones over 55 Hz, held between 70 and 235 Hz'
+'idx = a band -> semi_c = what it reads, semitones over 55 Hz, held between 70 and 400 Hz'
 x_ = br[idx]; w_ = bi[idx]
 if w_ <= 0.0: semi_c = 4.1750797
-elif w_ >= 0.25115 * x_: semi_c = 25.1423175
+elif w_ >= 0.4452287 * x_: semi_c = 34.3499577
 elif w_ < 0.0734361 * x_: semi_c = 4.1750797
 else: w_ = w_ / x_; x_ = w_ * w_; semi_c = 12.0 * log2(w_ * (1.0 - x_ * (0.333333333 - x_ * (0.2 - x_ * 0.142857143))) * 17.3623539)
 """,
@@ -210,15 +211,23 @@ if moved == 0 and free == 0:
         if near >= 30: free = 1
         if closed == 1: shut = 1.0
 if go > 0:
+    if go > 18: shut = 1.0
     go = go - 1
-    if go == 0: t = nw
+    if go == 0:
+        t = nw
+        if vt != 4: t = flt(fix(p - tune)) + tune
 elif moved == 0:
     if re >= 150 and same > (120 if p > 14.5 else 24) or re >= 540:
         moved = 1; wait = 0; held = 0; lost = 0; top = -99.0
-        if d_ >= 0.6: nw = p; go = 18; ju = 18
+        if d_ >= 0.6:
+            nw = p; go = 18; ju = 18
+            if vt != 4 and closed == 0: go = 72
 elif d_ < 0.6:
-    if held < 600: t = t + (p - t) * 0.004
-    elif same > 0: t = t + (p - t) * 0.0008
+    if vt == 4:
+        if held < 600: t = t + (p - t) * 0.004
+        elif same > 0: t = t + (p - t) * 0.0008
+    elif held == 600 and same > 0:
+        x_ = p - tune; tune = tune + (x_ - flt(fix(x_))) * 0.5
     wait = 0; lost = 0; held = held + 1; top = max(top, lev)
 else:
     if wait == 0 or abs(p - nw) > 0.5: nw = p; wait = 0
@@ -231,13 +240,18 @@ else:
                 if grown > 2.0 and lev > top - 6.0: best_ = 1
             elif (sung == 0 or grown > 2.0) and lev > top - 12.0: best_ = 1
         d_ = nw - t
-        if best_ == 1 and min(abs(d_ - 12.0), abs(d_ - 19.0)) > 0.8: held = 0; lost = 0; top = -99.0; go = 18; ju = 18; wait = 0
+        if best_ == 1 and min(abs(d_ - 12.0), abs(d_ - 19.0)) > 0.8: held = 0; lost = 0; top = -99.0; ju = 18; wait = 0; go = 66 if vt != 4 else 18
+if vt != 4 and moved == 1 and go == 0 and re > 300 and re < 900 and same > 30:
+    if abs(p - t) > 0.75: go = 66; ju = 18
+if p > 25.5: shut = 1.0
+if db[7] > lev - 9.0:
+    if bi[7] > 0.0 and bi[7] > br[7] * 0.2566578: shut = 1.0
 if ju > 0: jump = 1.0; ju = ju - 1
 if re < 100000000: re = re + 1
 """,
  onegain="""
 x_ = lo[idx] + dh[idx] * r_
-if idx > 1: x_ = x_ + (sn0 + 0.28 * flt(idx)) * n2 + touch[0] * hs
+if idx > 1: x_ = x_ + (sn0 + 0.28 * flt(idx)) * n2 + touch[0] * hs - die * d1 * flt(idx - 1)
 g[idx] = exp2(x_ * 0.166096405)
 """,
  knobs="""
@@ -248,6 +262,7 @@ two = 0.0; x_ = kbody * 0.2; d_ = 0.0
 if vt == 4: d_ = x_ * 0.5; two = d_ * TWO
 for k in range(10): lo[k] = VT[h9 + k] + d_ * FAR[k]; dh[k] = VT[h9 + k + 10] + d_ * FAR[k + 10]
 for k in range(12): touch[k] = VT[h9 + k + 20]
+die = VT[h9 + STRIDE - 1]
 fc = fc + d_ * 600.0
 if x_ > 1.0: x_ = x_ - 1.0; h9 = h9 + 1
 for k in range(3): idx = h9 + (k + k + k); bd[k] = VT[idx + 32] + (VT[idx + 33] - VT[idx + 32]) * x_
@@ -284,7 +299,7 @@ for k in range(10):
     p = DC[k]; s_ = DS[k]; y_ = y_ + (a_ * p - b_ * s_ + two * (c_ * p - d_ * s_)) * g[k]
     x_ = a_ * cr - b_ * ci; b_ = a_ * ci + b_ * cr; a_ = x_; x_ = c_ * er - d_ * ei; d_ = c_ * ei + d_ * er; c_ = x_
 """
-BEGIN = "if init == 0:\n" + "".join(f"    {n} = {v}\n" for n, v in INITV.items()) + """    t = nw = 10.350006; top = dbtop = hpk = -99.0; hy = 1.0; cr = 1.0; er = 1.0; kvoice = ivoice; ktone = tone; kbody = body
+BEGIN = "if init == 0:\n" + "".join(f"    {n} = {v}\n" for n, v in INITV.items()) + """    t = nw = 10.0; top = dbtop = hpk = -99.0; hy = 1.0; cr = 1.0; er = 1.0; kvoice = ivoice; ktone = tone; kbody = body
     for k in range(8): oc[k] = LPC[k]
     ktone = min(max(ktone, 0.0), 10.0); kbody = min(max(kbody, 0.0), 10.0)
 lvl = exp2(level * 0.166096405)
@@ -351,7 +366,7 @@ sr_e:   F1 = F1 * F3;
 SAVE = [f"I{i}" for i in range(1, 13)] + [f"L{i}" for i in range(1, 13)] + ["M4", "M12"]
 def words(a): return "".join("    .word " + ", ".join(f"{q:#x}" for q in a[i:i + 8]) + "\n" for i in range(0, len(a), 8))
 fw = lambda a: words([tosharc.bits(float(q)) for q in a])
-def build(alone=True):
+def generate(alone=True):
     """alone: with the caller's registers all saved here; False: R0-R15, I4-I7, L4-L7 and MODE1 are the opener's to save (pack.py), and I1, I2 are read where it calls"""
     save = [r for r in SAVE if alone or r not in [f"{q}{i}" for q in 'IL' for i in range(4, 8)]]; k0 = 1 + len(save); rs = range(16 if alone else 0)
     at = lambda n: g.sym[n][2]; fns = {**SUBS, "step": STEP, "begin": BEGIN}; g.pool.v = []; g.n = 0; P(0.125); m = math()
@@ -451,12 +466,62 @@ BS_CON:
 {words(g.pool.v)}BS_SAVE: .space {k0 + len(rs)}
 .section pm BS_PM_BASE
 {main}{"".join(fn(n) for n in code)}{m}"""
+def build(alone=False, stage=False):
+    """The text of bassist.asm, or with stage of bassist_level.asm (the level stage of level.py put in). alone: with the caller's registers all
+    saved in it, for running it without the opener."""
+    text = generate(alone)
+    return shrink(level.splice(text, WORDS)[0] if stage else text)
+
+
+def shrink(t):
+    """What the compiler writes twice, once: each a routine. The same results as the text written out."""
+    def sub(old, new):
+        nonlocal t
+        assert t.count(old) == 1, (old, t.count(old))
+        t = t.replace(old, new)
+    # the two halves of a call differ in the input sample they take
+    a, m, b = t.index('    R0 = DM(236, I0);\n    DM(131, I0) = R0;'), t.index('    R0 = DM(244, I0);'), t.index('bs_x:\n')
+    first, second = (t[t.index('    DM(131, I0) = R0;\n    CALL step;', i):j] for i, j in ((a, m), (m, b)))
+    assert first.replace('bs_o0', 'bs_o1') == second
+    t = t[:a] + '    R0 = DM(236, I0);\n    CALL out8;\n    R0 = DM(244, I0);\n    CALL out8;\n' + t[b:]
+    sub('cascade:                                // F8', 'out8:                                   // R0 the input at 6 kHz: a step, then its eight samples out at I7\n'
+        + first.replace('bs_o0', 'bs_o') + '    RTS;\ncascade:                                // F8')
+    # the two oscillators are turned and held at size 1 the same way
+    # (its lines are read from the text: the numbers in the constants' places are the compiler's)
+    found = re.findall(r'    F5 = F5 \* F7, R8 = DM\(29, I2\);\n((?:    .*;\n){9})', t)
+    assert len(found) == 2 and found[0] == found[1] and found[0].endswith('    F5 = F5 - F7;\n'), found
+    body = found[0]
+    def turned(old_a, old_b, mid, end, new):
+        nonlocal t
+        head = f'    R4 = DM({old_a});\n    R5 = DM(28, I2);\n    F6 = F4 * F5, R7 = DM({old_b});\n    F5 = F5 * F7, R8 = DM(29, I2);\n'
+        assert t.count(head) == 1
+        a = t.index(head)
+        assert t[a:].startswith(head + body + mid + end)
+        t = t[:a] + f'    R4 = DM({old_a});\n    R7 = DM({old_b});\n    CALL spin;\n' + new + t[a + len(head + body + mid + end):]
+    turned('31, I1', '-32, I2', '    F4 = F4 * F5;\n', '    F6 = F6 * F5, DM(-32, I2) = R4;\n    R4 = DM(-19, I1);\n    F4 = PASS F4, DM(31, I1) = R6;\n',
+           '    DM(-32, I2) = R4;\n    R4 = DM(-19, I1);\n    F4 = PASS F4, DM(31, I1) = R6;\n')
+    turned('-31, I2', '-30, I2', '    F6 = F6 * F5;\n', '    F4 = F4 * F5, DM(-31, I2) = R6;\n    DM(-30, I2) = R4;\n', '    DM(-31, I2) = R6;\n    DM(-30, I2) = R4;\n')
+    sub('begin:\n    R4 = DM(11, I0);', 'spin:                                   // the oscillator (R4, R7) turned by (DM(28), DM(29)) and held at size 1: -> (R4, R6)\n'
+        '    R5 = DM(28, I2);\n    F6 = F4 * F5, R8 = DM(29, I2);\n    F5 = F5 * F7;\n' + body + '    F4 = F4 * F5;\n    F6 = F6 * F5;\n    RTS;\nbegin:\n    R4 = DM(11, I0);')
+    # the eight levels into the history, at a slot
+    loop = lambda end, off: (f'    I4 = I0;\n    MODIFY(I4, 364);\n    I5 = 0;\n    LCNTR = 8, DO {end} UNTIL LCE;\n    R5 = DM({off});\n    R6 = I5;\n'
+                             f'    R6 = R5 + R6, R7 = I0;\n    R6 = R6 + R7, R4 = DM(-32, I4);\n    I6 = R6;\n    DM(348, I6) = R4;\n    MODIFY(I4, M4);\n{end}:  MODIFY(I5, M4);\n')
+    for off in ('-21, I3', '24, I0'):
+        ends = re.findall(r'DO (_b\d+) UNTIL LCE;\n    R5 = DM\(' + off + r'\);\n    R6 = I5;\n    R6 = R5 \+ R6, R7 = I0;\n', t)
+        assert len(ends) == 1, (off, ends)
+        sub(loop(ends[0], off), f'    R5 = DM({off});\n    CALL copy8;\n')
+    sub('turn:\n// the note', 'copy8:                                  // the eight levels into the history at slot R5\n'
+        + loop('cp_e', '0, I0').replace('    R5 = DM(0, I0);\n', '') + '    RTS;\nturn:\n// the note')
+    return t
+
+
 def main():
-    text = build(alone=False)
-    for out, source in (OUT, text), (OUT_LEVEL, level.splice(text, WORDS)[0]):
-        open(out, 'w').write(source)
-        print(f'[+] Wrote {os.path.relpath(out)}')
+    text = build()                      # before the file is opened: a failure leaves it as it was
+    open(OUT, 'w').write(text)
+    print(f'[+] Wrote {os.path.relpath(OUT)}')
 
 
 if __name__ == '__main__':
-    main()
+    for out, text in (OUT, build()), (OUT_LEVEL, build(stage=True)):     # built before the file is opened: a failure leaves it as it was
+        open(out, 'w').write(text)
+        print(f'[+] Wrote {os.path.relpath(out)}')

@@ -5,7 +5,7 @@ unpacked: packed, with the opener, about 7 KB.
 The coder is a bit-by-bit arithmetic coder: each bit's chance is guessed from three hashed contexts (which byte of the
 instruction and the bits before; the byte above; the opcode). The words packed are the ones the boot loader would write (data,
 then two 48-bit instructions in three words), so opening is plain 32-bit stores. The opener stands in front of the kernel as the
-primitive's process function: each call opens two instructions, about what a call of the open kernel costs, its output silent meanwhile (under 0.35 s after the
+primitive's process function: each call opens two instructions, about what a call of the open kernel costs, its output silent meanwhile (about 0.4 s after the
 first call),
 and once all are open it hands every call to the kernel. A wrong sum of the opened words leaves it silent for good. The coder uses
 only integers and single-precision add and multiply, so Python and the DSP agree to the bit.
@@ -19,7 +19,7 @@ import sasm
 import tosharc
 from block3 import nw, pm_at
 
-SLOTS, LR = 2700, 0.3                   # the coder's table (words) and its rate
+SLOTS, LR = 2100, 0.3                   # the coder's table (words, of Block 3: a smaller one packs a little worse) and its rate
 K1, K2 = 0x9E3779B1, 0x2F0B4C47         # the contexts' hashes
 M32 = 0xFFFFFFFF
 TOP = (1 << 31) - 1                     # the coder's first range

@@ -339,10 +339,10 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 *New block: Pitch/Synth › Mono › Bassist. HX Stomp only, a DSP box on the setup page*
 
-- Play the guitar and hear a bass an octave down, and only the bass: Precision, Jazz, Hofner, Acoustic or Moog.
+- Play the guitar and hear a bass an octave down, and only the bass: Precision, Jazz, Hofner, Acoustic or Moog ([what the voices were fitted to](docs/research/features/bassist.md#what-the-voices-were-fitted-to): among others an old Precision recorded by tim.kahn, CC BY 4.0).
 - **Tone**, **Body** (0 … 10), **Range** (the highest guitar note that gets a bass) and **Level** (−60 … +12 dB). Off is silent.
-- It follows one note at a time (the root of a chord), some 70 ms behind the stroke; after power-up it is silent for 0.34 s while it opens. It counts 5.9% toward the DSP limit and fits in a build with 1 NAM A2 Lite block or none.
-- **Soft playing** (a second box, off unless ticked): soft playing comes out nearly as loud as hard playing, instead of fading. It takes more DSP program space, so fewer other features fit beside 1 NAM block.
+- It follows one note at a time (the root of a chord), some 70 ms behind the stroke; above about 240 Hz on the guitar it is silent; after power-up it is silent for about 0.4 s while it opens. It counts 5.9% toward the DSP limit and fits in a build with 1 NAM A2 Lite block or none.
+- **Soft playing** (a second box, off unless ticked): very soft playing no longer fades away. It takes more DSP program space, so fewer other features fit beside 1 NAM block.
 
 ### <img src="docs/assets/icons/hold-sustain.svg" width="28" height="28" align="top" alt=""> Hold Sustain
 

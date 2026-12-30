@@ -82,12 +82,14 @@ def test_every_selection_that_fits_places_clear_of_each_other_and_inside_the_roo
     lo, hi = block3.room(slots)
     for n in range(len(EVERY) + 1):
         for on in itertools.combinations(EVERY, n):
+            if any(f in block3.PART_OF and block3.PART_OF[f] not in on for f in on):
+                continue                # a part of a feature (the Bassist's level stage) is never built without it
             env = env_of(on, slots)
             if not block3.fits(slots, on):
                 with pytest.raises(SystemExit, match=f'{slots} NAM slots leave'):
                     block3.slots(env)
                 continue
-            got = [(a, b) for f in on for a, b in ranges(f, env) if a < b]     # the Bassist's room is all data
+            got = [(a, b) for f in on if f not in block3.PART_OF for a, b in ranges(f, env) if a < b]     # the Bassist's room is all data
             assert all(lo <= a and b <= hi for a, b in got)
             assert not any(overlap(a, b) for a, b in itertools.combinations(got, 2))
             top = [f for f in on if f not in block3.BOTTOM and f not in block3.PART_OF]
@@ -249,8 +251,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 4             # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_FX_GATE', 'HX_GR', 'HX_USB_MONITOR', 'HX_GATE_SC', 'HX_PHONES_BLOCK', 'HX_IO_METER', 'HX_OVERLOAD_GUARD', 'HX_DI_BLEND'])
+ENTRY2_LEFT = 0             # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_CLICK', 'HX_GR', 'HX_BASSIST'])
 
 
 def test_entry2_has_every_features_bytes():
