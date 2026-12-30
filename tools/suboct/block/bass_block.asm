@@ -1,6 +1,11 @@
-// The bass block: guitar in, one bass voice an octave down, out. Made by tools/suboct/block/kernel.py from the steps of bass.c; do not edit by hand.
-// Then, by hand: the level stage (lv_in, called by step, and the shut-off it sets) and its 26 words of the instance.
-// Called once per 16 samples with I0 the instance (543 words), I1 the input, I2 the output. Knobs at DM(5..10, I0): voice 0-4, region, body, tone 0-10, level dB, on.
+// bass_block.asm - the Bassist block's kernel: guitar in, one bass voice an octave down, out. Made by tools/suboct/block/kernel.py from
+// the steps of the study's follow.c; do not edit by hand.
+// With the level stage (tools/suboct/block/level.py): lv_in, called by step, the shut-offs it sets and its
+// 26 words of the instance.
+//
+// Called once per 16 samples with I0 the instance (543 words), I1 the input, I2 the output. Knobs (the generic store puts
+// pid p in DM(p, I0)): DM(5) Voice 0..4, DM(6) Range, DM(7) Body, DM(8) Tone 0..10, DM(9) Level (dB), DM(10) On (the block's
+// on/off). The caller saves R0-R15, I4-I7, L4-L7 and MODE1 (tools/suboct/block/pack.py).
 .section dm BS_DM_BASE
 BS_CON:
     .word 0x3f7c55e1, 0x3f7bcdb1, 0x3f7b293a, 0x3f7a688f, 0x3f798bc6, 0x3f7892f7, 0x3f777e3f, 0x3f764dbc
@@ -205,7 +210,7 @@ bs_p:   F12 = F3 * F4, F8 = F8 + F12, F2 = DM(I4, M4), F4 = PM(I12, M12);
     F8 = F8 + F12;
     RTS;
 level_:
-// chain.compress: arg = the follower -> res = the gain
+// compress: arg = the follower -> res = the gain
     R6 = DM(30, I2);
     R7 = PM(-24, I8);
     F0 = MAX(F6, F7), R4 = DM(-16, I1);
@@ -618,7 +623,7 @@ copy8:                                  // the eight levels into the history at 
 cp_e:  MODIFY(I5, M4);
     RTS;
 turn:
-// the note: voices.turn
+// the note: turn
     R4 = DM(21, I0);
     DM(-15, I3) = R4;
     CALL semis;
@@ -1419,7 +1424,7 @@ _b1531:  MODIFY(I5, M4);
     DM(-31, I2) = R6;
     DM(-30, I2) = R4;
 _b1532:
-// voices.steady
+// steady
     R4 = DM(9, I2);
     F4 = PASS F4;
     IF LE JUMP (PC, _b1533);
@@ -1905,11 +1910,12 @@ sr_e:   F1 = F1 * F3;
     F0 = F0 * F1;
     RTS;
 
-// The level stage (tools/suboct in the study: follow.c). The block is as before down to a recent stroke peak of 0.0145; under it a gain, boost only, that is a
-// smooth function of that peak (softer in is still softer out, by 0.06 dB a dB), and a shut-off under the idle noise. At and above it the gain is exactly 1.
-// The recent peak: of the last three halves of 0.5 s in which something was played, and at once of a louder one.
-// A struck string jumps, then dies away: what does neither for 180 ms (mains hum, or hum under a knob turned up) is shut and muted when brought up.
-// in: DM(3, I2) the high-passed sample. out: DM(3, I2) with the gain, DM(4, I2) and F4 its size, 539 = 1 when nothing stands above the noise
+// The level stage (tools/suboct/block/level.py; follow.c). The block is as before down to a recent stroke peak of 0.0145; under it a gain,
+// boost only, that is a smooth function of that peak (softer in is still softer out, by 0.06 dB a dB), and a shut-off under the idle noise.
+// At and above it the gain is exactly 1. The recent peak: of the last three halves of 0.5 s in which something was played, and at once of a
+// louder one. A struck string jumps, then dies away: what does neither for 180 ms (mains hum, or hum under a knob turned up) is shut and muted
+// when brought up.
+// in: DM(3, I2) the high-passed sample. out: DM(3, I2) with the gain, DM(4, I2) and F4 its size; 539 = 1 when nothing stands above the noise
 lv_in:
     R4 = DM(3, I2);
     F8 = ABS F4;                            // ar

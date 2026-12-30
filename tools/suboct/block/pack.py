@@ -7,7 +7,7 @@ import os, sys
 D = os.path.dirname(os.path.abspath(__file__)); [sys.path.insert(0, D + q) for q in ("/../..", "/../../sharc", "/..", "")]
 import numpy as np, sasm
 # SLOTS, the coder's table, is room in Block 3 as much as the kernel is: a smaller one packs a little worse (Entry 2 has the bytes) and leaves the words to the builds' features
-ASM = D + "/bass_block.asm"                                           # kernel.build(False), written by `kernel.py packed`
+ASM = D + "/bass_block.asm"                                           # kernel.build(False), written by kernel.py
 SLOTS, LR = 2100, 0.3; K1, K2 = 0x9E3779B1, 0x2F0B4C47; F = np.float32; M32 = 0xFFFFFFFF; TOP = (1 << 31) - 1
 def image(dm):
     """the kernel assembled with its data at normal word dm -> (words, entry's 48-bit address). The code starts at an even instruction, three words to two."""

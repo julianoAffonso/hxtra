@@ -245,6 +245,5 @@ def test_a_build_without_the_room_says_so():
 
 
 def test_the_kernel_in_the_repository_is_the_generators():
-    pytest.importorskip('scipy')
-    generator = pytest.importorskip('kernel', reason='the generator (kernel.py and the study it reads) is not in this tree')
+    import kernel as generator
     assert generator.build(False) == open(os.path.join(BLOCK, 'bass_block.asm')).read()
