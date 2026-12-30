@@ -1,4 +1,4 @@
-# Bassist (`HX_BASSIST=1`, `tools/patch_bassist.py`, `src/sharc/bassist.asm`, `tools/bassist/`, `tools/sharc/tosharc.py`, `tools/sharc/sharc_pack.py`, `tools/features/bassist.py`)
+# Bassist (`HX_BASSIST=1`, `tools/patch_bassist.py`, `src/sharc/bassist.asm`, `src/sharc/bassist_level.asm`, `tools/bassist/`, `tools/sharc/tosharc.py`, `tools/sharc/sharc_pack.py`, `tools/features/bassist.py`)
 
 A block that plays a bass an octave under the guitar: guitar in, one bass voice out, the guitar itself not passed on. HX Stomp only. Status tags as in [conventions.md](../conventions.md).
 
@@ -35,10 +35,23 @@ A block that plays a bass an octave under the guitar: guitar in, one bass voice 
 - **The opener** took four instructions a call, about twice the block's load while it ran; it now takes two.
 - With every knob still, the output is bit for bit the earlier kernel's.
 
+## Soft playing: the level stage (`HX_BASSIST_LEVEL=1`, a box of its own, off unless asked for)
+
+Without it the block fades as the player plays softer, and a soft enough one gets nothing. With it the kernel is `src/sharc/bassist_level.asm`: the same kernel with a stage in front (`tools/bassist/level.py`, hand-written SHARC; `reference.c` has it under `LEVEL`). Without the switch the kernel is the one above, unchanged.
+
+- **What it does.** It takes the recent stroke peak (the largest of the last three halves of 0.5 s in which something was played, and at once a louder one; below 180 Hz). Under 0.0145 (−37 dBFS) it applies a gain, boost only, up to +30 dB, so that the block sees 0.06 dB for each dB under it. At and above it the gain is exactly 1, and the output is bit for bit that of the kernel without the stage.
+- **Level** [verified offline: `reference.c` on a sequence of strummed guitar]: with the passage itself about at that point, playing 12 and 18 dB softer comes out 1.1 and 1.4 dB under it. Above the point the block fades with the input as it does without the stage, so hard playing still comes out louder than soft. In loud and soft segments in random order the output never falls by more than 0.3 dB as the input rises. Of a 6 dB accent about 2.9 dB is left in soft playing, as the block leaves when loud.
+- **Settling.** A softer passage is taken up in 1.5 to 2 s; a louder one at once. The first stroke from silence is believed 0.36 s later.
+- **Noise and hum.** A level that neither jumps nor falls for 180 ms is not played: it is shut and muted while the gain is above 1. Over 200 synthetic cases of 50 and 60 Hz hum (peaks −70 to −45 dBFS; from the start, plugged in, under playing, ramping up), 12 gave more than 0.3 s of sound where the block without the stage was silent, the longest 0.4 s [verified offline].
+- **What is worse** [verified offline, recorded guitar]: hum and hiss under soft playing are brought up with it, and right after the player stops they can come through above those of the block without the stage for up to 5 s (8 of 24 cases). On soft takes held for long the gain can move by more than 3 dB (2 to 4 of 6 takes, 6.5 dB at worst). About 1% of soft playing comes out 6 dB or more quieter than it would without the hum's shut-off.
+- **Cost.** No more of Block 3: the coder's table is 2,250 words for 2,700, so the kernel as it opens (3,479 words) and the packed words fit the same 6,150 (6,098 needed beside 1 NAM slot, 6,113 without the stage). Entry 2: 8,236 bytes beside 1 NAM slot for 7,536 (+700), 8,864 with no NAM for 8,068. The instance uses 543 words. Opening takes 1,160 calls (0.39 s). Some 90 to 170 instructions more a 6 kHz step on average, at most 299 [verified offline: ssim].
+- **What fits less** [verified offline: `block3.fits`]. Beside 1 NAM slot, 231 sets of DSP features fit with the block and its stage for 346 with the block alone (115 lost); of those the setup page can build, 9 for 20. The page then takes one more box with the block and its stage (DI Blend, Input Sidechain, USB & Send Routing, the FX Loop gate, the Metronome or Distortion Mix), or Distortion Mix with the FX Loop gate or the Metronome. With no NAM nothing is lost.
+- **On a unit.** **[UNIT NUMBERS TO FILL IN: build and MD5; DSP load with the block; level of loud and soft playing; hum and hiss while playing and after]**. An earlier form of this stage, in another branch's build, has run on a unit; this branch's build has not.
+
 ## A chip fact
 
 - `DM(table, I)`, with a data address in the instruction and a bare index in the I register, loses a store and reads 0 [verified on unit]. The whole address has to be in I. `tools/sharc/ssim.py` raises on the pattern.
 
 ## Not tried
 
-A build of this branch on a unit; a preset saved with the block off and loaded; snapshots switching it; HX Edit with such a preset, and such a preset on stock firmware; a build with no NAM slot on a unit; HX Stomp XL (not ported: `build.py` refuses it).
+A build of this branch on a unit (with the level stage or without); a preset saved with the block off and loaded; snapshots switching it; HX Edit with such a preset, and such a preset on stock firmware; a build with no NAM slot on a unit; HX Stomp XL (not ported: `build.py` refuses it).

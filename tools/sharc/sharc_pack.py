@@ -47,13 +47,13 @@ def image(source, dm):
     return [int(w) for w in words], sym['CUSTOM_AMP_ENTRY'], pm, code
 
 
-def pack(words):
+def pack(words, size=SLOTS):
     """words -> (words padded to whole instructions, the coder's first code word, the packed words after it, the bits read
     by the end of each instruction). The guesses are computed in single precision step by step, as the opener computes them."""
     f = np.float32
     words = list(words) + [0] * (-len(words) % 3)
     bytes_ = np.array(words, '<u4').tobytes()
-    table = [f(0)] * SLOTS
+    table = [f(0)] * size
     rng, low, shifts = TOP, 0, 0
     rate, scale = f(LR), f(2 ** -12)
     used = []
@@ -65,7 +65,7 @@ def pack(words):
             node = 1
             for bit_no in range(7, -1, -1):
                 bit = v >> bit_no & 1
-                slots = [(((c + node) * K2 & M32) >> 12) * SLOTS >> 20 for c in contexts]
+                slots = [(((c + node) * K2 & M32) >> 12) * size >> 20 for c in contexts]
                 t = [table[i] for i in slots]
                 x = f(f(f(t[0] + t[1]) + t[2]) * f(0.25))
                 x = min(max(x, f(-1)), f(1))
@@ -187,10 +187,10 @@ def tight(text):
     return head + '    I7 = BU_K + 32;\n' + '\n'.join(out) + '\n' + tail
 
 
-def opener(dm, pm, at, words, code, packed_at, packed, table, main):
+def opener(dm, pm, at, words, code, packed_at, packed, table, main, size=SLOTS):
     """The opener's assembly, its data at dm and its code at pm. at: where the kernel opens (words: what it opens to), from the
     packed words at packed_at after the first one, code, with the coder's table at table; main: the kernel's entry."""
-    con = "BU_K: .word " + ", ".join(hex(q) for q in (K1, K2, 1 << 30)) + "\n    .float 0.25, 1.0, 2.0, 2048.0, " + f"{2.0 ** -12:.12f}, {LR}, 2040.0\n    .word {SLOTS}, {table:#x}\n"
+    con = "BU_K: .word " + ", ".join(hex(q) for q in (K1, K2, 1 << 30)) + "\n    .float 0.25, 1.0, 2.0, 2048.0, " + f"{2.0 ** -12:.12f}, {LR}, 2040.0\n    .word {size}, {table:#x}\n"
     init = [len(words) // 3, at, packed_at, TOP, code, 0, 0, -sum(words) & M32]; sv = [f"R{i}" for i in range(16)] + ["I4", "I5", "I6", "I7", "L4", "L5", "L6", "L7", "MODE1"]
     ctx = lambda c, i, t: f"""                R0 = R{c} + R8;
                 R0 = R0 * R3 (SSI);
@@ -377,30 +377,30 @@ bu_r:
     RTS (LR);
 """)
 
-def plan(source, lo, hi):
+def plan(source, lo, hi, size=SLOTS):
     """Everything the kernel source takes, in the normal words [lo, hi) of Block 3 -> (sections [(kind, address, words)], the
     entry the primitive gets, facts). From the bottom: the kernel as it opens, over it the packed words (read before they are
     written over), the coder's table, the opener at the top. Fails when [lo, hi) is too small."""
     words, main, code_at, code = image(source, lo)
-    words, first, packed, used = pack(words)
+    words, first, packed, used = pack(words, size)
     packed = packed + [0, 0]                                            # the opener reads up to two words ahead
 
     def assembled(*args):
         return sasm.assemble(opener(*args), 'opener.asm')
 
-    probe = assembled(0xE0000, 0x8C200, lo, words, first, 0xE1000, packed, 0xE2000, main)[0]
+    probe = assembled(0xE0000, 0x8C200, lo, words, first, 0xE1000, packed, 0xE2000, main, size)[0]
     n = sum(len(s.words) for s in probe if s.kind == 'pm')
     pm = pm_at(hi) - n - (n & 1)
     dm = nw(pm) - (max(s.addr + len(s.words) for s in probe if s.kind == 'dm') - 0xE0000)
-    table = dm - SLOTS
+    table = dm - size
     at = table - len(packed)
     # the words the coder has read past what it has opened, at its worst
     spare = min(at + (31 + used[2 * i + 1]) // 32 - 2 - (lo + 3 * i + 3) for i in range(len(words) // 3))
     if spare < 0 or at < lo:
         raise SystemExit(f'sharc_pack: {hi - lo} words of Block 3 at {lo:#x} are {max(-spare, lo - at)} words short of the packed '
                          'kernel beside this build\'s NAM slots and DSP features (HX_NAM_SLOTS=1 leaves the most)')
-    secs, sym = assembled(dm, pm, lo, words, first, at, packed, table, main)
-    out = [(s.kind, s.addr, list(s.words)) for s in secs] + [('dm', at, packed), ('dm', table, [0] * SLOTS)]
+    secs, sym = assembled(dm, pm, lo, words, first, at, packed, table, main, size)
+    out = [(s.kind, s.addr, list(s.words)) for s in secs] + [('dm', at, packed), ('dm', table, [0] * size)]
     spans = sorted((a, a + len(w)) if k == 'dm' else (nw(a), nw(a) + 3 * -(-len(w) // 2)) for k, a, w in out)
     assert all(p[1] <= q[0] for p, q in zip(spans, spans[1:])) and spans[0][0] >= lo and spans[-1][1] <= hi, spans
     facts = dict(words=words, lo=lo, main=main, code_at=code_at, code=code, spare=spare, packed=len(packed), opener=n,

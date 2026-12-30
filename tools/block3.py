@@ -39,23 +39,26 @@ SLOTS = (3, 2, 1, 0)
 FEATURES = (('HX_CLICK', 'patch_click'), ('HX_FX_GATE', 'patch_gate'), ('HX_GR', 'patch_comp'), ('HX_USB_MONITOR', 'patch_usbmon'),
             ('HX_GATE_SC', 'patch_sidechain'), ('HX_MIDI_BLOCK', 'patch_midi'), ('HX_PHONES_BLOCK', 'patch_phones'),
             ('HX_HOLD_SUSTAIN', 'patch_hold_sustain'), ('HX_DIST_XOVER', 'patch_autogain'),
-            ('HX_BASSIST', 'patch_bassist'), ('HX_IO_METER', 'patch_iometer'),
+            ('HX_BASSIST', 'patch_bassist'), ('HX_BASSIST_LEVEL', 'patch_bassist'), ('HX_IO_METER', 'patch_iometer'),
             ('HX_OVERLOAD_GUARD', 'patch_overload'), ('HX_DI_BLEND', 'patch_diblend'))
 # Entry 2, the DSP boot stream: its partition, the build's bytes with no DSP feature by NAM slot count, and the bytes each
 # feature's LDR blocks add (measured; tests/test_block3.py's firmware tests build them)
 ENTRY2_MAX = 0x80000
 ENTRY2_BASE = {3: 512260, 2: 512188, 1: 512164, 0: 490648}
 ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3300, 'HX_USB_MONITOR': 1344, 'HX_GATE_SC': 1068, 'HX_MIDI_BLOCK': 236,
-          'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772, 'HX_DIST_XOVER': 676, 'HX_BASSIST': 7536, 'HX_IO_METER': 1600, 'HX_OVERLOAD_GUARD': 556,
+          'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772, 'HX_DIST_XOVER': 676, 'HX_BASSIST': 7536, 'HX_BASSIST_LEVEL': 700, 'HX_IO_METER': 1600, 'HX_OVERLOAD_GUARD': 556,
           'HX_DI_BLEND': 1292}
 # What a feature adds more with no NAM A2 Lite: the Bassist's kernel packs worse at the addresses it has there. m4cache's page
 # counts ENTRY2 alone, as it may: with no NAM, Entry 2 has room for every feature at once (tests/test_block3.py).
-ENTRY2_NO_NAM = {'HX_BASSIST': 532}
+ENTRY2_NO_NAM = {'HX_BASSIST': 532, 'HX_BASSIST_LEVEL': 96}
 ENTRY2_SHARED = 256         # what USB monitoring leaves out beside the Phones block: the registry rows its wrappers take (the Level
 #                             gain's, USB out's: 44 bytes each) and CTRL_80's 28 instructions (168) of its code's LDR block
 # Features at the bottom of the room, not from the top: the Bassist's kernel comes packed and opens itself at the bottom of its
 # words (tools/patch_bassist.py), and there its addresses, so its packed bytes, are the same whatever else is on.
 BOTTOM = ('HX_BASSIST',)
+# A switch that is part of another's feature, {switch: the other's}: no words of its own in the room (the Bassist's level stage goes
+# in the Bassist's), its own bytes of Entry 2, and nothing without the other (build.py and the setup page refuse it alone).
+PART_OF = {'HX_BASSIST_LEVEL': 'HX_BASSIST'}
 # A feature whose code is smaller beside another's: {switch: the other's}. The Phones block's Level gain control function takes USB
 # monitoring's mode too, so USB monitoring leaves out its own (usb_monitor.asm's CTRL_80; tools/patch_usbmon.py).
 BESIDE = {'HX_USB_MONITOR': 'HX_PHONES_BLOCK'}
@@ -80,6 +83,8 @@ def pm_at(n):
 @functools.lru_cache(maxsize=None)
 def size(flag, beside=False):
     """(data words, instructions) of the feature's DSP code in the room; beside, with its BESIDE feature on too."""
+    if flag in PART_OF:
+        return 0, 0
     m = importlib.import_module(dict(FEATURES)[flag])
     return m.dsp_size(True) if beside else m.dsp_size()
 
@@ -160,7 +165,8 @@ def entry2(slots, flags):
 def entry2_worst():
     """(Entry 2's bytes, NAM slots, features) of the selection that fits with the most."""
     return max((entry2(s, c), s, c) for s in SLOTS for n in range(len(FEATURES) + 1)
-               for c in itertools.combinations([f for f, _ in FEATURES], n) if fits(s, c))
+               for c in itertools.combinations([f for f, _ in FEATURES], n)
+               if fits(s, c) and all(PART_OF[f] in c for f in c if f in PART_OF))
 
 
 def slots(env=os.environ):
@@ -187,6 +193,8 @@ def slots(env=os.environ):
 
 def place(flag, env=os.environ):
     """(DM base, PM base) of the feature's DSP code in the build env describes, the feature on whether env has it or not."""
+    if flag in PART_OF:
+        return place(PART_OF[flag], env)
     env = {**env, flag: '1'}
     s, flags = slots(env), on(env)
     lo, top = room(s)
@@ -195,7 +203,7 @@ def place(flag, env=os.environ):
         return lo, pm_at(lo + n_dm)
     floor = lo + sum(cost(f, flags) for f in flags if f in BOTTOM)
     for f in flags:
-        if f in BOTTOM:
+        if f in BOTTOM or f in PART_OF:
             continue
         n_dm, n_pm = size(f, BESIDE.get(f) in flags)
         pm = pm_at(top) - n_pm - (n_pm & 1)

@@ -1,7 +1,8 @@
-"""kernel.py - writes src/sharc/bassist.asm, the Bassist block's SHARC kernel, from reference.c's steps (same names), with the small
+"""kernel.py - writes src/sharc/bassist.asm, the Bassist block's SHARC kernel, and bassist_level.asm, the same with the level stage of
+level.py (HX_BASSIST_LEVEL), from reference.c's steps (same names), with the small
 compiler tools/sharc/tosharc.py. The numbers come from tables.py.
 
-usage: python3 tools/bassist/kernel.py            writes src/sharc/bassist.asm (numpy only)
+usage: python3 tools/bassist/kernel.py            writes src/sharc/bassist.asm and bassist_level.asm (numpy only)
 
 In the source it writes, BS_DM_BASE and BS_PM_BASE are the addresses of its data and code. tools/patch_bassist.py assembles it,
 packs it (tools/sharc/sharc_pack.py) and puts the routine that opens it in front; do not edit the .asm by hand: tests/test_bassist.py
@@ -15,11 +16,13 @@ sys.path[:0] = [HERE, os.path.join(HERE, '..', 'sharc')]
 
 import numpy as np
 
+import level
 import tables as T
 import tosharc
 from tables import BODY, CENTRES, FD, FS, LEVEL, LOUD, ORDER, VOICE, butter
 
 OUT = os.path.join(HERE, '..', '..', 'src', 'sharc', 'bassist.asm')
+OUT_LEVEL = os.path.join(HERE, '..', '..', 'src', 'sharc', 'bassist_level.asm')
 NB, NH = 8, 10
 K = lambda ms: float(1 - np.exp(-1000.0 / (ms * FD)))
 def df2(sos): s = np.atleast_2d(sos); return np.concatenate([[-q[5], -q[4], q[2] / q[0], q[1] / q[0]] for q in s]), float(np.prod(s[:, 0]))
@@ -449,8 +452,10 @@ BS_CON:
 .section pm BS_PM_BASE
 {main}{"".join(fn(n) for n in code)}{m}"""
 def main():
-    open(OUT, 'w').write(build(alone=False))
-    print(f'[+] Wrote {os.path.relpath(OUT)}')
+    text = build(alone=False)
+    for out, source in (OUT, text), (OUT_LEVEL, level.splice(text, WORDS)[0]):
+        open(out, 'w').write(source)
+        print(f'[+] Wrote {os.path.relpath(out)}')
 
 
 if __name__ == '__main__':

@@ -25,15 +25,18 @@ import patch_bassist as pb
 import sharc_pack
 import ssim
 from features import bassist as feature
+from features import bassist_level as level_feature
 from test_block3 import build
 from test_click import blob_words, check_counts, pmap
 from test_gate import build_steps, ldr_blocks, stock_l6ia
 
 ROOT = Path(__file__).resolve().parent.parent
 FLAG = 'HX_BASSIST'
+LEVEL = 'HX_BASSIST_LEVEL'
 I0, I0B, BI, BO, ENTRY = 0xB3000, 0xB3800, 0xB8000, 0xB8100, 0xB4000
 NAM_SLOTS = (1, 0)                      # the only counts the block fits beside
 INSTANCE_WORDS = pb.INSTANCE['dm_words']
+LEVEL_WORDS = pb.LEVEL_INSTANCE['dm_words']
 RATE = 48000
 
 
@@ -50,11 +53,11 @@ tables = module('tables')
 
 
 @functools.lru_cache(maxsize=None)
-def planned(slots):
+def planned(slots, level=False):
     """sharc_pack.plan at the block's place beside `slots` NAM slots -> (sections, the opener's entry, facts, lo, hi)."""
     lo = block3.room(slots)[0]
     hi = block3.nw(block3.pm_at(lo + pb.ROOM))
-    return (*sharc_pack.plan(pb.source(), lo, hi), lo, hi)
+    return (*sharc_pack.plan(pb.source(level), lo, hi, pb.LEVEL_TABLE if level else sharc_pack.SLOTS), lo, hi)
 
 
 class Block:
@@ -144,12 +147,16 @@ def notes(seconds=0.4, pitches=(110.0, 146.8, 98.0)):
 
 @pytest.fixture(scope='session')
 def reference(tmp_path_factory):
-    """reference.c compiled: play(x, voice, **knobs) -> its output, eight samples late as the block is."""
+    return compiled(tmp_path_factory)
+
+
+def compiled(tmp_path_factory, *flags):
+    """reference.c compiled with flags: play(x, voice, **knobs) -> its output, eight samples late as the block is."""
     cc = shutil.which('cc') or shutil.which('clang') or shutil.which('gcc')
     if not cc:
         pytest.skip('no C compiler')
     lib = tmp_path_factory.mktemp('bassist') / 'reference.so'
-    subprocess.run([cc, '-O2', '-ffp-contract=off', '-shared', '-fPIC', '-o', str(lib),
+    subprocess.run([cc, '-O2', '-ffp-contract=off', '-shared', '-fPIC', *flags, '-o', str(lib),
                     str(ROOT / 'tools' / 'bassist' / 'reference.c'), '-lm'], check=True)
     c = ctypes.CDLL(str(lib))
     c.bass_size.restype = c.bass_psize.restype = ctypes.c_ulong
@@ -185,6 +192,8 @@ def test_the_kernel_is_what_kernel_py_writes():
         else:
             assert a == b
     assert kernel.WORDS <= INSTANCE_WORDS <= kit.FX_BUDGET[1]['dm']
+    with_stage, words = kernel.level.splice(Path(pb.ASM).read_text(), kernel.WORDS)
+    assert Path(pb.LEVEL_ASM).read_text() == with_stage and words <= LEVEL_WORDS <= kit.FX_BUDGET[1]['dm']
 
 
 # ---- the room in Block 3 and Entry 2
@@ -196,7 +205,7 @@ def test_off_unless_asked_for_and_on_the_page_as_a_dsp_box():
 
 
 def test_it_fits_beside_one_nam_slot_or_none():
-    assert block3.BOTTOM == (FLAG,) and block3.cost(FLAG) == pb.ROOM == 6150
+    assert block3.BOTTOM == (FLAG,) and block3.cost(LEVEL) == 0 and block3.cost(FLAG) == pb.ROOM == 6150
     assert [block3.fits(s, [FLAG]) for s in (3, 2, 1, 0)] == [False, False, True, True]
     assert block3.slots({FLAG: '1'}) == 1
     with pytest.raises(SystemExit, match=f'{FLAG} take 6150 words of Block 3; 2 NAM slots leave 2528'):
@@ -397,6 +406,94 @@ def test_a_build_without_the_room_says_so():
         sharc_pack.plan(pb.source(), hi - 4500, hi)
 
 
+# ---- the level stage (HX_BASSIST_LEVEL)
+
+def test_the_level_stage_is_off_unless_asked_for_and_a_box_of_its_own():
+    assert LEVEL == pb.LEVEL_FLAG == level_feature.FLAG and not hasattr(level_feature, 'apply')
+    assert LEVEL not in m4cache.web_flags() + m4cache.web_options() and LEVEL in m4cache.web_dsp()
+    assert LEVEL not in m4cache.web_dsp(m4cache.XL_UNIT) and block3.PART_OF == {LEVEL: FLAG}
+    assert not pb.with_level({}) and pb.source() == Path(pb.ASM).read_text() and 'lv_in' not in pb.source()
+    assert all(FLAG in c for c in m4cache.combos() if LEVEL in c) and any(LEVEL in c for c in m4cache.combos())
+
+
+def test_the_level_stage_takes_entry2_and_no_more_of_block_3():
+    assert [block3.fits(s, [FLAG, LEVEL]) for s in (3, 2, 1, 0)] == [False, False, True, True]
+    assert block3.slots({FLAG: '1', LEVEL: '1'}) == 1
+    for s in NAM_SLOTS:
+        env = {FLAG: '1', LEVEL: '1', block3.VAR: str(s)}
+        assert block3.place(FLAG, env) == block3.place(FLAG, {block3.VAR: str(s)})
+
+
+@pytest.mark.parametrize('slots', NAM_SLOTS)
+def test_with_the_stage_the_packed_kernel_fits_and_entry2_counts_it(slots):
+    secs, entry, facts, lo, hi = planned(slots, True)
+    assert facts['spare'] >= 0 and facts['opener'] < 300 and entry % 2 == 0
+    spans = sorted((a, a + len(w)) if k == 'dm' else (block3.nw(a), block3.nw(a) + 3 * -(-len(w) // 2)) for k, a, w in secs)
+    assert spans[0][0] >= lo and spans[-1][1] <= hi and all(p[1] <= q[0] for p, q in zip(spans, spans[1:]))
+    ldr = sum(((pa.pack_init_l48 if k == 'pm' else pa.pack_init_l32)(a, w) for k, a, w in secs), [])
+    ldr += pa.pack_init_l32(0x200058, list(range(1, 9)))
+    assert 4 * len(ldr) == block3.entry2(slots, [FLAG, LEVEL]) - block3.ENTRY2_BASE[slots]
+
+
+def test_the_stage_without_the_block_is_refused(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match=f'set {FLAG}=1 too'):
+        build_steps(tmp_path, monkeypatch, 'HX_Stomp', {LEVEL: '1', FLAG: ''})
+
+
+def opened_level(level):
+    secs, entry, facts, lo, hi = planned(1, level)
+    block = Block(secs, entry)
+    block.instance(I0, voice=0)
+    block.open(facts)
+    block.written.clear()
+    return block, lo, hi
+
+
+def rms_db(y):
+    return 20 * np.log10(np.sqrt(np.mean(np.asarray(y, float) ** 2)) + 1e-12)
+
+
+@pytest.mark.slow
+def test_at_the_usual_level_the_stage_changes_nothing_and_brings_a_soft_player_up():
+    quiet = np.zeros(int(2.5 * RATE), np.float32)        # the stage takes a soft player for noise until it has heard the input idle
+    x = np.concatenate([quiet, notes(1.2, (110.0, 146.8, 98.0, 110.0, 146.8, 98.0))])
+    out = {}
+    for level in (False, True):
+        for gain in (1.0, 0.03, 0.008):             # as played, 30 and 42 dB softer
+            block, lo, hi = opened_level(level)
+            out[level, gain] = play(block, I0, (x * gain).astype(np.float32))
+            outside = [a for a in block.written if not (lo <= a < hi or BO <= a < BO + 16 or I0 <= a < I0 + LEVEL_WORDS)]
+            assert not outside, [hex(a) for a in outside[:8]]
+            assert block.most < 0.08 * 150000
+    assert np.array_equal(out[False, 1.0], out[True, 1.0])
+    half = (len(quiet) + len(out[True, 1.0])) // 2  # past the 0.36 s the first stroke waits
+    soft, softer, plain, plainer = (rms_db(out[k][half:]) for k in ((True, 0.03), (True, 0.008), (False, 0.03), (False, 0.008)))
+    # 12 dB less in, little less out with the stage; without it the softer one fades away
+    assert softer > soft - 3 and soft >= plain - 0.5 and plainer < softer - 8, (soft, softer, plain, plainer)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize('mains', [50.0, 60.0])
+def test_with_the_stage_mains_hum_plays_no_note(mains):
+    t = np.arange(int(3.0 * RATE) // 16 * 16) / RATE
+    hum = 0.001 * sum(a * np.sin(2 * np.pi * mains * h * t) for h, a in ((1, 1.0), (2, 0.5), (3, 0.3)))     # -60 dBFS
+    block, _, _ = opened_level(True)
+    y = play(block, I0, hum.astype(np.float32))
+    assert np.abs(y[int(0.5 * RATE):]).max() < 1e-3
+
+
+@pytest.mark.slow
+def test_the_opened_kernel_with_the_stage_plays_as_the_reference(tmp_path_factory):
+    reference = compiled(tmp_path_factory, '-DLEVEL')
+    block, _, _ = opened_level(True)
+    x = notes(1.2, (110.0, 146.8, 98.0, 110.0, 146.8, 98.0))
+    x[len(x) // 2:] *= 0.05                         # soft after loud
+    y = play(block, I0, x)
+    far, level = compare(y, reference(x, 0, body=5.0, tone=5.0, region=10.0))
+    print(f'level: {far:.1f} dB apart, level {level:+.2f} dB')
+    assert far < -30 and abs(level) < 0.3
+
+
 # ---- where the build and the page run it
 
 def test_build_runs_it_after_hold_sustain_and_before_the_other_new_blocks(tmp_path, monkeypatch):
@@ -418,7 +515,7 @@ def test_web_worker_runs_it_where_build_py_does():
     assert at('"tools/patch_hold_sustain.py", "build/') < at('"tools/patch_bassist.py", "build/') \
         < at('"tools/patch_midi.py", "build/')
     for f in ('tools/patch_bassist.py', 'tools/features/bassist.py', 'tools/sharc/sharc_pack.py', 'tools/sharc/tosharc.py',
-              'src/sharc/bassist.asm'):
+              'src/sharc/bassist.asm', 'src/sharc/bassist_level.asm', 'tools/features/bassist_level.py'):
         assert f'"{f}"' in js
 
 
@@ -489,3 +586,16 @@ def test_a_build_beside_one_nam_slot(tmp_path):
         assert addr in blocks and (not any(words) or kind == 'pm' or list(blocks[addr][1]) == list(words))
     entry2 = pa.l6ia.parse(data)[2]['payload_len']
     assert entry2 == block3.entry2(1, [FLAG]) <= block3.ENTRY2_MAX
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('slots', NAM_SLOTS)
+def test_a_build_with_the_stage(tmp_path, slots):
+    stdout, hxf = build(tmp_path, f'HX_NAM_SLOTS={slots} {FLAG} {LEVEL}')
+    assert 'ALL OK' in stdout and 'with the level stage' in stdout
+    data = pa.load_l6ia_from_any(str(hxf))[0]
+    secs, entry, facts, _, _ = planned(slots, True)
+    blocks = {a: (t, p) for t, a, p in ldr_blocks(data)}
+    for kind, addr, words in secs:
+        assert addr in blocks and (not any(words) or kind == 'pm' or list(blocks[addr][1]) == list(words))
+    assert pa.l6ia.parse(data)[2]['payload_len'] == block3.entry2(slots, [FLAG, LEVEL]) <= block3.ENTRY2_MAX

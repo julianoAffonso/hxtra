@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 EVERY = [f for f, _ in block3.FEATURES]
 # Hold Sustain and Bassist together don't fit beside all the others, even with no NAM: the selections that take every feature
 # leave Bassist out
-ALL_BUT_BASS = [f for f in EVERY if f != 'HX_BASSIST']
+ALL_BUT_BASS = [f for f in EVERY if f not in ('HX_BASSIST', 'HX_BASSIST_LEVEL')]
 
 
 def env_of(flags, slots=None):
@@ -71,7 +71,7 @@ def test_costs_are_whole_instruction_pairs():
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
                                                         'HX_IO_METER': 363, 'HX_OVERLOAD_GUARD': 135,
-                                                        'HX_BASSIST': 6150}
+                                                        'HX_BASSIST': 6150, 'HX_BASSIST_LEVEL': 0}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -90,7 +90,7 @@ def test_every_selection_that_fits_places_clear_of_each_other_and_inside_the_roo
             got = [(a, b) for f in on for a, b in ranges(f, env) if a < b]     # the Bassist's room is all data
             assert all(lo <= a and b <= hi for a, b in got)
             assert not any(overlap(a, b) for a, b in itertools.combinations(got, 2))
-            top = [f for f in on if f not in block3.BOTTOM]
+            top = [f for f in on if f not in block3.BOTTOM and f not in block3.PART_OF]
             assert hi - min((a for f in top for a, _ in ranges(f, env)), default=hi) <= sum(block3.cost(f, on) for f in top)
 
 
@@ -290,7 +290,7 @@ def test_resource_limits_states_entry2s_room():
 # slots leave), every one but the I/O meters and the overload guard beside 1 (with the guard 216 B more Entry 2 than 1 slot
 # leaves), the I/O meters and the guard beside every other but the Phones block at 1 (with it they need 1,816 B more), and the
 # worst case
-ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
+ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {" ".join([block3.PART_OF[f], f] if f in block3.PART_OF else [f])}' for f in EVERY]
                  + [f'HX_NAM_SLOTS=2 {" ".join(f for f in ALL_BUT_BASS if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in ALL_BUT_BASS if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in ALL_BUT_BASS if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK"))}']
@@ -304,8 +304,8 @@ def test_entry2_build(tmp_path, flags):
     got, want = entry2_of(out, flags)
     print(f'Entry 2: {got} bytes, {block3.ENTRY2_MAX - got} left')
     on = flags.split()[1:]
-    if len(on) == 1:
-        fix = f"block3.ENTRY2['{on[0]}'] to {got - block3.ENTRY2_BASE[0]}"
+    if len(on) == 1 or len(on) == 2 and on[1] in block3.PART_OF:
+        fix = f"block3.ENTRY2['{on[-1]}'] by {got - want}"
     else:       # the single-feature builds checked each feature's bytes
         fix = f'block3.ENTRY2_SHARED to {block3.ENTRY2_SHARED + want - got} (once every single-feature build passes)'
     assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update {fix}'

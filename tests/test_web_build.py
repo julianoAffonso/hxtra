@@ -281,7 +281,7 @@ def test_page_offers_two_nam_slots_at_most():
 # the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none;
 # DI Blend fits beside the defaults but costs a little DSP even while its knob is Off; Distortion Mix as well; Bassist, as Hold Sustain, fits
 # beside 1 NAM slot or none
-UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND', 'HX_DIST_XOVER', 'HX_BASSIST'}
+UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND', 'HX_DIST_XOVER', 'HX_BASSIST', 'HX_BASSIST_LEVEL'}
 
 
 def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
@@ -408,7 +408,7 @@ def page_combo(slots, leave_out=(), add=()):
     """The flags of the page's combination with every feature and DSP feature that fits but leave_out, at slots NAM slots; the
     boxes unticked at first, the Hold Sustain and Bassist blocks (they fit beside 1 NAM slot or none) and Distortion Mix, only
     when add has them."""
-    unticked = ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_BASSIST')
+    unticked = ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_BASSIST', 'HX_BASSIST_LEVEL')
     dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f not in unticked or f in add)]
     while not block3.fits(slots, m4cache.web_always() + m4cache.with_riders(dsp)):
         dsp.pop(0)
@@ -421,7 +421,8 @@ PAGE_COMBOS = {"default": (2, ()), "no GR": (2, ("HX_GR",)), "no Metronome": (2,
                "no USB Monitor": (2, ("HX_USB_MONITOR",)), "no NAM, no DSP": (0, tuple(m4cache.web_dsp())),
                "Hold Sustain": (1, (), ("HX_HOLD_SUSTAIN",)),
                "Distortion Mix": (2, (), ("HX_DIST_XOVER",)),
-               "Bassist": (1, (), ("HX_BASSIST",))}
+               "Bassist": (1, (), ("HX_BASSIST",)),
+               "Bassist, soft playing": (1, (), ("HX_BASSIST", "HX_BASSIST_LEVEL"))}
 
 
 def test_page_combos_are_offered():

@@ -68,6 +68,7 @@ To add features, set their switches (the [features page](https://wisemandenny.gi
 | [Distortion Mix](https://wisemandenny.github.io/hxtra/web/features.html#distortion-mix) | `HX_DIST_XOVER=1` |
 | [Hold Sustain](https://wisemandenny.github.io/hxtra/web/features.html#hold-sustain) | `HX_HOLD_SUSTAIN=1` |
 | [Bassist](https://wisemandenny.github.io/hxtra/web/features.html#bassist) | `HX_BASSIST=1` |
+| [Bassist: soft playing](https://wisemandenny.github.io/hxtra/web/features.html#bassist) | `HX_BASSIST_LEVEL=1` with `HX_BASSIST=1` |
 | [Overload Guard](research/features/overload-guard.md) | `HX_OVERLOAD_GUARD=1` |
 | [NAM A2 Lite](https://wisemandenny.github.io/hxtra/web/features.html#nam-a2-lite) | `HX_NAM_SLOTS=3`, `2`, `1`, `0` (off); unset, the most that fit; the setup page offers 2 at most |
 | [Boot screen](#boot-screen) | `--splash`, `--splash-text` |

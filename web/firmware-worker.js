@@ -113,6 +113,7 @@ var SOURCES = [
   "tools/features/hang_guard.py",
   "tools/features/hold_sustain.py",
   "tools/features/bassist.py",
+  "tools/features/bassist_level.py",
   "tools/features/io_meter.py",
   "tools/features/label_color.py",
   "tools/features/long_press.py",
@@ -191,6 +192,7 @@ var SOURCES = [
   "src/sharc/metronome.asm",
   "src/sharc/hold_sustain.asm",
   "src/sharc/bassist.asm",
+  "src/sharc/bassist_level.asm",
   "src/sharc/midi_block.asm",
   "src/sharc/phones_block.asm",
   "src/sharc/phones_send.asm",
@@ -333,6 +335,8 @@ async function build(stock, flags, slots, requestedUnit) {
   });
   if (unit === "HX_Stomp_XL" && cache.features.some(function (f) { return flags.indexOf(f) < 0; }))
     throw new Error("This release requires every default XL feature.");
+  if (flags.indexOf("HX_BASSIST_LEVEL") >= 0 && flags.indexOf("HX_BASSIST") < 0)
+    throw new Error("HX_BASSIST_LEVEL needs HX_BASSIST.");
   if (dsp.slots.indexOf(slots) < 0) throw new Error("This release has no build with " + slots + " NAM slots.");
   // what boxes ticked together take less than their costs add up to (tools/m4cache.py "less")
   function less(k) {

@@ -383,8 +383,13 @@ def combos(unit=UNIT):
         return [flags + with_riders(dsp, unit) + o + [slots_flag(2)] for o in subsets(options)]
     slots = page_slots()
     return [flags + d + o + [slots_flag(s)] for s in slots
-            for d in (with_riders(subset, unit) for subset in subsets(dsp)) if block3.fits(s, always + d)
+            for d in (with_riders(subset, unit) for subset in subsets(dsp)) if block3.fits(s, always + d) and whole(d)
             for o in subsets(options)]
+
+
+def whole(flags):
+    """Whether flags has, of every switch that is part of another's feature (tools/block3.py PART_OF), the other too."""
+    return all(block3.PART_OF[f] in flags for f in flags if f in block3.PART_OF)
 
 
 def jobs():

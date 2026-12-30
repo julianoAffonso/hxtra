@@ -871,7 +871,7 @@ def every_dsp_feature(request, tmp_path_factory):
     root = Path(__file__).resolve().parent.parent
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
     # Bassist left out: it has no room beside Hold Sustain and the rest
-    env |= {f: '1' for f, _ in block3.FEATURES if f != 'HX_BASSIST' and (request.param == 'every' or f != pp.FLAG)} | {block3.VAR: '0'}
+    env |= {f: '1' for f, _ in block3.FEATURES if not f.startswith('HX_BASSIST') and (request.param == 'every' or f != pp.FLAG)} | {block3.VAR: '0'}
     out = tmp_path_factory.mktemp('every_dsp') / 'every_dsp.hxf'
     r = subprocess.run([sys.executable, str(root / 'build.py'), stock, '-o', str(out), '--no-check',
                         '--work', str(out.parent / 'work')], capture_output=True, text=True, cwd=root, env=env)
