@@ -153,7 +153,7 @@ const T = {
   guard: "<b>Overload Guard.</b> Fewer dropouts in the sound when a preset asks for a little more than the processor has. HXtra's, refined here.",
   load: "<b>See how full it is.</b> A number on the screen shows how hard the processor is working now. Needs the Overload Guard.",
   editor: "<b>Settings from the app.</b> HXpad can change HXtra's own settings, and shows the load and the levels.",
-  namOurs: "This version's: same sound, a little lighter on the DSP", namHxtra: "HXtra's original", namNone: "No NAM. Line 6's Xenomorph Fuzz, whose place it takes, comes back",
+  namOurs: "This version's: same sound, a little lighter on the DSP", namHxtra: "HXtra's original. It leaves no room for the Bassist's soft playing coming out nearly as loud", namNone: "No NAM. Line 6's Xenomorph Fuzz, whose place it takes, comes back",
   kindT: "Snapshots", three: "Three snapshots, as in Line 6's firmware", six: "Six snapshots (HXtra's More Snapshots)",
   go: "Build the firmware", loading: "Loading the tools (about 15 MB)…", build: "Building. It takes a minute or more; keep this page open.",
   done: "Done. The file is the one expected, checked.", save: "Save the file",
@@ -189,7 +189,7 @@ const T = {
   guard: "<b>Overload Guard.</b> Menos falhas no som quando um preset pede um pouco mais do que o processador tem. É do HXtra, refinado aqui.",
   load: "<b>Ver quanto já usou.</b> Um número na tela mostra o quanto o processador está trabalhando agora. Precisa do Overload Guard.",
   editor: "<b>Ajustes pelo app.</b> O HXpad pode mudar os ajustes do próprio HXtra, e mostra a carga e os níveis.",
-  namOurs: "O desta versão: mesmo som, um pouco mais leve no DSP", namHxtra: "O original do HXtra", namNone: "Sem NAM. O Xenomorph Fuzz da Line 6, que cede o lugar a ele, volta",
+  namOurs: "O desta versão: mesmo som, um pouco mais leve no DSP", namHxtra: "O original do HXtra. Com ele não cabe o toque fraco do Bassist saindo quase no mesmo volume", namNone: "Sem NAM. O Xenomorph Fuzz da Line 6, que cede o lugar a ele, volta",
   kindT: "Snapshots", three: "Três snapshots, como no firmware da Line 6", six: "Seis snapshots (More Snapshots do HXtra)",
   go: "Montar o firmware", loading: "Carregando as ferramentas (cerca de 15 MB)…", build: "Montando. Leva um minuto ou mais; deixe esta página aberta.",
   done: "Pronto. O arquivo foi conferido e é o esperado.", save: "Salvar o arquivo",
@@ -221,9 +221,18 @@ document.querySelectorAll("[name=kind],[name=nam],[name=with]").forEach((r) => {
   if (r.value === "load" && r.checked) box("guard").checked = true;
   if (r.value === "bassist" && !r.checked) box("level").checked = false;       // the level stage is the Bassist's
   if (r.value === "level" && r.checked) box("bassist").checked = true;
+  room(r);
   forget();
 }; });
-function lock(on) { busy = on; document.querySelectorAll("input").forEach((i) => { i.disabled = on; }); ready(); }
+// HXtra's NAM and the Bassist's soft-playing lift don't fit together: the box waits, unticked, until another NAM is chosen
+let held = false;
+function room(r) {
+  const hxtra = document.querySelector("[name=nam]:checked").value === "hxtra", level = box("level");
+  if (hxtra && level.checked) { level.checked = false; held = true; }
+  if (!hxtra && held && r.name === "nam") { level.checked = box("bassist").checked; held = false; }
+  level.disabled = hxtra;
+}
+function lock(on) { busy = on; document.querySelectorAll("input").forEach((i) => { i.disabled = on; }); if (!on) room({}); ready(); }
 $("go").onclick = async () => {
   forget(); lock(true);
   const file = $("file").files[0], six = document.querySelector("[name=kind]:checked").value === "six";

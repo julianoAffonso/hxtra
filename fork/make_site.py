@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make_site.py - the page that builds this version in the browser.
 
-usage: make_site.py pins STOCK.hxf      builds every choice with clang (432; near two hours on four cores); writes fork/site/m4.json.gz (this repository's own Cortex-M4 code,
+usage: make_site.py pins STOCK.hxf      builds every choice with clang (384; some twenty minutes on four cores); writes fork/site/m4.json.gz (this repository's own Cortex-M4 code,
                                         assembled: a browser has no assembler) and fork/site/pins.json (the MD5s to expect)
        make_site.py site DIR            the page's folder, ready to publish; no firmware file is needed or read
 
@@ -27,7 +27,7 @@ import run_build                                                                
 
 # every selection a person can make on the page
 KINDS = {run_build.name(out, nam, six): (out, nam, six) for n in range(len(run_build.CHOICES) + 1)
-         for out in itertools.combinations(sorted(run_build.CHOICES), n) if run_build.fits(out) for nam in run_build.NAM for six in (False, True)}
+         for out in itertools.combinations(sorted(run_build.CHOICES), n) for nam in run_build.NAM if run_build.fits(out, nam) for six in (False, True)}
 ONE = r'''
 import hashlib, json, os, sys, tempfile
 root, stock, out, nam, six, found = sys.argv[1:]

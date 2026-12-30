@@ -153,7 +153,7 @@ Estes já estão no ramo de desenvolvimento do HXtra, mas ainda não numa versã
 ### Não quer algum deles? Escolha o do HXtra
 
 [A página](https://julianoaffonso.github.io/hxtra/?lang=pt) deixa montar sem o Bassist ou só sem o reforço do toque fraco, sem a correção das luzes, os custos reais, a carga real do DSP, os ajustes pelo USB e o
-Overload Guard, que é do HXtra, com o refinamento feito aqui. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum. As
+Overload Guard, que é do HXtra, com o refinamento feito aqui. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum; com o do HXtra não cabe o reforço do toque fraco do Bassist. As
 correções menores, as cores e as linhas pelo app ficam em todas as montagens. Para o HXtra completo e sem mudanças, use [a página dele](https://wisemandenny.github.io/hxtra/web/).
 
 O conjunto completo foi preparado para o aparelho do autor; as outras combinações foram montadas e conferidas só no computador.

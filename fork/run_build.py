@@ -20,7 +20,9 @@ NAM = ('ours', 'hxtra', 'none')                 # this version's kernel, HXtra's
 SIX = 'HX_MORE_SNAPSHOTS'
 
 
-def fits(without):
+def fits(without, nam='ours'):
+    if nam == 'hxtra' and 'level' not in without:     # HXtra's NAM and the level stage: the DSP's code would pass its partition
+        return False
     return all(need not in without or c in without for c, need in NEEDS.items())
 
 
@@ -30,7 +32,9 @@ def name(without=(), nam='ours', six=False):
 
 
 def environment(without=(), nam='ours', six=False):
-    if set(without) - set(CHOICES) or nam not in NAM or not fits(without):
+    if nam == 'hxtra' and 'level' not in without and set(without) <= set(CHOICES):
+        raise ValueError("HXtra's NAM leaves no room for the Bassist's soft-playing lift: add --without level")
+    if set(without) - set(CHOICES) or nam not in NAM or not fits(without, nam):
         raise ValueError('no such selection: ' + name(without, nam, six))
     for k in [k for k in os.environ if k.startswith('HX_') and k not in ('HX_M4_CACHE', 'HX_CLANG')]:
         del os.environ[k]

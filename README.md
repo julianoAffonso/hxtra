@@ -150,7 +150,7 @@ These are in HXtra's development branch and not yet in one of its releases. You 
 ### Don't want one of them? Choose HXtra's own
 
 [The page](https://julianoaffonso.github.io/hxtra/?lang=en) lets you leave out the Bassist or only its soft-playing lift, the footswitch light fix, the real costs, the real DSP load, the settings over USB and the
-Overload Guard, which is HXtra's, with the refinement made here. For NAM A2 Lite you choose this version's, **HXtra's original** or none. The smaller
+Overload Guard, which is HXtra's, with the refinement made here. For NAM A2 Lite you choose this version's, **HXtra's original** or none; with HXtra's there is no room for the Bassist's soft-playing lift. The smaller
 fixes, the colours and the rows from the app stay in every build. For HXtra complete and untouched, use [its own page](https://wisemandenny.github.io/hxtra/web/).
 
 The full set was prepared for the maker's unit; the other combinations were built and checked on a computer only.
