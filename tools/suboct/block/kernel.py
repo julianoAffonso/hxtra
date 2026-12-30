@@ -30,7 +30,7 @@ def split(v, body):
 assert len(T.params("jazz")) == 55 + 24 + 137
 for v in ORDER:
     a, m = split(v, 0.0), split(v, 5.0); t = a["ft"].copy(); t[1:] = np.maximum(t[1:], t[:-1] + 1e-3); sn = a["sn"]; assert np.allclose(sn[1:], sn[1] + 0.28 * np.arange(9), atol=1e-6) and a["ft"][0] == a["fv"][0] == 0
-    T_["voice"] += [*a["lo"], *a["dh"], a["touch"], a["comp"], a["fill"], VOICE[v]["tone"], sn[1] - 0.28, 0.0, *a["ft"][1:], *(np.diff(a["fv"]) / np.diff(t)), *[q[0] for q in BODY[v]], *[q[1] for q in BODY[v]], *(np.array(LEVEL[v]) + 20 * np.log10(VOICE[v]["body"]))]
+    T_["voice"] += [*a["lo"], *a["dh"], a["touch"], a["comp"], a["fill"], VOICE[v]["tone"], sn[1] - 0.28, 0.0, *a["ft"][1:], *(np.diff(a["fv"]) / np.diff(t)), *[q[0] for q in BODY[v]], *[q[1] for q in BODY[v]], *(np.array(LEVEL[v]) + 20 * np.log10(VOICE[v]["body"])), VOICE[v].get("die", 0.0)]
 STRIDE = len(T_["voice"]) // 5; far = split("moog", 10.0); base = split("moog", 0.0); f_ = VOICE["moog"]["far"]
 T_["far"] = [*(far["lo"] - base["lo"]), *(far["dh"] - base["dh"])]; P0 = base
 g = tosharc.Gen()
@@ -40,12 +40,12 @@ n = g.inst(n, "F", "kbody ktone kregion vbody two top_ touch:12 bd:3 ce q sl ce2
 TMP = n; n = g.inst(n, "F", "raw ar u_ au A shut hold lone jump p f m big x_ y_ zr zi c_ o_ gh mute grown lev w_ d_ a_ b_ arg res al xa xb semi_c same_p r_ s_")
 n = g.inst(n, "R", "stroke up_ b_i q_ h9 lo_i best_ sung rises vt idx nbh"); TEMPS = set(range(TMP, n)); PERSIST = n
 n = g.inst(n, "F", f"y0 oc:12 so:6 lo:{NH} dh:{NH} g:{NH} si:8"); t0 = n; n = g.inst(n, "F", "rin:16 e:8 as_h:8"); TEMPS |= set(range(t0, n))
-n = g.inst(n, "F", f"zr0:{NB} zi0:{NB} zr1:{NB} zi1:{NB} br:{NB} bi:{NB} as_:{NB} w:{NB} db:{NB}"); n = g.inst(n, "R", f"pl:{NB}"); n = g.inst(n, "F", "hist:168 lpg"); WORDS = n
+n = g.inst(n, "F", f"zr0:{NB} zi0:{NB} zr1:{NB} zi1:{NB} br:{NB} bi:{NB} as_:{NB} w:{NB} db:{NB}"); n = g.inst(n, "R", f"pl:{NB}"); n = g.inst(n, "F", "hist:168 lpg die d1"); WORDS = n
 SAVE_AT = WORDS                                                      # the caller's registers, after the words the first call clears
 NT = g.table(0, "F", "PR0:8 PR1:8 PI0:8 PI1:8 CEN:8 DC:10 DS:10 LPC:8 PAL:2 PC2:2"); VT_AT = 0
 nt = g.table(NT, "F", f"FAR:20 VT:{5*STRIDE}")
 A_ = g.sym['touch'][2]; g.sym.update({q: ('F', 'i', A_ + i, 1) for i, q in enumerate('comp fill fc sn0'.split(), 1)}, ft0=('F', 'i', A_ + 5, 7))
-k = {f"K{str(m).replace('.','_')}": K(m) for m in (0.75, 1, 1.2, 1.5, 2, 3, 4, 5, 8, 10, 12, 15, 16, 25, 60, 80, 250, 1500)}; g.consts.update(k); g.consts.update(GIN=GIN, DB=float(20 * np.log10(2)), PEX=float(np.exp(-1 / 720)), PDK=float(np.exp(-20 / FD)), D250=1 - K(250), W0=float(np.pi * 55 / FD))
+k = {f"K{str(m).replace('.','_')}": K(m) for m in (120, 0.75, 1, 1.2, 1.5, 2, 3, 4, 5, 8, 10, 12, 15, 16, 25, 60, 80, 250, 1500)}; g.consts.update(k); g.consts.update(GIN=GIN, DB=float(20 * np.log10(2)), PEX=float(np.exp(-1 / 720)), PDK=float(np.exp(-20 / FD)), D250=1 - K(250), W0=float(np.pi * 55 / FD))
 def hp(name, c, x, s): return f"xb = {x}\ny_ = {float(c[0])!r} * xb + {s}a\n{s}a = {float(c[1])!r} * xb - {float(c[4])!r} * y_ + {s}b\n{s}b = {float(c[2])!r} * xb - {float(c[5])!r} * y_\n"
 
 STEP = "raw = raw * GIN\n" + hp("", H55, "raw", "s55") + """
@@ -101,6 +101,7 @@ hs = hs + (cur - hs) * K10
 x_ = flt(age) * 0.000166666667; d_ = 0.0
 for k in range(3): d_ = d_ + (min(max(x_, ft0[k]), ft0[k + 1]) - ft0[k]) * ft0[k + 4]
 f1 = f1 + (d_ - f1) * K3; f2 = f2 + (f1 - f2) * K3; n1 = n1 + (ex - n1) * K3; n2 = n2 + (n1 - n2) * K3
+d1 = d1 + (min(x_ * 0.833333333, 1.0) - d1) * K120
 r1 = r1 + (min(1.0, max(0.0, (f * 0.5 - 41.0) * 0.0243902439)) - r1) * K3; r_ = 0.24 + 0.4 * r1
 'the hand'
 hl = hl + (ar - hl) * (K1 if ar > hl else K12); x_ = log2(hl + 0.00001) * DB; hpk = max(x_, hpk - 0.00666666667)
@@ -234,7 +235,7 @@ if re < 100000000: re = re + 1
 """,
  onegain="""
 x_ = lo[idx] + dh[idx] * r_
-if idx > 1: x_ = x_ + (sn0 + 0.28 * flt(idx)) * n2 + touch[0] * hs
+if idx > 1: x_ = x_ + (sn0 + 0.28 * flt(idx)) * n2 + touch[0] * hs - die * d1 * flt(idx - 1)
 g[idx] = exp2(x_ * 0.166096405)
 """,
  knobs="""
@@ -245,6 +246,7 @@ two = 0.0; x_ = kbody * 0.2; d_ = 0.0
 if vt == 4: d_ = x_ * 0.5; two = d_ * TWO
 for k in range(10): lo[k] = VT[h9 + k] + d_ * FAR[k]; dh[k] = VT[h9 + k + 10] + d_ * FAR[k + 10]
 for k in range(12): touch[k] = VT[h9 + k + 20]
+die = VT[h9 + STRIDE - 1]
 fc = fc + d_ * 600.0
 if x_ > 1.0: x_ = x_ - 1.0; h9 = h9 + 1
 for k in range(3): idx = h9 + (k + k + k); bd[k] = VT[idx + 32] + (VT[idx + 33] - VT[idx + 32]) * x_
