@@ -131,10 +131,10 @@ if arg < 0.004: x_ = arg * 250.0; res = res * x_ * x_
 x_ = w_ * w_; a_ = 1.0 - x_ * (0.5 - x_ * 0.0416666667); b_ = w_ * (1.0 - x_ * (0.166666667 - x_ * 0.00833333333))
 """,
  semis="""
-'idx = a band -> semi_c = what it reads, semitones over 55 Hz, held between 70 and 235 Hz'
+'idx = a band -> semi_c = what it reads, semitones over 55 Hz, held between 70 and 400 Hz'
 x_ = br[idx]; w_ = bi[idx]
 if w_ <= 0.0: semi_c = 4.1750797
-elif w_ >= 0.25115 * x_: semi_c = 25.1423175
+elif w_ >= 0.4452287 * x_: semi_c = 34.3499577
 elif w_ < 0.0734361 * x_: semi_c = 4.1750797
 else: w_ = w_ / x_; x_ = w_ * w_; semi_c = 12.0 * log2(w_ * (1.0 - x_ * (0.333333333 - x_ * (0.2 - x_ * 0.142857143))) * 17.3623539)
 """,
@@ -240,6 +240,9 @@ else:
         if best_ == 1 and min(abs(d_ - 12.0), abs(d_ - 19.0)) > 0.8: held = 0; lost = 0; top = -99.0; ju = 18; wait = 0; go = 66 if vt != 4 else 18
 if vt != 4 and moved == 1 and go == 0 and re > 300 and re < 900 and same > 30:
     if abs(p - t) > 0.75: go = 66; ju = 18
+if p > 25.5: shut = 1.0
+if db[7] > lev - 9.0:
+    if bi[7] > 0.0 and bi[7] > br[7] * 0.2566578: shut = 1.0
 if ju > 0: jump = 1.0; ju = ju - 1
 if re < 100000000: re = re + 1
 """,
