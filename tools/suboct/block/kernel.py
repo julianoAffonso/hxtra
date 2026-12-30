@@ -238,6 +238,8 @@ else:
             elif (sung == 0 or grown > 2.0) and lev > top - 12.0: best_ = 1
         d_ = nw - t
         if best_ == 1 and min(abs(d_ - 12.0), abs(d_ - 19.0)) > 0.8: held = 0; lost = 0; top = -99.0; ju = 18; wait = 0; go = 66 if vt != 4 else 18
+if vt != 4 and moved == 1 and go == 0 and re > 300 and re < 900 and same > 30:
+    if abs(p - t) > 0.75: go = 66; ju = 18
 if ju > 0: jump = 1.0; ju = ju - 1
 if re < 100000000: re = re + 1
 """,

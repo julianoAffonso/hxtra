@@ -61,14 +61,14 @@ BS_POOL:
     .word 0xa0, 0x1e0, 0x3ca3d70a, 0x48, 0x41100000, 0x41000000, 0x96, 0xffffffff
     .word 0x3f, 0x1e, 0x12, 0x4, 0x18, 0x78, 0x41680000, 0x21c
     .word 0x258, 0x3a51b717, 0x3dcccccd, 0x12c, 0x294, 0x168, 0x41980000, 0x3f4ccccd
-    .word 0x42, 0x5f5e100, 0x3e8f5c29, 0x3e2a152d, 0x2a, 0x3ee66666, 0x44160000, 0x3daa152d
-    .word 0x41480000, 0x411fd70a, 0x40a00000, 0x3909421e, 0x39500d01, 0x3ab60b61, 0x37d00d01, 0x3f3504f3
-    .word 0x399ecfde, 0x3c29d7a8, 0xbc281801, 0x3c8766e0, 0x3d2728f5, 0x2bbedbb6, 0x3f75c88d, 0xbff5c88d
-    .word 0xbff59457, 0x3f6bf986, 0x3a2eb455, 0x3da3bfc1, 0x3bd9ba0e, 0x3e1d33e5, 0x3b35cab6, 0x3f7fa50a
-    .word 0x3f7f25e9, 0x4e, 0x3fcccccd, 0x3c23d70a, 0x9c, 0x3d, 0x6, 0x3d064869
-    .word 0x3e04c998, 0x425c0000, 0x3daaaaab, 0x3a09421e, 0x3fc00000, 0x3a09f944, 0x186a0, 0x3c35096d
-    .word 0xb4, 0x3f7fd453, 0x38e90102, 0x3c29c7e6, 0x3fcaddc6, 0x3b086426, 0x3e800000, 0x358637bd
-    .word 0x3f40a8c1, 0x392ec33e, 0x3d5d599b, 0x3f555555, 0x3ab5eb08, 0x42240000, 0x3cc7ce0c, 0x3e75c28f
+    .word 0x42, 0x384, 0x3f400000, 0x5f5e100, 0x3e8f5c29, 0x3e2a152d, 0x2a, 0x3ee66666
+    .word 0x44160000, 0x3daa152d, 0x41480000, 0x411fd70a, 0x40a00000, 0x3909421e, 0x39500d01, 0x3ab60b61
+    .word 0x37d00d01, 0x3f3504f3, 0x399ecfde, 0x3c29d7a8, 0xbc281801, 0x3c8766e0, 0x3d2728f5, 0x2bbedbb6
+    .word 0x3f75c88d, 0xbff5c88d, 0xbff59457, 0x3f6bf986, 0x3a2eb455, 0x3da3bfc1, 0x3bd9ba0e, 0x3e1d33e5
+    .word 0x3b35cab6, 0x3f7fa50a, 0x3f7f25e9, 0x4e, 0x3fcccccd, 0x3c23d70a, 0x9c, 0x3d
+    .word 0x6, 0x3d064869, 0x3e04c998, 0x425c0000, 0x3daaaaab, 0x3a09421e, 0x3fc00000, 0x3a09f944
+    .word 0x186a0, 0x3c35096d, 0xb4, 0x3f7fd453, 0x38e90102, 0x3c29c7e6, 0x3fcaddc6, 0x3b086426
+    .word 0x3e800000, 0x358637bd, 0x3f40a8c1, 0x392ec33e, 0x3d5d599b, 0x3f555555, 0x3ab5eb08, 0x42240000
 BS_SAVE: .space 19
 .section pm BS_PM_BASE
 CUSTOM_AMP_ENTRY:
@@ -221,13 +221,13 @@ level_:
     CALL EXP2;
     R4 = PM(-23, I8);
     COMP(F6, F4), DM(31, I2) = R0;
-    IF GE JUMP (PC, _b529);
+    IF GE JUMP (PC, _b537);
     R4 = PM(-22, I8);
     F4 = F6 * F4;
     F5 = F0 * F4, DM(-31, I3) = R4;
     F4 = F4 * F5;
     DM(31, I2) = R4;
-_b529:
+_b537:
     RTS;
 rotate:
 // a_ + i b_ = exp(i w_), a small angle
@@ -254,27 +254,27 @@ semis:
     R0 = DM(308, I6);
     F0 = PASS F0, DM(16, I2) = R1;
     DM(26, I2) = R0;
-    IF GT JUMP (PC, _b544);
+    IF GT JUMP (PC, _b552);
     R4 = PM(-18, I8);
     DM(-29, I3) = R4;
-    JUMP (PC, _b545);
-_b544:
+    JUMP (PC, _b553);
+_b552:
     R4 = PM(-17, I8);
     F4 = F1 * F4;
     COMP(F0, F4);
-    IF LT JUMP (PC, _b546);
+    IF LT JUMP (PC, _b554);
     R4 = PM(-16, I8);
     DM(-29, I3) = R4;
-    JUMP (PC, _b547);
-_b546:
+    JUMP (PC, _b555);
+_b554:
     R4 = PM(-15, I8);
     F4 = F1 * F4;
     COMP(F0, F4);
-    IF GE JUMP (PC, _b548);
+    IF GE JUMP (PC, _b556);
     R4 = PM(-18, I8);
     DM(-29, I3) = R4;
-    JUMP (PC, _b549);
-_b548:
+    JUMP (PC, _b557);
+_b556:
     CALL DIV;
     F4 = F0 * F0, R9 = PM(-11, I8);
     F9 = F4 * F9, R8 = PM(-12, I8);
@@ -288,9 +288,9 @@ _b548:
     CALL LOG2;
     F4 = F5 * F0;
     DM(-29, I3) = R4;
-_b549:
-_b547:
-_b545:
+_b557:
+_b555:
+_b553:
     RTS;
 louder:
 // idx = a band -> nbh = the louder of its neighbours
@@ -299,22 +299,22 @@ louder:
     DM(-30, I3) = R4;
     R4 = DM(-15, I3);
     R4 = PASS R4;
-    IF LE JUMP (PC, _b592);
+    IF LE JUMP (PC, _b600);
     R5 = I0;
     R5 = R4 + R5;
     I6 = R5;
     R5 = DM(259, I6);
     DM(-31, I3) = R5;
-_b592:
+_b600:
     R5 = PM(-8, I8);
     COMP(R4, R5);
-    IF GE JUMP (PC, _b593);
+    IF GE JUMP (PC, _b601);
     R5 = I0;
     R5 = R4 + R5;
     I6 = R5;
     R5 = DM(261, I6);
     DM(-30, I3) = R5;
-_b593:
+_b601:
     R5 = R4 + 1, R6 = DM(-31, I3);
     R4 = R4 - 1, R7 = DM(-30, I3);
     COMP(F6, F7);
@@ -330,7 +330,7 @@ choose:
     I4 = I0;
     MODIFY(I4, 284);
     I5 = 0;
-    LCNTR = 8, DO _b703 UNTIL LCE;
+    LCNTR = 8, DO _b711 UNTIL LCE;
     R4 = DM(32, I4);
     R5 = PM(-24, I8);
     F0 = F4 + F5, DM(-24, I4) = R4;
@@ -347,66 +347,66 @@ choose:
     R4 = DM(14, I2);
     F4 = MAX(F4, F5), DM(-32, I4) = R5;
     DM(14, I2) = R4;
-_b703:  MODIFY(I4, M4);
+_b711:  MODIFY(I4, M4);
     R4 = DM(-24, I1);
     R5 = PM(-3, I8);
     COMP(R4, R5);
-    IF NE JUMP (PC, _b704);
+    IF NE JUMP (PC, _b712);
     R4 = PM(-7, I8);
     DM(-24, I1) = R4;
     DM(-21, I3) = R4;
-_b705:
+_b713:
     R4 = DM(-21, I3);
     R5 = PM(-2, I8);
     COMP(R4, R5);
-    IF GE JUMP (PC, _b706);
+    IF GE JUMP (PC, _b714);
     R5 = DM(-21, I3);
     CALL copy8;
     R4 = PM(-1, I8);
     R4 = R5 + R4;
     DM(-21, I3) = R4;
-    JUMP (PC, _b705);
-_b706:
-_b704:
+    JUMP (PC, _b713);
+_b714:
+_b712:
     R4 = PM(-7, I8);
     DM(-22, I3) = R4;
     R4 = PM(0, I8);
     R5 = DM(14, I2);
     F4 = F4 * F5;
     F5 = PASS F5, DM(16, I2) = R4;
-    IF LE JUMP (PC, _b708);
-_b709:
+    IF LE JUMP (PC, _b716);
+_b717:
     R4 = DM(-22, I3);
     R5 = PM(-8, I8);
     COMP(R4, R5);
-    IF GE JUMP (PC, _b710);
+    IF GE JUMP (PC, _b718);
     R5 = I0;
     R5 = R4 + R5, R6 = DM(16, I2);
     I6 = R5;
     R5 = DM(252, I6);
     COMP(F5, F6);
-    IF GT JUMP (PC, _b710);
+    IF GT JUMP (PC, _b718);
     R4 = R4 + 1;
     DM(-22, I3) = R4;
-    JUMP (PC, _b709);
-_b710:
-_b708:
-_b711:
+    JUMP (PC, _b717);
+_b718:
+_b716:
+_b719:
     R4 = DM(-22, I3);
     R5 = PM(-8, I8);
     COMP(R4, R5);
-    IF GE JUMP (PC, _b712);
+    IF GE JUMP (PC, _b720);
     R5 = I0;
     R5 = R4 + R5;
     I6 = R5;
     R5 = DM(253, I6);
     R6 = DM(252, I6);
     COMP(F5, F6);
-    IF LE JUMP (PC, _b712);
+    IF LE JUMP (PC, _b720);
     R5 = R4 + 1;
     DM(-22, I3) = R5;
-    JUMP (PC, _b711);
-_b712:
+    JUMP (PC, _b719);
+_b720:
     DM(-24, I3) = R4;
     DM(-15, I3) = R4;
     CALL semis;
@@ -414,31 +414,31 @@ _b712:
     R5 = PM(1, I8);
     F4 = F4 - F5, R5 = PM(2, I8);
     COMP(F4, F5), DM(27, I2) = R4;
-    IF LE JUMP (PC, _b713);
+    IF LE JUMP (PC, _b721);
     R4 = PM(3, I8);
     DM(14, I2) = R4;
     R4 = PM(-7, I8);
     DM(-23, I3) = R4;
     I5 = 0;
     I10 = BS_CON + 64;
-    LCNTR = 8, DO _b714 UNTIL LCE;
+    LCNTR = 8, DO _b722 UNTIL LCE;
     R4 = PM(-32, I10);
     R5 = DM(27, I2);
     F4 = F4 - F5, R5 = DM(14, I2);
     F4 = ABS F4;
     COMP(F4, F5), DM(16, I2) = R4;
-    IF GE JUMP (PC, _b715);
+    IF GE JUMP (PC, _b723);
     DM(14, I2) = R4;
     R4 = I5;
     DM(-23, I3) = R4;
-_b715:
+_b723:
     NOP;
     MODIFY(I10, M12);
-_b714:  MODIFY(I5, M4);
+_b722:  MODIFY(I5, M4);
     R4 = DM(-23, I3);
     R5 = DM(-22, I3);
     COMP(R4, R5);
-    IF GE JUMP (PC, _b716);
+    IF GE JUMP (PC, _b724);
     DM(-15, I3) = R4;
     CALL semis;
     R4 = DM(-29, I3);
@@ -446,7 +446,7 @@ _b714:  MODIFY(I5, M4);
     F4 = F4 - F5, R5 = PM(4, I8);
     F4 = ABS F4;
     COMP(F4, F5);
-    IF GE JUMP (PC, _b717);
+    IF GE JUMP (PC, _b725);
     R4 = DM(-23, I3);
     R5 = I0;
     R6 = R4 + R5, R7 = DM(-22, I3);
@@ -458,9 +458,9 @@ _b714:  MODIFY(I5, M4);
     F5 = F5 - F7;
     COMP(F6, F5);
     IF GT DM(-22, I3) = R4;
-_b717:
-_b716:
-_b713:
+_b725:
+_b724:
+_b721:
     R5 = DM(18, I0);
     R5 = R5 + 1, R6 = DM(-22, I3);
     R7 = DM(17, I0);
@@ -479,7 +479,7 @@ _b713:
     IF LT DM(21, I0) = R4;
     R5 = DM(21, I0);
     COMP(R4, R5);
-    IF EQ JUMP (PC, _b720);
+    IF EQ JUMP (PC, _b728);
     R5 = I0;
     R4 = R4 + R5;
     I6 = R4;
@@ -489,18 +489,18 @@ _b713:
     DM(-21, I3) = R4;
     R4 = PM(7, I8);
     DM(-20, I3) = R4;
-_b721:
+_b729:
     R4 = DM(-20, I3);
     R4 = PASS R4;
-    IF LE JUMP (PC, _b722);
+    IF LE JUMP (PC, _b730);
     R5 = DM(-21, I3);
     R6 = PM(-1, I8);
     R5 = R5 - R6;
     R5 = PASS R5, DM(-21, I3) = R5;
-    IF GE JUMP (PC, _b723);
+    IF GE JUMP (PC, _b731);
     R5 = PM(8, I8);
     DM(-21, I3) = R5;
-_b723:
+_b731:
     R4 = R4 - 1, R6 = DM(-21, I3);
     R7 = DM(19, I0);
     R6 = R6 + R7, R7 = I0;
@@ -509,12 +509,12 @@ _b723:
     R6 = DM(348, I6);
     F5 = MIN(F5, F6), DM(-20, I3) = R4;
     DM(14, I2) = R5;
-    JUMP (PC, _b721);
-_b722:
+    JUMP (PC, _b729);
+_b730:
     R4 = DM(14, I0);
     R5 = PM(9, I8);
     COMP(R4, R5);
-    IF LT JUMP (PC, _b725);
+    IF LT JUMP (PC, _b733);
     R4 = DM(19, I0);
     R5 = I0;
     R4 = R4 + R5, R6 = DM(14, I2);
@@ -522,7 +522,7 @@ _b722:
     R4 = DM(332, I6);
     F4 = F4 - F6, R6 = PM(-30, I8);
     COMP(F4, F6);
-    IF GT JUMP (PC, _b725);
+    IF GT JUMP (PC, _b733);
     R6 = DM(21, I0);
     R5 = R6 + R5;
     R4 = DM(332, I6);
@@ -530,12 +530,12 @@ _b722:
     R5 = DM(332, I6);
     F4 = F4 - F5, R5 = PM(2, I8);
     COMP(F4, F5);
-    IF LE JUMP (PC, _b724);
-_b725:
+    IF LE JUMP (PC, _b732);
+_b733:
     R4 = DM(19, I0);
     DM(21, I0) = R4;
-_b724:
-_b720:
+_b732:
+_b728:
     R4 = DM(21, I0);
     R6 = PASS R4, R7 = DM(19, I0);
     COMP(R4, R7), R5 = DM(20, I0);
@@ -553,15 +553,15 @@ _b720:
     R4 = DM(24, I0);
     R4 = R4 - R5;
     R4 = PASS R4, DM(-21, I3) = R4;
-    IF GE JUMP (PC, _b726);
+    IF GE JUMP (PC, _b734);
     R5 = PM(-2, I8);
     R4 = R4 + R5;
     DM(-21, I3) = R4;
-_b726:
+_b734:
     I4 = I0;
     MODIFY(I4, 364);
     I5 = 0;
-    LCNTR = 8, DO _b727 UNTIL LCE;
+    LCNTR = 8, DO _b735 UNTIL LCE;
     R5 = DM(-21, I3);
     R6 = I5;
     R5 = R5 + R6, R6 = I0;
@@ -570,44 +570,44 @@ _b726:
     R5 = DM(348, I6);
     F5 = F4 - F5, R6 = PM(12, I8);
     COMP(F5, F6);
-    IF LE JUMP (PC, _b728);
+    IF LE JUMP (PC, _b736);
     R5 = DM(-26, I2);
     R6 = PM(13, I8);
     F5 = F5 - F6;
     COMP(F4, F5);
-    IF LE JUMP (PC, _b728);
+    IF LE JUMP (PC, _b736);
     R4 = PM(14, I8);
     DM(-24, I4) = R4;
-    JUMP (PC, _b729);
-_b728:
+    JUMP (PC, _b737);
+_b736:
     R4 = DM(-24, I4);
     R4 = R4 - 1, R5 = PM(15, I8);
     R4 = MAX(R4, R5);
     DM(-24, I4) = R4;
-_b729:
+_b737:
     NOP;
     MODIFY(I4, M4);
-_b727:  MODIFY(I5, M4);
+_b735:  MODIFY(I5, M4);
     R4 = DM(26, I0);
     R4 = PASS R4;
-    IF NE JUMP (PC, _b730);
+    IF NE JUMP (PC, _b738);
     R5 = DM(24, I0);
     CALL copy8;
     R4 = PM(-1, I8);
     R4 = R5 + R4, R5 = PM(-2, I8);
     COMP(R4, R5), DM(24, I0) = R4;
-    IF NE JUMP (PC, _b732);
+    IF NE JUMP (PC, _b740);
     R4 = PM(-7, I8);
     DM(24, I0) = R4;
-_b732:
-_b730:
+_b740:
+_b738:
     R4 = DM(26, I0);
     R4 = R4 + 1, R5 = PM(6, I8);
     COMP(R4, R5), DM(26, I0) = R4;
-    IF NE JUMP (PC, _b733);
+    IF NE JUMP (PC, _b741);
     R4 = PM(-7, I8);
     DM(26, I0) = R4;
-_b733:
+_b741:
     RTS;
 copy8:                                  // the eight levels into the history at slot R5
     I4 = I0;
@@ -651,7 +651,7 @@ turn:
     DM(10, I2) = R6;
     DM(11, I2) = R6;
     DM(25, I2) = R9;
-    IF NE JUMP (PC, _b1241);
+    IF NE JUMP (PC, _b1265);
     DM(15, I0) = R6;
     DM(-30, I1) = R6;
     DM(31, I0) = R6;
@@ -659,7 +659,7 @@ turn:
     DM(28, I0) = R6;
     DM(29, I0) = R6;
     DM(30, I0) = R6;
-_b1241:
+_b1265:
     R7 = DM(31, I0);
     R7 = R7 + 1, R9 = PM(-26, I8);
     COMP(F5, F9), R5 = DM(-29, I2);
@@ -667,15 +667,15 @@ _b1241:
     F5 = F4 - F5, R9 = DM(28, I0);
     F5 = ABS F5, DM(31, I0) = R7;
     R9 = PASS R9, DM(27, I2) = R5;
-    IF NE JUMP (PC, _b1242);
+    IF NE JUMP (PC, _b1266);
     R10 = DM(30, I0);
     R10 = PASS R10;
-    IF NE JUMP (PC, _b1242);
+    IF NE JUMP (PC, _b1266);
     R10 = PM(-31, I8);
     R11 = DM(15, I0);
     R12 = PM(16, I8);
     COMP(R11, R12), DM(9, I2) = R10;
-    IF LT JUMP (PC, _b1243);
+    IF LT JUMP (PC, _b1267);
     R11 = DM(-32, I1);
     R11 = R11 + 1, R12 = PM(0, I8);
     COMP(F5, F12);
@@ -688,53 +688,53 @@ _b1241:
     R11 = DM(29, I0);
     COMP(R11, R8);
     IF EQ DM(8, I2) = R10;
-_b1243:
-_b1242:
+_b1267:
+_b1266:
     R10 = DM(-28, I1);
     R10 = PASS R10;
-    IF LE JUMP (PC, _b1247);
+    IF LE JUMP (PC, _b1271);
     R11 = PM(18, I8);
     COMP(R10, R11);
-    IF LE JUMP (PC, _b1248);
+    IF LE JUMP (PC, _b1272);
     R11 = PM(-31, I8);
     DM(8, I2) = R11;
-_b1248:
+_b1272:
     R10 = R10 - 1;
     R10 = PASS R10, DM(-28, I1) = R10;
-    IF NE JUMP (PC, _b1249);
+    IF NE JUMP (PC, _b1273);
     R10 = DM(-28, I2);
     DM(-29, I2) = R10;
     R10 = DM(-16, I3);
     R11 = PM(19, I8);
     COMP(R10, R11);
-    IF EQ JUMP (PC, _b1250);
+    IF EQ JUMP (PC, _b1274);
     R10 = DM(519, I0);
     F11 = F4 - F10;
     R11 = FIX F11;
     F11 = FLOAT R11;
     F10 = F10 + F11;
     DM(-29, I2) = R10;
-_b1250:
-_b1249:
-    JUMP (PC, _b1251);
-_b1247:
+_b1274:
+_b1273:
+    JUMP (PC, _b1275);
+_b1271:
     R9 = PASS R9;
-    IF NE JUMP (PC, _b1252);
+    IF NE JUMP (PC, _b1276);
     R9 = DM(15, I0);
     R10 = PM(14, I8);
     COMP(R9, R10);
-    IF LT JUMP (PC, _b1255);
+    IF LT JUMP (PC, _b1279);
     R12 = PM(22, I8);
     COMP(F4, F12), R10 = PM(20, I8);
     R11 = PM(21, I8);
     IF GT R10 = PASS R11;
     COMP(R7, R10);
-    IF GT JUMP (PC, _b1254);
-_b1255:
+    IF GT JUMP (PC, _b1278);
+_b1279:
     R10 = PM(23, I8);
     COMP(R9, R10);
-    IF LT JUMP (PC, _b1253);
-_b1254:
+    IF LT JUMP (PC, _b1277);
+_b1278:
     DM(28, I0) = R8;
     R8 = PM(-6, I8);
     DM(-27, I2) = R8;
@@ -742,59 +742,59 @@ _b1254:
     COMP(F5, F8), DM(-30, I1) = R6;
     DM(-31, I1) = R6;
     DM(-29, I1) = R6;
-    IF LT JUMP (PC, _b1256);
+    IF LT JUMP (PC, _b1280);
     R8 = PM(18, I8);
     DM(-28, I1) = R8;
     DM(-27, I1) = R8;
     R8 = DM(-16, I3);
     R9 = PM(19, I8);
     COMP(R8, R9), DM(-28, I2) = R4;
-    IF EQ JUMP (PC, _b1257);
+    IF EQ JUMP (PC, _b1281);
     R8 = DM(29, I0);
     R8 = PASS R8;
-    IF NE JUMP (PC, _b1257);
+    IF NE JUMP (PC, _b1281);
     R8 = PM(11, I8);
     DM(-28, I1) = R8;
-_b1257:
-_b1256:
-_b1253:
-    JUMP (PC, _b1258);
-_b1252:
+_b1281:
+_b1280:
+_b1277:
+    JUMP (PC, _b1282);
+_b1276:
     R8 = PM(0, I8);
     COMP(F5, F8);
-    IF GE JUMP (PC, _b1259);
+    IF GE JUMP (PC, _b1283);
     R5 = DM(-16, I3);
     R8 = PM(19, I8);
     COMP(R5, R8);
-    IF NE JUMP (PC, _b1260);
+    IF NE JUMP (PC, _b1284);
     R5 = DM(-31, I1);
     R8 = PM(24, I8);
     COMP(R5, R8);
-    IF GE JUMP (PC, _b1261);
+    IF GE JUMP (PC, _b1285);
     R5 = DM(-29, I2);
     F8 = F4 - F5, R9 = PM(-23, I8);
     F8 = F8 * F9;
     F5 = F5 + F8;
     DM(-29, I2) = R5;
-    JUMP (PC, _b1262);
-_b1261:
+    JUMP (PC, _b1286);
+_b1285:
     R7 = PASS R7;
-    IF LE JUMP (PC, _b1263);
+    IF LE JUMP (PC, _b1287);
     R5 = DM(-29, I2);
     F8 = F4 - F5, R9 = PM(25, I8);
     F8 = F8 * F9;
     F5 = F5 + F8;
     DM(-29, I2) = R5;
-_b1263:
-_b1262:
-    JUMP (PC, _b1264);
-_b1260:
+_b1287:
+_b1286:
+    JUMP (PC, _b1288);
+_b1284:
     R5 = DM(-31, I1);
     R8 = PM(24, I8);
     COMP(R5, R8);
-    IF NE JUMP (PC, _b1265);
+    IF NE JUMP (PC, _b1289);
     R7 = PASS R7;
-    IF LE JUMP (PC, _b1265);
+    IF LE JUMP (PC, _b1289);
     R5 = DM(519, I0);
     F7 = F4 - F5;
     R8 = FIX F7, DM(16, I2) = R7;
@@ -803,8 +803,8 @@ _b1260:
     F7 = F7 * F8;
     F5 = F5 + F7;
     DM(519, I0) = R5;
-_b1265:
-_b1264:
+_b1289:
+_b1288:
     R5 = DM(-31, I1);
     R5 = R5 + 1, R7 = DM(25, I2);
     DM(-31, I1) = R5;
@@ -812,20 +812,20 @@ _b1264:
     F5 = MAX(F5, F7), DM(-30, I1) = R6;
     DM(-29, I1) = R6;
     DM(-27, I2) = R5;
-    JUMP (PC, _b1266);
-_b1259:
+    JUMP (PC, _b1290);
+_b1283:
     R5 = DM(-30, I1);
     R5 = PASS R5;
-    IF EQ JUMP (PC, _b1268);
+    IF EQ JUMP (PC, _b1292);
     R5 = DM(-28, I2);
     F5 = F4 - F5, R7 = PM(-26, I8);
     F5 = ABS F5;
     COMP(F5, F7);
-    IF LE JUMP (PC, _b1267);
-_b1268:
+    IF LE JUMP (PC, _b1291);
+_b1292:
     DM(-28, I2) = R4;
     DM(-30, I1) = R6;
-_b1267:
+_b1291:
     R8 = DM(-28, I2);
     F4 = F4 - F8, R9 = PM(26, I8);
     F4 = F4 * F9, R5 = DM(-30, I1);
@@ -842,69 +842,69 @@ _b1267:
     COMP(R5, R14), DM(-29, I1) = R7;
     DM(-28, I2) = R4;
     DM(-19, I3) = R6;
-    IF LE JUMP (PC, _b1269);
+    IF LE JUMP (PC, _b1293);
     R5 = DM(21, I0);
     R14 = I0;
     R5 = R5 + R14;
     I6 = R5;
     R5 = DM(340, I6);
     R5 = PASS R5;
-    IF LE JUMP (PC, _b1270);
+    IF LE JUMP (PC, _b1294);
     COMP(F4, F13);
-    IF LT JUMP (PC, _b1271);
+    IF LT JUMP (PC, _b1295);
     R5 = PM(24, I8);
     COMP(R7, R5);
-    IF LE JUMP (PC, _b1270);
-_b1271:
+    IF LE JUMP (PC, _b1294);
+_b1295:
     DM(-19, I3) = R8;
-    JUMP (PC, _b1272);
-_b1270:
+    JUMP (PC, _b1296);
+_b1294:
     COMP(R10, R11);
-    IF LT JUMP (PC, _b1274);
+    IF LT JUMP (PC, _b1298);
     R5 = PM(28, I8);
     COMP(R7, R5);
-    IF GE JUMP (PC, _b1273);
-_b1274:
+    IF GE JUMP (PC, _b1297);
+_b1298:
     R5 = PM(29, I8);
     COMP(R10, R5);
-    IF GE JUMP (PC, _b1275);
+    IF GE JUMP (PC, _b1299);
     DM(-19, I3) = R8;
-    JUMP (PC, _b1276);
-_b1275:
+    JUMP (PC, _b1300);
+_b1299:
     COMP(R12, R8);
-    IF NE JUMP (PC, _b1277);
+    IF NE JUMP (PC, _b1301);
     R5 = DM(24, I2);
     R7 = PM(-30, I8);
     COMP(F5, F7);
-    IF LE JUMP (PC, _b1278);
+    IF LE JUMP (PC, _b1302);
     R7 = DM(-27, I2);
     R10 = PM(2, I8);
     F7 = F7 - F10, R5 = DM(25, I2);
     COMP(F5, F7);
     IF GT DM(-19, I3) = R8;
-_b1278:
-    JUMP (PC, _b1279);
-_b1277:
+_b1302:
+    JUMP (PC, _b1303);
+_b1301:
     R9 = PASS R9;
-    IF EQ JUMP (PC, _b1281);
+    IF EQ JUMP (PC, _b1305);
     R5 = DM(24, I2);
     R7 = PM(-30, I8);
     COMP(F5, F7);
-    IF LE JUMP (PC, _b1280);
-_b1281:
+    IF LE JUMP (PC, _b1304);
+_b1305:
     R7 = DM(-27, I2);
     R9 = PM(-14, I8);
     F7 = F7 - F9, R5 = DM(25, I2);
     COMP(F5, F7);
     IF GT DM(-19, I3) = R8;
-_b1280:
-_b1279:
-_b1276:
-_b1273:
-_b1272:
+_b1304:
+_b1303:
+_b1300:
+_b1297:
+_b1296:
     F4 = F4 - F13, R5 = DM(-19, I3);
     COMP(R5, R8), DM(27, I2) = R4;
-    IF NE JUMP (PC, _b1282);
+    IF NE JUMP (PC, _b1306);
     R5 = PM(-14, I8);
     F5 = F4 - F5, R7 = PM(30, I8);
     F4 = F4 - F7;
@@ -912,7 +912,7 @@ _b1272:
     F4 = ABS F4;
     F4 = MIN(F5, F4), R5 = PM(31, I8);
     COMP(F4, F5);
-    IF LE JUMP (PC, _b1282);
+    IF LE JUMP (PC, _b1306);
     DM(-31, I1) = R6;
     DM(-29, I1) = R6;
     R4 = PM(-6, I8);
@@ -925,25 +925,59 @@ _b1272:
     DM(-27, I1) = R4;
     IF NE R4 = PASS R5;
     DM(-28, I1) = R4;
+_b1306:
+_b1293:
+_b1290:
 _b1282:
-_b1269:
-_b1266:
-_b1258:
-_b1251:
+_b1275:
+    R4 = DM(-16, I3);
+    R5 = PM(19, I8);
+    COMP(R4, R5);
+    IF EQ JUMP (PC, _b1307);
+    R4 = DM(28, I0);
+    R5 = PM(-3, I8);
+    COMP(R4, R5);
+    IF NE JUMP (PC, _b1307);
+    R4 = DM(-28, I1);
+    R4 = PASS R4;
+    IF NE JUMP (PC, _b1307);
+    R4 = DM(15, I0);
+    R5 = PM(27, I8);
+    COMP(R4, R5);
+    IF LE JUMP (PC, _b1307);
+    R5 = PM(-31, I9);
+    COMP(R4, R5);
+    IF GE JUMP (PC, _b1307);
+    R4 = DM(31, I0);
+    R5 = PM(17, I8);
+    COMP(R4, R5);
+    IF LE JUMP (PC, _b1307);
+    R4 = DM(12, I2);
+    R5 = DM(-29, I2);
+    F4 = F4 - F5, R5 = PM(-30, I9);
+    F4 = ABS F4;
+    COMP(F4, F5);
+    IF LE JUMP (PC, _b1308);
+    R4 = PM(-32, I9);
+    DM(-28, I1) = R4;
+    R4 = PM(18, I8);
+    DM(-27, I1) = R4;
+_b1308:
+_b1307:
     R4 = DM(-27, I1);
     R4 = PASS R4;
-    IF LE JUMP (PC, _b1283);
+    IF LE JUMP (PC, _b1309);
     R4 = R4 - 1, R5 = PM(-31, I8);
     DM(11, I2) = R5;
     DM(-27, I1) = R4;
-_b1283:
+_b1309:
     R4 = DM(15, I0);
-    R5 = PM(-31, I9);
+    R5 = PM(-29, I9);
     COMP(R4, R5);
-    IF GE JUMP (PC, _b1284);
+    IF GE JUMP (PC, _b1310);
     R4 = R4 + 1;
     DM(15, I0) = R4;
-_b1284:
+_b1310:
     RTS;
 onegain:
     R4 = DM(-15, I3);
@@ -955,8 +989,8 @@ onegain:
     F7 = F7 * F8;
     F6 = F6 + F7, R7 = PM(-3, I8);
     COMP(R4, R7), DM(16, I2) = R6;
-    IF LE JUMP (PC, _b1291);
-    F9 = FLOAT R4, R8 = PM(-30, I9);
+    IF LE JUMP (PC, _b1317);
+    F9 = FLOAT R4, R8 = PM(-28, I9);
     F8 = F8 * F9, R7 = DM(-13, I1);
     F7 = F7 + F8, R8 = DM(17, I1);
     F7 = F7 * F8, R8 = DM(12, I1);
@@ -971,9 +1005,9 @@ onegain:
     F4 = F7 * F4;
     F4 = F6 - F4;
     DM(16, I2) = R4;
-_b1291:
+_b1317:
     R4 = DM(16, I2);
-    R6 = PM(-29, I9);
+    R6 = PM(-27, I9);
     F0 = F4 * F6;
     CALL EXP2;
     I6 = R5;
@@ -987,16 +1021,16 @@ knobs:
     R4 = MIN(R4, R6), DM(-21, I3) = R5;
     DM(-16, I3) = R4;
     DM(-15, I3) = R4;
-_b1349:
+_b1375:
     R4 = DM(-15, I3);
     R4 = PASS R4;
-    IF LE JUMP (PC, _b1350);
+    IF LE JUMP (PC, _b1376);
     R4 = R4 - 1, R5 = DM(-21, I3);
-    R6 = PM(-28, I9);
+    R6 = PM(-26, I9);
     R5 = R5 + R6, DM(-15, I3) = R4;
     DM(-21, I3) = R5;
-    JUMP (PC, _b1349);
-_b1350:
+    JUMP (PC, _b1375);
+_b1376:
     R4 = PM(-7, I8);
     R5 = DM(-23, I1);
     R6 = PM(-12, I8);
@@ -1005,16 +1039,16 @@ _b1350:
     R4 = DM(-16, I3);
     R6 = PM(19, I8);
     COMP(R4, R6), DM(16, I2) = R5;
-    IF NE JUMP (PC, _b1351);
+    IF NE JUMP (PC, _b1377);
     R4 = PM(-26, I8);
-    F4 = F5 * F4, R5 = PM(-27, I9);
+    F4 = F5 * F4, R5 = PM(-25, I9);
     F4 = F4 * F5, DM(27, I2) = R4;
     DM(-19, I1) = R4;
-_b1351:
+_b1377:
     I4 = I3;
     I5 = 0;
     I10 = BS_CON + 104;
-    LCNTR = 10, DO _b1352 UNTIL LCE;
+    LCNTR = 10, DO _b1378 UNTIL LCE;
     R4 = DM(-21, I3);
     R5 = I5;
     R4 = R4 + R5, R6 = PM(-32, I10);
@@ -1028,10 +1062,10 @@ _b1351:
     F4 = F4 + F5, MODIFY(I10, M12);
     DM(16, I4) = R4;
     MODIFY(I4, M4);
-_b1352:  MODIFY(I5, M4);
+_b1378:  MODIFY(I5, M4);
     I4 = I1;
     I5 = 0;
-    LCNTR = 12, DO _b1353 UNTIL LCE;
+    LCNTR = 12, DO _b1379 UNTIL LCE;
     R4 = DM(-21, I3);
     R5 = I5;
     R5 = R4 + R5, MODIFY(I5, M4);
@@ -1040,9 +1074,9 @@ _b1352:  MODIFY(I5, M4);
     I6 = R5;
     R5 = DM(112, I6);
     DM(-17, I4) = R5;
-_b1353:  MODIFY(I4, M4);
-    R5 = PM(-28, I9);
-    R5 = R4 + R5, R7 = PM(-26, I9);
+_b1379:  MODIFY(I4, M4);
+    R5 = PM(-26, I9);
+    R5 = R4 + R5, R7 = PM(-24, I9);
     R6 = BS_CON;
     R5 = R5 + R6, R6 = DM(27, I2);
     F6 = F6 * F7, I6 = R5;
@@ -1053,14 +1087,14 @@ _b1353:  MODIFY(I4, M4);
     DM(-14, I1) = R5;
     R5 = DM(16, I2);
     COMP(F5, F6);
-    IF LE JUMP (PC, _b1354);
+    IF LE JUMP (PC, _b1380);
     F5 = F5 - F6;
     R4 = R4 + 1, DM(16, I2) = R5;
     DM(-21, I3) = R4;
-_b1354:
+_b1380:
     I4 = I1;
     I5 = 0;
-    LCNTR = 3, DO _b1355 UNTIL LCE;
+    LCNTR = 3, DO _b1381 UNTIL LCE;
     R5 = I5;
     R6 = R5 + R5, R4 = DM(-21, I3);
     R5 = R5 + R6, MODIFY(I5, M4);
@@ -1075,18 +1109,18 @@ _b1354:
     F5 = F5 * F6;
     F4 = F4 + F5;
     DM(-5, I4) = R4;
-_b1355:  MODIFY(I4, M4);
+_b1381:  MODIFY(I4, M4);
     R4 = DM(-3, I1);
-    R5 = PM(-29, I9);
+    R5 = PM(-27, I9);
     F0 = F4 * F5;
     CALL EXP2;
     DM(-20, I1) = R0;
 // two peaking filters: 95 Hz and 350 Hz (R. Bristow-Johnson)
     I4 = I2;
     I10 = BS_CON + 100;
-    LCNTR = 2, DO _b1356 UNTIL LCE;
+    LCNTR = 2, DO _b1382 UNTIL LCE;
     R4 = DM(-69, I4);
-    R5 = PM(-25, I9);
+    R5 = PM(-23, I9);
     F0 = F4 * F5;
     CALL EXP2;
     R4 = PASS R0, R5 = PM(-32, I10);
@@ -1107,26 +1141,26 @@ _b1355:  MODIFY(I4, M4);
     F7 = F0 * F7, MODIFY(I10, M12);
     F4 = F0 * F4, DM(-3, I4) = R7;
     DM(1, I4) = R4;
-_b1356:  MODIFY(I4, M4);
+_b1382:  MODIFY(I4, M4);
     R6 = PM(-4, I8);
     R7 = DM(6, I0);
-    F6 = F6 * F7, R4 = PM(-24, I9);
-    F4 = F4 + F6, R8 = PM(-23, I9);
+    F6 = F6 * F7, R4 = PM(-22, I9);
+    F4 = F4 + F6, R8 = PM(-21, I9);
     COMP(F7, F8), R6 = PM(3, I8);
     IF GE R4 = PASS R6;
     DM(-18, I1) = R4;
 // the tone low-pass, second order
     R6 = DM(-22, I1);
-    R7 = PM(-22, I9);
+    R7 = PM(-20, I9);
     F6 = F6 - F7, R7 = PM(-12, I8);
     F0 = F6 * F7, R4 = DM(-14, I1);
     CALL EXP2;
-    F4 = F4 * F0, R6 = PM(-21, I9);
-    F4 = F4 * F6, R9 = PM(-20, I9);
+    F4 = F4 * F0, R6 = PM(-19, I9);
+    F4 = F4 * F6, R9 = PM(-18, I9);
     F6 = F4 * F4, R8 = PM(-19, I8);
-    F9 = F6 * F9, R10 = PM(-18, I9);
+    F9 = F6 * F9, R10 = PM(-16, I9);
     F8 = F8 - F9, R7 = PM(-20, I8);
-    F8 = F6 * F8, R9 = PM(-19, I9);
+    F8 = F6 * F8, R9 = PM(-17, I9);
     F10 = F6 * F10, DM(26, I2) = R4;
     F7 = F7 - F8, R8 = PM(-21, I8);
     F9 = F9 - F10;
@@ -1137,7 +1171,7 @@ _b1356:  MODIFY(I4, M4);
     F4 = F4 * F7, R7 = PM(-26, I8);
     F8 = F6 * F8, DM(29, I2) = R4;
     F8 = F7 - F8;
-    F6 = F6 * F8, R8 = PM(-17, I9);
+    F6 = F6 * F8, R8 = PM(-15, I9);
     F6 = F5 - F6;
     F4 = F4 * F8, DM(28, I2) = R6;
     F1 = F5 + F4;
@@ -1149,7 +1183,7 @@ _b1356:  MODIFY(I4, M4);
     R4 = PM(-30, I8);
     F8 = F6 * F4, DM(-1, I3) = R4;
     F8 = F0 * F8, R4 = DM(-20, I1);
-    F4 = F4 * F5, R6 = PM(-16, I9);
+    F4 = F4 * F5, R6 = PM(-14, I9);
     F4 = F7 * F4, DM(-3, I3) = R8;
     F4 = F0 * F4;
     F4 = F4 * F6;
@@ -1159,43 +1193,43 @@ _b1356:  MODIFY(I4, M4);
     R1 = DM(516, I0);
     F1 = PASS F1, DM(16, I2) = R1;
     DM(516, I0) = R0;
-    IF LE JUMP (PC, _b1357);
+    IF LE JUMP (PC, _b1383);
     CALL DIV;
     R4 = DM(-13, I3);
     F4 = F0 * F4, DM(20, I2) = R0;
     DM(-13, I3) = R4;
     I4 = I2;
-    LCNTR = 6, DO _b1358 UNTIL LCE;
+    LCNTR = 6, DO _b1384 UNTIL LCE;
     R4 = DM(-21, I4);
     R5 = DM(20, I2);
     F4 = F4 * F5;
     DM(-21, I4) = R4;
-_b1358:  MODIFY(I4, M4);
+_b1384:  MODIFY(I4, M4);
     I4 = I3;
-    LCNTR = 4, DO _b1359 UNTIL LCE;
+    LCNTR = 4, DO _b1385 UNTIL LCE;
     R4 = DM(0, I4);
     R5 = DM(20, I2);
     F4 = F4 * F5;
     DM(0, I4) = R4;
-_b1359:  MODIFY(I4, M4);
-_b1357:
+_b1385:  MODIFY(I4, M4);
+_b1383:
     RTS;
 bank:
 // eight bands, two complex poles each; their level and the turn from sample to sample
     I4 = I0;
     MODIFY(I4, 300);
     I10 = BS_CON + 32;
-    LCNTR = 8, DO _b1395 UNTIL LCE;
+    LCNTR = 8, DO _b1421 UNTIL LCE;
     R4 = DM(-32, I4);
     R6 = PM(-32, I10);
     F10 = F4 * F6, R8 = DM(3, I2);
-    R9 = PM(-15, I9);
+    R9 = PM(-13, I9);
     F9 = F8 * F9, R5 = DM(-24, I4);
     F9 = F9 + F10, R7 = PM(-16, I10);
     F10 = F5 * F7;
-    F9 = F9 - F10, R10 = PM(-14, I9);
+    F9 = F9 - F10, R10 = PM(-12, I9);
     F8 = F8 * F10, DM(28, I2) = R9;
-    F4 = F4 * F7, R7 = PM(-15, I9);
+    F4 = F4 * F7, R7 = PM(-13, I9);
     F4 = F8 + F4, DM(-32, I4) = R9;
     F5 = F5 * F6, R6 = DM(-8, I4);
     F4 = F4 + F5, R5 = DM(-16, I4);
@@ -1215,7 +1249,7 @@ bank:
     F4 = F4 + F7, R7 = DM(0, I4);
     F9 = F5 * F8, DM(19, I2) = R4;
     F10 = F6 * F4, DM(-8, I4) = R4;
-    F9 = F9 + F10, R10 = PM(-13, I9);
+    F9 = F9 + F10, R10 = PM(-11, I9);
     F9 = F9 - F7, DM(18, I2) = R8;
     F9 = F9 * F10, DM(-16, I4) = R8;
     F7 = F7 + F9;
@@ -1230,11 +1264,11 @@ bank:
     F0 = F5 + F4;
     CALL SQRT;
     F5 = F0 + F0, R4 = DM(16, I4);
-    F5 = F5 - F4, R6 = PM(-12, I9);
+    F5 = F5 - F4, R6 = PM(-10, I9);
     F5 = F5 * F6, DM(30, I2) = R0;
     F4 = F4 + F5, MODIFY(I10, M12);
     DM(16, I4) = R4;
-_b1395:  MODIFY(I4, M4);
+_b1421:  MODIFY(I4, M4);
     RTS;
 harm:
 // ten harmonics of the phase cr + i ci; a second oscillator er + i ei beside them for the Moog, but for the first harmonic
@@ -1252,7 +1286,7 @@ harm:
     DM(27, I2) = R4;
     I4 = I3;
     I10 = BS_CON + 72;
-    LCNTR = 10, DO _b1405 UNTIL LCE;
+    LCNTR = 10, DO _b1431 UNTIL LCE;
     R4 = PM(-32, I10);
     R5 = PM(-22, I10);
     R7 = DM(28, I2);
@@ -1279,20 +1313,20 @@ harm:
     F5 = F5 - F7;
     F4 = F6 + F4, DM(16, I2) = R5;
     DM(27, I2) = R4;
-_b1405:  DM(20, I2) = R5;
+_b1431:  DM(20, I2) = R5;
     RTS;
 step:
     R4 = DM(3, I2);
-    R5 = PM(-11, I9);
-    F4 = F4 * F5, R5 = PM(-10, I9);
+    R5 = PM(-9, I9);
+    F4 = F4 * F5, R5 = PM(-8, I9);
     F5 = F4 * F5, R6 = DM(-23, I2);
-    F6 = F5 + F6, R7 = PM(-9, I9);
-    F4 = F4 * F7, R7 = PM(-8, I9);
+    F6 = F5 + F6, R7 = PM(-7, I9);
+    F4 = F4 * F7, R7 = PM(-6, I9);
     F7 = F6 * F7, DM(17, I2) = R6;
     F4 = F4 - F7, R7 = DM(-22, I2);
     F4 = F4 + F7, DM(3, I2) = R6;
     DM(-23, I2) = R4;
-    R4 = PM(-7, I9);
+    R4 = PM(-5, I9);
     F4 = F6 * F4;
     F4 = F5 - F4;
     F4 = ABS F6, DM(-22, I2) = R4;
@@ -1300,8 +1334,8 @@ step:
     CALL lv_in;
 // the stroke
     R5 = DM(-2, I1);
-    F6 = F4 - F5, R7 = PM(-6, I9);
-    COMP(F4, F5), R8 = PM(-5, I9);
+    F6 = F4 - F5, R7 = PM(-4, I9);
+    COMP(F4, F5), R8 = PM(-3, I9);
     IF GT R7 = PASS R8;
     F4 = F6 * F7;
     F4 = F5 + F4;
@@ -1311,89 +1345,89 @@ step:
     R4 = DM(3, I2);
     R5 = DM(31, I2);
     F4 = F4 * F5, R5 = DM(-1, I1);
-    F4 = ABS F4, R7 = PM(-4, I9);
-    F6 = F4 - F5, R8 = PM(-3, I9);
+    F4 = ABS F4, R7 = PM(-2, I9);
+    F6 = F4 - F5, R8 = PM(-1, I9);
     R9 = PASS R7, DM(6, I2) = R4;
     COMP(F4, F5);
     IF GT R9 = PASS R8;
-    F4 = F6 * F9, R8 = PM(-2, I9);
+    F4 = F6 * F9, R8 = PM(0, I9);
     F4 = F5 + F4, R5 = DM(0, I1);
     F6 = F4 - F5, R9 = PM(27, I8);
     COMP(F4, F5), DM(-1, I1) = R4;
     IF GT R8 = PASS R7;
     F6 = F6 * F8, R7 = DM(7, I1);
-    F5 = F5 + F6, R8 = PM(-1, I9);
+    F5 = F5 + F6, R8 = PM(1, I9);
     F7 = F7 * F8, R6 = PM(-7, I8);
     DM(7, I1) = R7;
     R7 = DM(14, I0);
     COMP(R7, R9), DM(0, I1) = R5;
     DM(-25, I3) = R6;
-    IF LE JUMP (PC, _b1600);
+    IF LE JUMP (PC, _b1626);
     R10 = DM(6, I1);
-    R11 = PM(0, I9);
+    R11 = PM(2, I9);
     F10 = F10 * F11;
     DM(6, I1) = R10;
-_b1600:
+_b1626:
     R10 = DM(13, I0);
-    R11 = PM(1, I9);
+    R11 = PM(3, I9);
     COMP(R10, R11);
-    IF GE JUMP (PC, _b1601);
-    R10 = PM(2, I9);
+    IF GE JUMP (PC, _b1627);
+    R10 = PM(4, I9);
     F5 = F5 * F10;
     COMP(F4, F5);
-    IF LE JUMP (PC, _b1601);
-    R5 = PM(3, I9);
+    IF LE JUMP (PC, _b1627);
+    R5 = PM(5, I9);
     COMP(F4, F5);
-    IF LE JUMP (PC, _b1601);
-    COMP(R7, R9), R4 = PM(4, I9);
+    IF LE JUMP (PC, _b1627);
+    COMP(R7, R9), R4 = PM(6, I9);
     DM(13, I0) = R4;
-    IF LE JUMP (PC, _b1602);
+    IF LE JUMP (PC, _b1628);
     R4 = PM(-3, I8);
     DM(-25, I3) = R4;
     R4 = PM(-31, I8);
     DM(14, I0) = R6;
     DM(7, I1) = R8;
     DM(6, I1) = R4;
-_b1602:
-_b1601:
+_b1628:
+_b1627:
     R4 = DM(13, I0);
     R4 = PASS R4;
-    IF LE JUMP (PC, _b1603);
+    IF LE JUMP (PC, _b1629);
     R4 = R4 - 1;
     DM(13, I0) = R4;
-_b1603:
+_b1629:
     R4 = DM(14, I0);
-    R5 = PM(-31, I9);
+    R5 = PM(-29, I9);
     COMP(R4, R5);
-    IF GE JUMP (PC, _b1604);
+    IF GE JUMP (PC, _b1630);
     R4 = R4 + 1;
     DM(14, I0) = R4;
-_b1604:
+_b1630:
     R4 = DM(14, I0);
-    R5 = PM(5, I9);
+    R5 = PM(7, I9);
     COMP(R4, R5);
-    IF NE JUMP (PC, _b1605);
+    IF NE JUMP (PC, _b1631);
     I4 = I0;
     MODIFY(I4, 332);
-    LCNTR = 8, DO _b1606 UNTIL LCE;
+    LCNTR = 8, DO _b1632 UNTIL LCE;
     R4 = PM(-7, I8);
     DM(-32, I4) = R4;
     DM(-24, I4) = R4;
-_b1606:  MODIFY(I4, M4);
-_b1605:
+_b1632:  MODIFY(I4, M4);
+_b1631:
     CALL bank;
     R4 = DM(25, I0);
     R4 = PASS R4;
-    IF NE JUMP (PC, _b1607);
+    IF NE JUMP (PC, _b1633);
     CALL choose;
-_b1607:
+_b1633:
     R4 = DM(25, I0);
-    R4 = R4 + 1, R5 = PM(6, I9);
+    R4 = R4 + 1, R5 = PM(8, I9);
     COMP(R4, R5), DM(25, I0) = R4;
-    IF NE JUMP (PC, _b1608);
+    IF NE JUMP (PC, _b1634);
     R4 = PM(-7, I8);
     DM(25, I0) = R4;
-_b1608:
+_b1634:
 // the level of the chosen band and its louder neighbour, and the input alone until they have filled
     R4 = PM(-7, I8);
     DM(18, I2) = R4;
@@ -1401,7 +1435,7 @@ _b1608:
     I4 = I0;
     MODIFY(I4, 316);
     I5 = 0;
-    LCNTR = 8, DO _b1609 UNTIL LCE;
+    LCNTR = 8, DO _b1635 UNTIL LCE;
     R7 = I5;
     R8 = DM(22, I0);
     COMP(R7, R8), R5 = PM(-7, I8);
@@ -1410,7 +1444,7 @@ _b1608:
     R8 = DM(23, I0);
     COMP(R7, R8), R4 = DM(8, I4);
     IF EQ R5 = PASS R6;
-    F5 = F5 - F4, R6 = PM(7, I9);
+    F5 = F5 - F4, R6 = PM(9, I9);
     F5 = F5 * F6, R6 = DM(-32, I4);
     F4 = F4 + F5, R5 = DM(18, I2);
     F6 = F4 * F6, R7 = DM(-24, I4);
@@ -1419,14 +1453,14 @@ _b1608:
     F4 = F6 + F4, DM(18, I2) = R5;
     DM(19, I2) = R4;
     MODIFY(I4, M4);
-_b1609:  MODIFY(I5, M4);
+_b1635:  MODIFY(I5, M4);
     F5 = F5 * F5, R6 = PM(-30, I8);
     F4 = F4 * F4;
     F0 = F5 + F4;
     CALL SQRT;
     F4 = F6 * F0, R5 = DM(1, I1);
-    F6 = F4 - F5, R7 = PM(-6, I9);
-    COMP(F4, F5), R8 = PM(-5, I9);
+    F6 = F4 - F5, R7 = PM(-4, I9);
+    COMP(F4, F5), R8 = PM(-3, I9);
     IF GT R7 = PASS R8;
     F4 = F6 * F7, DM(16, I2) = R4;
     F4 = F5 + F4;
@@ -1443,10 +1477,10 @@ _b1609:  MODIFY(I5, M4);
     R6 = PASS R6;
     IF NE R4 = R4 - R4;                   // nothing but what stands still: shut
     R6 = DM(6, I2);
-    F7 = F6 - F5, R8 = PM(-2, I9);
-    COMP(F6, F5), R9 = PM(-3, I9);
+    F7 = F6 - F5, R8 = PM(0, I9);
+    COMP(F6, F5), R9 = PM(-1, I9);
     IF GT R8 = PASS R9;
-    F6 = F7 * F8, R7 = PM(8, I9);
+    F6 = F7 * F8, R7 = PM(10, I9);
     F5 = F5 + F6, R6 = DM(3, I1);
     F5 = F5 - F6, DM(2, I1) = R5;
     F5 = F5 * F7, R8 = DM(6, I1);
@@ -1468,10 +1502,10 @@ _b1609:  MODIFY(I5, M4);
     DM(7, I2) = R4;
     CALL turn;
     R5 = DM(-29, I2);
-    R6 = PM(10, I9);
-    F0 = F5 * F6, R4 = PM(9, I9);
+    R6 = PM(12, I9);
+    F0 = F5 * F6, R4 = PM(11, I9);
     CALL EXP2;
-    F4 = F4 * F0, R5 = PM(11, I9);
+    F4 = F4 * F0, R5 = PM(13, I9);
     F4 = F4 * F5, DM(13, I2) = R4;
     DM(26, I2) = R4;
     CALL rotate;
@@ -1481,9 +1515,9 @@ _b1609:  MODIFY(I5, M4);
     DM(-32, I2) = R4;
     R4 = DM(-19, I1);
     F4 = PASS F4, DM(31, I1) = R6;
-    IF LE JUMP (PC, _b1610);
+    IF LE JUMP (PC, _b1636);
     R4 = DM(13, I2);
-    R5 = PM(13, I9);
+    R5 = PM(15, I9);
     F4 = F4 * F5;
     DM(26, I2) = R4;
     CALL rotate;
@@ -1492,27 +1526,27 @@ _b1609:  MODIFY(I5, M4);
     CALL spin;
     DM(-31, I2) = R6;
     DM(-30, I2) = R4;
-_b1610:
+_b1636:
 // steady
     R4 = DM(9, I2);
     F4 = PASS F4;
-    IF LE JUMP (PC, _b1611);
+    IF LE JUMP (PC, _b1637);
     R5 = PM(-7, I8);
     DM(-25, I1) = R5;
-    JUMP (PC, _b1612);
-_b1611:
+    JUMP (PC, _b1638);
+_b1637:
     R5 = DM(-25, I1);
-    R6 = PM(14, I9);
+    R6 = PM(16, I9);
     COMP(R5, R6);
-    IF GE JUMP (PC, _b1613);
+    IF GE JUMP (PC, _b1639);
     R5 = R5 + 1;
     DM(-25, I1) = R5;
-_b1613:
-_b1612:
+_b1639:
+_b1638:
     R7 = DM(-25, I1);
     R8 = PM(27, I8);
-    COMP(R7, R8), R5 = PM(15, I9);
-    R6 = PM(-5, I9);
+    COMP(R7, R8), R5 = PM(17, I9);
+    R6 = PM(-3, I9);
     IF LT R5 = PASS R6;
     R9 = DM(18, I1);
     R10 = DM(7, I2);
@@ -1523,95 +1557,95 @@ _b1612:
     F5 = F5 * F9;
     F5 = F10 + F5;
     F4 = PASS F4, DM(19, I1) = R5;
-    IF LE JUMP (PC, _b1614);
+    IF LE JUMP (PC, _b1640);
     R4 = DM(20, I1);
     F9 = MIN(F5, F4);
     F9 = F9 - F4;
     F9 = F6 * F9;
     F4 = F4 + F9;
     DM(20, I1) = R4;
-    JUMP (PC, _b1615);
-_b1614:
+    JUMP (PC, _b1641);
+_b1640:
     R9 = DM(-26, I1);
     R9 = R9 + 1, R10 = DM(10, I2);
     F10 = PASS F10, R4 = PM(-7, I8);
     IF LE R9 = PASS R4;
-    R4 = PM(16, I9);
+    R4 = PM(18, I9);
     COMP(R9, R4), DM(-26, I1) = R9;
-    IF LE JUMP (PC, _b1616);
+    IF LE JUMP (PC, _b1642);
     R4 = DM(20, I1);
-    R9 = PM(17, I9);
+    R9 = PM(19, I9);
     F4 = F4 * F9;
     F9 = MAX(F5, F4);
     F4 = MIN(F4, F9);
     DM(20, I1) = R4;
-    JUMP (PC, _b1617);
-_b1616:
+    JUMP (PC, _b1643);
+_b1642:
     R4 = DM(20, I1);
     COMP(F5, F4);
-    IF LE JUMP (PC, _b1618);
-    F9 = F5 - F4, R12 = PM(20, I9);
-    F12 = F4 * F12, R10 = PM(18, I9);
-    COMP(F5, F12), R11 = PM(19, I9);
+    IF LE JUMP (PC, _b1644);
+    F9 = F5 - F4, R12 = PM(22, I9);
+    F12 = F4 * F12, R10 = PM(20, I9);
+    COMP(F5, F12), R11 = PM(21, I9);
     IF GT R10 = PASS R11;
     COMP(R7, R8);
     IF LT R10 = PASS R6;
     F6 = F9 * F10;
     F4 = F4 + F6;
     DM(20, I1) = R4;
-    JUMP (PC, _b1619);
-_b1618:
+    JUMP (PC, _b1645);
+_b1644:
     DM(20, I1) = R5;
-_b1619:
-_b1617:
-_b1615:
+_b1645:
+_b1643:
+_b1641:
 // how hard, how long ago
     R4 = DM(9, I1);
     R5 = DM(4, I2);
-    F6 = F5 - F4, R7 = PM(21, I9);
-    COMP(F5, F4), R8 = PM(-3, I9);
+    F6 = F5 - F4, R7 = PM(23, I9);
+    COMP(F5, F4), R8 = PM(-1, I9);
     IF GT R7 = PASS R8;
-    F5 = F6 * F7, R6 = PM(16, I9);
+    F5 = F6 * F7, R6 = PM(18, I9);
     F4 = F4 + F5, R5 = DM(14, I0);
     COMP(R5, R6), DM(9, I1) = R4;
-    IF NE JUMP (PC, _b1620);
+    IF NE JUMP (PC, _b1646);
     R6 = DM(10, I1);
     F6 = PASS F6;
-    IF NE JUMP (PC, _b1621);
+    IF NE JUMP (PC, _b1647);
     DM(10, I1) = R4;
-    JUMP (PC, _b1622);
-_b1621:
-    F8 = F4 - F6, R7 = PM(22, I9);
+    JUMP (PC, _b1648);
+_b1647:
+    F8 = F4 - F6, R7 = PM(24, I9);
     F7 = F7 * F8;
     F6 = F6 + F7;
     DM(10, I1) = R6;
-_b1622:
-    R8 = PM(23, I9);
+_b1648:
+    R8 = PM(25, I9);
     F0 = F4 + F8, R6 = PM(-31, I8);
     R7 = PM(-9, I8);
     CALL LOG2;
     R4 = PASS R0, R9 = DM(10, I1);
     F0 = F8 + F9;
     CALL LOG2;
-    F4 = F4 - F0, R8 = PM(24, I9);
+    F4 = F4 - F0, R8 = PM(26, I9);
     F4 = F4 * F8;
     F4 = MAX(F7, F4);
     F4 = MIN(F6, F4);
     DM(11, I1) = R4;
-_b1620:
+_b1646:
     R4 = DM(12, I1);
     R6 = DM(11, I1);
-    F6 = F6 - F4, R7 = PM(-13, I9);
+    F6 = F6 - F4, R7 = PM(-11, I9);
     F6 = F6 * F7;
     F4 = F4 + F6;
     F4 = FLOAT R5, DM(12, I1) = R4;
-    R5 = PM(25, I9);
+    R5 = PM(27, I9);
     F4 = F4 * F5;
     DM(16, I2) = R4;
     R4 = PM(-7, I8);
     DM(27, I2) = R4;
     I4 = I1;
-    LCNTR = 3, DO _b1623 UNTIL LCE;
+    LCNTR = 3, DO _b1649 UNTIL LCE;
     R5 = DM(16, I2);
     R6 = DM(-12, I4);
     F7 = MAX(F5, F6), R8 = DM(-11, I4);
@@ -1619,10 +1653,10 @@ _b1620:
     F6 = F7 - F6, R7 = DM(-8, I4);
     F6 = F6 * F7, MODIFY(I4, M4);
     F4 = F4 + F6;
-_b1623:  DM(27, I2) = R4;
+_b1649:  DM(27, I2) = R4;
     R6 = DM(13, I1);
-    F4 = F4 - F6, R7 = PM(26, I9);
-    F4 = F4 * F7, R8 = PM(28, I9);
+    F4 = F4 - F6, R7 = PM(28, I9);
+    F4 = F4 * F7, R8 = PM(30, I9);
     F4 = F6 + F4, R6 = DM(14, I1);
     F4 = F4 - F6, DM(13, I1) = R4;
     F4 = F7 * F4, R9 = PM(-26, I8);
@@ -1634,14 +1668,15 @@ _b1623:  DM(27, I2) = R4;
     F4 = F4 + F6, R6 = DM(17, I1);
     F4 = F4 - F6, DM(16, I1) = R4;
     F4 = F7 * F4;
-    F4 = F6 + F4, R6 = PM(27, I9);
+    F4 = F6 + F4, R6 = PM(29, I9);
     F5 = F5 * F6, R6 = PM(-31, I8);
     F5 = MIN(F5, F6), DM(17, I1) = R4;
     R4 = DM(518, I0);
     F5 = F5 - F4;
     F5 = F5 * F8, R8 = DM(13, I2);
-    F8 = F8 * F9, R9 = PM(29, I9);
-    F8 = F8 - F9, R9 = PM(30, I9);
+    F8 = F8 * F9, R9 = PM(31, I9);
+    F8 = F8 - F9;
+    R9 = 0x3cc7ce0c;
     F4 = F4 + F5, R5 = PM(-7, I8);
     F8 = F8 * F9;
     F8 = MAX(F5, F8);
@@ -1649,14 +1684,15 @@ _b1623:  DM(27, I2) = R4;
     F8 = MIN(F6, F8), R4 = DM(15, I1);
     F8 = F8 - F4;
     F7 = F7 * F8, R8 = PM(4, I8);
-    F4 = F4 + F7, R7 = PM(31, I9);
+    F4 = F4 + F7;
     F4 = F4 * F8, DM(15, I1) = R4;
+    R7 = 0x3e75c28f;
     F4 = F7 + F4;
     DM(-27, I3) = R4;
 // the hand
     R4 = DM(21, I1);
     R7 = DM(4, I2);
-    F8 = F7 - F4, R10 = PM(-3, I9);
+    F8 = F7 - F4, R10 = PM(-1, I9);
     R9 = 0x3c61fb8c;
     COMP(F7, F4);
     IF GT R9 = PASS R10;
@@ -1683,18 +1719,18 @@ _b1623:  DM(27, I2) = R4;
     F5 = F5 * F7;
     F4 = F4 - F5;
     F4 = PASS F4;
-    IF LE JUMP (PC, _b1624);
+    IF LE JUMP (PC, _b1650);
     R7 = 0xc0400000;
     R5 = 0xc2700000;
     F4 = F4 * F7;
-    F4 = MAX(F5, F4), R5 = PM(-29, I9);
+    F4 = MAX(F5, F4), R5 = PM(-27, I9);
     F0 = F4 * F5;
     CALL EXP2;
     DM(22, I2) = R0;
-_b1624:
+_b1650:
     R4 = DM(23, I1);
     R5 = DM(22, I2);
-    F7 = F5 - F4, R9 = PM(26, I9);
+    F7 = F5 - F4, R9 = PM(28, I9);
     R8 = 0x3ca8e6b3;
     COMP(F5, F4);
     IF LT R8 = PASS R9;
@@ -1724,7 +1760,7 @@ _b1624:
     F8 = F8 * F9;
     F5 = F5 + F8, R8 = DM(28, I1);
     F5 = F5 - F8, DM(27, I1) = R5;
-    F5 = F9 * F5, R9 = PM(-5, I9);
+    F5 = F9 * F5, R9 = PM(-3, I9);
     F5 = F8 + F5, R8 = DM(29, I1);
     F7 = F7 - F8, DM(28, I1) = R5;
     F7 = F7 * F9;
@@ -1754,18 +1790,18 @@ _b1624:
     R4 = R4 + R5;
     R5 = 0xa;
     COMP(R4, R5), DM(27, I0) = R4;
-    IF NE JUMP (PC, _b1626);
+    IF NE JUMP (PC, _b1652);
     R4 = PM(-7, I8);
     DM(27, I0) = R4;
-_b1626:
+_b1652:
     CALL harm;
     R7 = DM(10, I0);
     R7 = PASS R7, R5 = PM(-7, I8);
     R6 = DM(-25, I2);
     R4 = DM(-24, I2);
     IF NE R5 = PASS R6;
-    F5 = F5 - F4, R7 = PM(-13, I9);
-    F6 = PASS F6, R8 = PM(7, I9);
+    F5 = F5 - F4, R7 = PM(-11, I9);
+    F6 = PASS F6, R8 = PM(9, I9);
     IF EQ R7 = PASS R8;
     F5 = F5 * F7, R6 = DM(20, I1);
     F4 = F4 + F5, R5 = DM(17, I2);
@@ -1774,7 +1810,7 @@ _b1626:
     F5 = F5 * F6, R6 = DM(-20, I1);
     F5 = F5 * F6, DM(-24, I2) = R4;
     F4 = F4 * F5, R5 = DM(14, I1);
-    R6 = PM(-29, I9);
+    R6 = PM(-27, I9);
     F0 = F5 * F6;
     CALL EXP2;
     F4 = F4 * F0, R6 = DM(-21, I2);
@@ -1824,7 +1860,7 @@ spin:                                   // the oscillator (R4, R7) turned by (DM
     F9 = F7 * F8, R7 = PM(-26, I8);
     F4 = F4 * F8;
     F6 = F6 - F9;
-    F4 = F4 + F5, R5 = PM(12, I9);
+    F4 = F4 + F5, R5 = PM(14, I9);
     F8 = F6 * F6;
     F9 = F4 * F4;
     F8 = F8 + F9;
@@ -1836,7 +1872,7 @@ spin:                                   // the oscillator (R4, R7) turned by (DM
 begin:
     R4 = DM(11, I0);
     R4 = PASS R4;
-    IF NE JUMP (PC, _b1689);
+    IF NE JUMP (PC, _b1715);
     R4 = 0xf4240;
     DM(14, I0) = R4;
     R4 = PM(15, I8);
@@ -1868,11 +1904,11 @@ begin:
     DM(-23, I1) = R4;
     I4 = I3;
     I10 = BS_CON + 92;
-    LCNTR = 8, DO _b1690 UNTIL LCE;
+    LCNTR = 8, DO _b1716 UNTIL LCE;
     R4 = PM(-32, I10);
     DM(-12, I4) = R4;
     MODIFY(I4, M4);
-_b1690:  MODIFY(I10, M12);
+_b1716:  MODIFY(I10, M12);
     R4 = DM(-22, I1);
     R5 = PM(-7, I8);
     F4 = MAX(F4, F5), R6 = PM(5, I8);
@@ -1882,9 +1918,9 @@ _b1690:  MODIFY(I10, M12);
     F4 = MAX(F4, F5);
     F4 = MIN(F4, F6);
     DM(-23, I1) = R4;
-_b1689:
+_b1715:
     R4 = DM(9, I0);
-    R5 = PM(-29, I9);
+    R5 = PM(-27, I9);
     F0 = F4 * F5;
     CALL EXP2;
     DM(-25, I2) = R0;
@@ -1905,30 +1941,30 @@ _b1689:
     F8 = F8 + F9;
     F6 = MIN(F6, F8), R8 = DM(12, I0);
     COMP(R8, R10);
-    IF EQ JUMP (PC, _b1691);
+    IF EQ JUMP (PC, _b1717);
     R11 = PM(-23, I8);
     F11 = F0 * F11, R8 = DM(-24, I2);
     COMP(F8, F11);
-    IF LE JUMP (PC, _b1692);
+    IF LE JUMP (PC, _b1718);
     DM(-25, I2) = R5;
-    JUMP (PC, _b1693);
-_b1692:
+    JUMP (PC, _b1719);
+_b1718:
     DM(12, I0) = R10;
     DM(11, I0) = R5;
-_b1693:
-_b1691:
+_b1719:
+_b1717:
     R5 = DM(11, I0);
     R5 = PASS R5;
-    IF EQ JUMP (PC, _b1695);
+    IF EQ JUMP (PC, _b1721);
     COMP(F4, F7);
-    IF NE JUMP (PC, _b1695);
+    IF NE JUMP (PC, _b1721);
     COMP(F6, F9);
-    IF NE JUMP (PC, _b1695);
+    IF NE JUMP (PC, _b1721);
     R5 = DM(-21, I1);
     R7 = DM(6, I0);
     COMP(F5, F7);
-    IF EQ JUMP (PC, _b1694);
-_b1695:
+    IF EQ JUMP (PC, _b1720);
+_b1721:
     R5 = PM(-3, I8);
     DM(-22, I1) = R4;
     R4 = DM(6, I0);
@@ -1936,7 +1972,7 @@ _b1695:
     DM(-23, I1) = R6;
     DM(-21, I1) = R4;
     CALL knobs;
-_b1694:
+_b1720:
     RTS;
 LOG2:                                   // F0 > 0 -> its log2. These four change R0-R3 only
     R1 = LOGB F0;
