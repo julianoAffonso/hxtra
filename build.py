@@ -111,6 +111,16 @@ def unit_flags(unit, env):
             sys.exit(f"build.py: {flag} is not ported to the HX Stomp XL")
 
 
+def notes(env):
+    """What a person should know about the switches asked for, printed before the build."""
+    out = []
+    if env.get("HX_DIST_XOVER") and not env.get("HX_REAL_COSTS"):
+        out.append("HX_DIST_XOVER without HX_REAL_COSTS: each mono distortion counts 1% more DSP, so factory presets 13B, 18A and 29C, "
+                   "and presets of yours near the limit, open with no blocks (wisemandenny/hxtra#465); HX_REAL_COSTS=1 counts what the "
+                   "models really take")
+    return out
+
+
 def run(*args):
     print("$ " + " ".join(args[1:] if args[0] == sys.executable else args), flush=True)
     r = subprocess.run(list(args), cwd=HERE, capture_output=True, text=True)
@@ -132,6 +142,8 @@ def main():
     unit = STOCK_MD5[md5]
     print(f"stock firmware: {unit.replace('_', ' ')} 3.80.0")
     unit_flags(unit, os.environ)
+    for note in notes(os.environ):
+        print("note: " + note)
     splash = os.path.abspath(argv[argv.index("--splash") + 1]) if "--splash" in argv else None
     splash_text = argv[argv.index("--splash-text") + 1] if "--splash-text" in argv else None
     splash_fit = argv[argv.index("--splash-fit") + 1] if "--splash-fit" in argv else "fill"
