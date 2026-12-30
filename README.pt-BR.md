@@ -182,6 +182,6 @@ Acrescente `--six` para ter seis snapshots, `--nam hxtra` para o NAM do próprio
 
 ## Créditos e licença
 
-O HXtra é de [wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores; a maior parte do que está aqui é trabalho deles. Obrigado a [kazt81](https://github.com/kazt81) pelos testes e
-medições. Licença [GPL-3.0](LICENSE); o material de terceiros está no [NOTICE](NOTICE). Line 6, Helix, HX Stomp e HX Edit são marcas da
+O HXtra é de [wisemandenny](https://github.com/wisemandenny/hxtra) e colaboradores; a maior parte do que está aqui é trabalho deles. Obrigado a [kazt81](https://github.com/kazt81) pelos testes, pelas
+medições e pela correção dos anéis dos footswitches, e a [einkahumor](https://github.com/einkahumor) por achar por que o USB do aparelho parava de responder e como consertar. Licença [GPL-3.0](LICENSE); o material de terceiros está no [NOTICE](NOTICE). Line 6, Helix, HX Stomp e HX Edit são marcas da
 Yamaha Guitar Group, Inc. Os nomes das vozes do Bassist descrevem o som que inspirou cada uma; os donos deles não participam deste projeto.

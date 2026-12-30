@@ -106,6 +106,7 @@ Before writing anything, read [conventions.md](conventions.md): the status tags,
 | [features/fs-xl-ids.md](features/fs-xl-ids.md) | HX Stomp XL footswitch IDs: HX Edit's Global Settings write notifies every setting; the notification's queue and listener; the footswitch functions' settings handler and its table, whose HX Stomp XL IDs store into the footswitch handler's listener node on the HX Stomp | working on the 0x56 globals write, setting notifications or footswitch functions, or a freeze at the first key press |
 | [features/build-info.md](features/build-info.md) | what a build has, for an editor: command 0x50 and its reply's format | an editor deciding what to show |
 | [features/usb-guard.md](features/usb-guard.md) | USB Guard: a control request told twice stops the USB until another one comes (the M0's control task, 0x20001370); the two stubs that count a request only while the controller holds it, the unit's counts | working on USB that stops answering, the M0, or control requests |
+| [features/led-resend.md](features/led-resend.md) | LED Resend (`HX_LED_RESEND`): a footswitch ring's colour dropped when the LED link's buffer is full, and the resend | working on the footswitch rings or the LED link |
 
 ## Other docs
 
