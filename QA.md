@@ -95,7 +95,7 @@ python3 tools/hx_ctl.py load-preset cur.json
 python3 tools/hx_ctl.py --dry-run set-model --slot 0 --model-id 182    # prints, sends nothing
 ```
 
-"verified" means that everything sent came back: every block, the input, split and output, the snapshots and the assignments. Otherwise the exit status is 3 and the output names what differs. What the unit adds itself, such as the knobs of a build, is printed as "filled in or changed by the unit"; so is `preset[0][21]`, whose bit 0 the unit sets itself while path B holds a block. `set-model` keeps that bit and path B's split and join in step with the blocks, as the unit does.
+"verified" means that everything sent came back: every block, the input, split and output, the snapshots and the assignments. Otherwise the exit status is 3 and the output names what differs. What the unit adds itself, such as the knobs of a build, is printed as "filled in or changed by the unit"; so is `preset[0][21]`, whose routing value the unit works out itself. `set-model` keeps that value (0 with path B empty, 1 with a block on it unless the split or join is down) and path B's split and join in step with the blocks, as the unit does.
 
 `tools/hx_input.py` presses the unit's controls on a build with `HX_USB_INPUT=1`: `press fs2`, `hold fs1`, `turn knob3 -4`, `touch fs1`, `press view` (also `action`, `page_left`, `page_right`, `knob1`..`knob5`), and `press view+action` for controls pressed together. The stock button combinations (VIEW + ACTION to save, PAGE◀ + PAGE▶ for the Menu, and the rest) and how to send them are in [docs/research/m4/controls.md](docs/research/m4/controls.md).
 

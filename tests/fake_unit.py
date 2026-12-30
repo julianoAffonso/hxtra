@@ -95,8 +95,9 @@ class FakeUnit:
         raise AssertionError("the unit got cmd 0x%02x" % cmd)
 
     def set_edit(self, sec):
-        """As measured on an HX Stomp: the unit works bit 0 of preset[0][21] out itself, puts a missing split and join in, moves
-        them clear of path B's blocks, and refuses a join (its status is returned) with path B empty."""
+        """As measured on an HX Stomp: the unit works preset[0][21]'s routing out itself, puts a missing split and join in, moves
+        them clear of path B's blocks, and refuses a join (its status is returned) with path B empty. A split or join down (routing
+        2..4) is not modelled: it stays while path B holds a block."""
         grid = sec[0][22]
         used = [i for i in range(11, 19) if grid[i][19] == 6]
         split, join = grid[10][20], grid[19][20]
@@ -108,7 +109,8 @@ class FakeUnit:
         if used:
             split[15][13] = min(split[15][13], used[0] - 10)
             join[17][13] = max(join[17][13], used[-1] - 9)
-        sec[0][21] = sec[0][21] & ~3 | bool(used)
+        low = sec[0][21] & 0x0f
+        sec[0][21] = sec[0][21] & ~0x0f | ((low if 2 <= low <= 4 else 1) if used else 0)
         self.edit = self.alter(sec)
 
     def load(self, setlist, preset):

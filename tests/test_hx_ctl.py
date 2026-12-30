@@ -289,6 +289,18 @@ def test_set_model_moves_split_and_join_for_a_block_outside_them(unit, run, wher
     assert (grid[10][20][15][13], grid[19][20][17][13]) == (split, join)
 
 
+@pytest.mark.parametrize("routing", (0x12, 0x24))
+def test_set_model_keeps_a_split_or_join_down_and_the_more_blocks_flags(unit, run, routing):
+    """Routing 2..4 (a split or join down) stays while path B holds a block; emptied, only More Blocks' high nibble is left."""
+    fake_unit.with_block(path=1, pos=3, sec=unit.edit)
+    unit.edit[0][21] = routing
+    args = "--model-id", 200, "--kind", 1, "--params", "0.5"
+    for more, kept in (((), routing), (("--clear-path-b",), routing & 0xf0)):
+        code, out, err = run("set-model", "--slot", "0:0", *args, *more)
+        assert code == 0 and "verified" in out and "preset[0][21]" not in out + err, (more, out, err)
+        assert unit.written[-1][0][21] == unit.edit[0][21] == kept, more
+
+
 @pytest.mark.parametrize("path, sent, kept", ((1, 0, 1), (0, 1, 0), (0, 17, 16)))
 def test_a_path_b_bit_the_unit_changes_is_a_note(unit, run, preset, path, sent, kept):
     """A preset written with the wrong bit is taken: listed, no error. Any other difference still is one."""

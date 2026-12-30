@@ -43,8 +43,9 @@ Blocks: preset[0][22] is a list of 20 entries {19: type, 20: body}:
   19 join. type 8 = empty slot (body None), 6 = processing block with
   body {24: {23: amp+cab?, 25: preset_id, 26: cab id or -1}, 9: kind, 10: enabled,
         11: {2: n, 3: n, 4: [values]}, 12: {2: 0, 3: 0, 4: []}}.
-preset[0][21] is a bitfield beside that list. Bit 0: path B holds a block; the unit works it out anew on a
-write. It keeps bit 4 and drops bit 1; what those and bit 5 mean is not known.
+preset[0][21] is the routing byte beside that list. Low nibble: stock's routing, which the unit works out anew on a
+write (0 no split, 1 split and join up, 2 join down, 3 split down, 4 both down). High nibble: More Blocks' 1 serial
+(0x10) or 2 tail (0x20). docs/research/features/more-blocks.md
 Split {15: {13: position, ..}, 18: on} and join {17: {13: position, ..}, 18: on} are on while path B holds a
 block; with the join on and path B empty the unit refuses the preset (-304) or drops it. docs/research/m4/split-routing.md
 
@@ -97,7 +98,7 @@ CMD_LIB_PRESET_LIST = 0x01
 
 PATH_A_SLOTS = list(range(1, 9))       # preset[0][22] indices
 PATH_B_SLOTS = list(range(11, 19))
-K_FLAGS, PATH_B_USED = 21, 1           # preset[0][21] and its bit 0
+K_FLAGS, ROUTING = 21, 0x0f            # preset[0][21] and its low nibble, stock's routing
 EMPTY_TYPE = 8
 BLOCK_TYPE = 6
 SECTION_ORDER = [0, 1, 3, 4, 2, 5, 6, 7, 10]   # offset-table order after the map offset
@@ -441,8 +442,10 @@ def _path_b(sec):
     and path B empty."""
     bl = blocks(sec)
     used = [j for j in PATH_B_SLOTS if bl[j][19] == BLOCK_TYPE]
-    if type(sec[0].get(K_FLAGS)) is int:
-        sec[0][K_FLAGS] = sec[0][K_FLAGS] & ~PATH_B_USED | (PATH_B_USED if used else 0)
+    flags = sec[0].get(K_FLAGS)
+    if type(flags) is int:
+        low = flags & ROUTING
+        sec[0][K_FLAGS] = flags & ~ROUTING | ((low or 1) if used else 0)      # 2..4 are a split or join down: kept
     for at, part in ((10, 15), (19, 17)):
         body = bl[at][20]
         if not isinstance(body, dict) or type(body.get(18)) is not bool or not isinstance(body.get(part), dict):
