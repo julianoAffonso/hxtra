@@ -329,3 +329,9 @@ def test_select_midi_reads_back(unit, run, monkeypatch):
     unit.dead = {0x3ED}
     code, _, err = run("select", "--midi", 5)
     assert code == 1 and "could not read back" in err
+
+
+def test_dry_run_of_snap_colour_sends_nothing(unit, run):
+    """This version's own command takes --dry-run like the other snapshot writes."""
+    code, out, _ = run("--dry-run", "snap-colour", 3, 2)
+    assert code == 0 and "[dry-run]" in out and "colour 2" in out and SNAP not in unit.cmds
