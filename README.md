@@ -8,7 +8,18 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Original-project-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Original project"></a>
 </p>
 
-**[Version 1.5](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.5)**, on HX Stomp firmware 3.80.0.
+**[Version 1.6](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.6)**, on HX Stomp firmware 3.80.0.
+
+## New in 1.6
+
+Defects corrected:
+
+- **FX Loop gate:** a Decay value outside its knob's range no longer leaves the gate stuck until the unit is restarted.
+- **I/O number:** a broken sample (not a number, or infinite) no longer keeps it from measuring again.
+- **Six snapshots:** a name or colour sent by an app stays on the snapshot asked for, even if the bank changes at that moment.
+- **Load number:** past 100% it says 100, not the last load it had measured.
+- **Bassist:** knob values outside their ranges are held to them. It now declares 6.9% of the DSP, as read on the unit, instead of 5.9%: there is 1% less room beside it.
+- **`tools/hx_ctl.py`:** "verified" now covers the whole preset, and a late reply is no longer taken for the next one.
 
 ## New in 1.5
 

@@ -8,7 +8,18 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
-**[Versão 1.5](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.5)**, sobre o firmware 3.80.0 da HX Stomp.
+**[Versão 1.6](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.6)**, sobre o firmware 3.80.0 da HX Stomp.
+
+## Novidades da 1.6
+
+Defeitos corrigidos:
+
+- **Gate do FX Loop:** um valor de Decay fora da faixa do botão não deixa mais o gate preso até religar o aparelho.
+- **Número de I/O:** uma amostra estragada (que não é número, ou infinita) não o impede mais de voltar a medir.
+- **Seis snapshots:** o nome ou a cor enviados por um app ficam no snapshot pedido, mesmo que o banco mude naquele instante.
+- **Número da carga:** acima de 100% ele diz 100, e não a última carga que tinha medido.
+- **Bassist:** valores de botão fora da faixa ficam no limite dela. Ele agora declara 6,9% do DSP, como lido no aparelho, em vez de 5,9%: sobra 1% a menos ao lado dele.
+- **`tools/hx_ctl.py`:** o "verified" agora confere o preset inteiro, e uma resposta atrasada não é mais tomada pela seguinte.
 
 ## Novidades da 1.5
 
