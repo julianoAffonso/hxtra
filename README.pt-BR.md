@@ -79,6 +79,8 @@ O número no canto da tela mostra a carga em que o DSP está agora, em porcentag
 
 ### Bassist: som de baixo com a guitarra
 
+Como ele foi feito, com todas as gravações usadas para medir: [`fork/bassist-study`](fork/bassist-study/README.pt-BR.md).
+
 Um bloco novo, em Pitch/Synth. Você toca a guitarra e ele toca uma voz de baixo uma oitava abaixo, uma nota por vez: ele segue notas soltas e,
 num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
 

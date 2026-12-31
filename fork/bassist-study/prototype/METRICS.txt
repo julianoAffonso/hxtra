@@ -1,0 +1,345 @@
+
+=== the tracker (bare shifter: one sine per band, every band at full level) ===
+bank: 12 bands x 3 complex one-poles at fs/8 = 4.50 complex one-poles per input sample
+centres Hz: [ 72.   85.  100.4 116.4 132.4 148.4 164.4 180.4 196.4 212.4 228.4 244.4]
+latency ms (onset of a sine -> 10 % / 50 % of the steady level):
+     82.41 Hz:  21.1 /  42.6
+    110.00 Hz:  20.2 /  41.1
+    164.81 Hz:  21.3 /  41.2
+    196.00 Hz:  18.8 /  41.6
+   full default chain, voice upright, 82.41 Hz:  28.1 /  50.8
+   full default chain, voice finger, 82.41 Hz:  25.7 /  47.3
+   full default chain, voice fretless, 82.41 Hz:  31.6 /  56.0
+   full default chain, voice thump, 82.41 Hz:  20.7 /  30.8
+pitch error of the bass, single plucked notes, cents: E2 +0.12  G2 +0.11  A2 +0.10  C3 +0.09  D3 +0.08  E3 +0.08  G3 +0.07
+warble on held chords (energy that is not half of a played partial, dB re the energy that is); v2 Precise -> v3:
+   6 E -38 -> -45   6 A -48 -> -46   6 D -51 -> -44   6 G -42 -> -41   12 E -43 -> -31   12 A -36 -> -46   12 D -49 -> -44   12 G -43 -> -43
+level vs pitch, quarter-tone sines 75-245 Hz: min -2.6 dB, max -0.1 dB, std 0.59 dB
+guitar + bass at equal level, the guitar's fundamental in the mix vs alone, 10 notes: spread 15.8 dB (every band sounding, no phase lock: only of matter if the split is merged at Poly > 0)
+
+=== bank ===
+Is another bank worth its latency? Blur on three real takes, notes lost
+    on the synthetic ringing line (Poly 10, so that only the bank differs),
+    latency to 50 % at 82 Hz.
+   the bank: 3rd order, +-10 Hz     12 bands,  4.50 c1p/sample, latency   43 ms, ringing line lost 11/25, blur on real chords E / rock A / Bb: -15.2 / -12.9 / -17.0 dB
+   narrower: 3rd order, +-7.5 Hz    16 bands,  6.00 c1p/sample, latency   57 ms, ringing line lost  5/25, blur on real chords E / rock A / Bb: -17.3 / -14.1 / -17.1 dB
+   steeper: 4th order, +-10 Hz      12 bands,  6.00 c1p/sample, latency   53 ms, ringing line lost  9/25, blur on real chords E / rock A / Bb: -16.9 / -13.5 / -17.9 dB
+   wider: 3rd order, +-13 Hz         9 bands,  3.38 c1p/sample, latency   33 ms, ringing line lost  2/25, blur on real chords E / rock A / Bb: -15.1 / -12.7 / -16.8 dB
+
+=== voices: why v2's A and B read as distortion, and the gate ===
+Why v2's A and B read as distortion, and the gate every voice has to
+    pass. Single plucked guitar notes -> bass alone; per bass note E1 | A1 | E2:
+       above5   energy above the 5th harmonic 300-600 ms after the pluck, dB re the whole
+       dH3      how much the 3rd harmonic falls against the 1st from 30-150 ms to 600-900 ms
+                (a string's upper partials die first: negative; a waveshaper: 0)
+       >200     energy above 200 Hz, dB re the whole (what a small speaker plays)
+       crest    crest factor, dB
+    and IMD: two notes at once, energy in neither note's harmonic series.
+    MODEL rows are the plucked-string models of bassref.py (models, not recordings).
+    GATE: above5 <= -17 dB at E1 and A1 (v2's A, called distorted, is at -15;
+    its C, called acceptable, at -27 / -24), IMD <= -36 dB, and dH3 negative
+    on at least two of the three notes.
+                              |  above5    dH3   >200 crest (E1) | the same (A1)            | the same (E2)            |    IMD
+   MODEL upright              |  -35.8   -4.7  -25.2   7.4 |  -39.3   -6.4  -25.1   7.8 |  -47.0  -10.3  -22.4   7.9 |      -
+   MODEL finger               |  -18.0   -1.2  -14.9   8.8 |  -19.5   -1.6   -9.4   8.9 |  -22.8   -2.6   -4.2   9.4 |      -
+   MODEL fretless             |  -17.4   -0.9  -16.4   6.5 |  -18.1   -1.2  -16.0   6.7 |  -19.9   -1.9   -8.4   7.0 |      -
+   MODEL thump                |  -48.3  -12.3  -29.5  13.2 |  -58.4  -16.7  -17.9  13.0 |  -79.0  -25.8   -9.9  14.3 |      -
+   MODEL pick                 |   -8.0   -0.7   -4.5  12.1 |   -8.4   -1.0   -2.4  12.1 |   -9.3   -1.6   -1.0  11.8 |      -
+   v2 A (finger), as heard    |  -14.9   -2.5  -11.5   7.2 |  -13.9   +0.4   -5.0   9.2 |  -33.1   +0.7   -7.3   7.0 |  -31.3
+   v2 A, Drive off            |  -14.9   -4.0  -11.6   6.8 |  -14.1   +0.7   -5.3   9.3 |  -37.3   +0.5   -7.4   7.2 |  -39.1
+   v2 B (pick), as heard      |   -8.3   -5.0   -6.8   6.7 |  -10.5   -1.9   -4.2   8.1 |  -17.6   +1.4   -5.8   7.0 |  -26.0
+   v2 B, Drive off            |   -8.0   -8.6   -4.9  15.0 |  -10.4   +9.9   -4.1  13.8 |  -18.5   +8.5   -6.0  10.8 |  -38.2
+   v2 C (upright), as heard   |  -26.8   -1.0  -24.6   7.0 |  -23.7   -0.8  -12.0   8.3 |  -55.2   -1.4  -17.5   6.4 |  -34.2
+   v2 C, Drive off            |  -26.9   -1.0  -24.8   6.7 |  -23.9   -1.0  -12.3   8.4 |  -59.7   -1.5  -17.9   6.8 |  -39.8
+   v2 A, Fast (bass lines)    |  -11.3   -7.4  -10.0   9.4 |  -16.4   +0.4  -12.7   8.5 |  -33.7   -0.0   -7.5   6.9 |  -14.6
+   v5 upright                 |  -17.8   -0.3  -14.4   5.8 |  -19.9   -1.5  -13.1   5.8 |  -26.3   -1.5  -13.2   7.2 |  -40.5
+   v5 finger                  |  -10.2   -0.1   -8.3   6.7 |  -11.0   -1.8   -6.2   7.8 |  -11.2   +0.7   -3.3   9.2 |  -39.6
+   v5 fretless                |  -10.3   -0.1   -9.7   6.3 |   -9.8   -2.2   -8.1   7.2 |  -12.6   +2.0   -5.2   8.9 |  -39.8
+   v5 thump                   |  -21.7   -0.4  -17.7   6.8 |  -24.2   -1.4  -15.8   9.1 |  -33.8   -2.2  -17.1   8.0 |  -40.9
+   v5 pick                    |   -6.8   -0.3   -4.5   7.0 |   -6.4   -2.0   -2.7   9.7 |   -6.7   -2.8   -1.4  11.6 |  -37.9
+   v5 upright, Tone 0         |  -22.5   -0.3  -18.3   6.0 |  -25.7   -1.6  -17.4   5.8 |  -34.7   -1.6  -17.9   6.2 |  -40.4
+   v5 upright, Tone 10        |  -14.7   -0.3  -11.9   5.8 |  -15.8   -1.5  -10.5   6.1 |  -20.4   -2.1  -10.3   8.0 |  -40.3
+   v5 upright, Drive 3        |  -18.3   -0.3  -15.1   5.2 |  -21.0   -1.1  -14.4   6.6 |  -26.8   -1.4  -13.4   6.6 |  -30.2
+ above5 on two real E2 notes (bass note E1), dB:
+   v2 A, called distorted       -9.6 /  -10.1
+   v2 C, called acceptable     -18.5 /  -18.3
+   v4 upright                  -31.2 /  -23.3
+   REAL upright, E1 F1 F#1     -31.8 /  -25.9 /  -41.6
+   upright   PASSES (above5 on real notes -21.2 / -23.8 dB, IMD -40.5 dB) -> in the Voice list
+   finger    PASSES (above5 on real notes -26.4 / -22.2 dB, IMD -39.6 dB) -> in the Voice list
+   fretless  PASSES (above5 on real notes -17.2 / -18.8 dB, IMD -39.8 dB) -> in the Voice list
+   thump     PASSES (above5 on real notes -24.3 / -26.5 dB, IMD -40.9 dB) -> in the Voice list
+   pick      FAILS  (above5 on real notes -11.9 / -15.9 dB, IMD -37.9 dB) -> left out
+ other suspects, v2 Precise, voicing B (the brightest):
+   comp: IMD with Comp on -38.2 dB, off -38.3 dB
+   brightness: 23 rises for 25 notes of the damped line (more than one per note = re-triggering)
+   aliasing and images of harmonics made at 6 kHz: -42 to -48 dB of the voice (v2's METRICS); v3 and v4 have no tail:
+      v5 upright   everything that is not a harmonic of the bass note:  -47.7 dB
+      v5 finger    everything that is not a harmonic of the bass note:  -48.6 dB
+      v5 fretless  everything that is not a harmonic of the bass note:  -48.6 dB
+      v5 thump     everything that is not a harmonic of the bass note:  -48.5 dB
+ weights of harmonics 1-8 of the bass note A1 (55 Hz), sustained -> at the pluck, Tone 5:
+   upright   1.00 0.49 0.23 0.11 0.06 0.03 0.02 0.01  ->  1.00 0.68 0.44 0.30 0.21 0.15 0.12 0.09
+   finger    1.00 1.16 0.85 0.47 0.19 0.02 0.05 0.06  ->  1.00 1.45 1.33 0.92 0.46 0.08 0.18 0.30
+   fretless  1.00 1.12 0.73 0.29 0.00 0.12 0.13 0.09  ->  1.00 1.32 1.00 0.47 0.00 0.27 0.35 0.28
+   thump     1.00 0.31 0.09 0.03 0.01 0.00 0.00 0.00  ->  1.00 0.68 0.44 0.30 0.21 0.15 0.12 0.09
+   pick      1.00 1.31 1.22 0.96 0.67 0.43 0.25 0.13  ->  1.00 1.82 2.36 2.57 2.49 2.20 1.79 1.31
+
+=== real guitar ===
+Real steel-string acoustic guitar (GuitarSet, hexaphonic pickup; see
+    fetch_real.py), bass alone. Per take:
+       blur     how far the bass is from ONE clear note: energy in 60-400 Hz outside
+                the best single harmonic series, dB re the energy on it, and the
+                share of 0.2 s frames where that is over -6 dB (real.blur)
+       off      the same against the series of the note the annotation says is the
+                lowest sounding (or the latest plucked, for the last take)
+       peaks    mean number of spectral peaks within 12 dB of the strongest, 30-140 Hz
+       lead     v5 only: share of the time the lead is on that annotated note /
+                on its octave or twelfth / on another note
+ slow chords in E (00_SS1-68-E_comp, pickup mix, 18 s)
+   v2 Fast, A (bass lines of tour 2)  blur  -10.8 dB ( 15 %)  off   -5.9 dB  peaks 2.62  level in 100 Hz-2 kHz re guitar  +6.0 dB
+   v2 Precise, A (chords of tour 2)   blur   -8.9 dB ( 28 %)  off   -5.9 dB  peaks 3.00  level in 100 Hz-2 kHz re guitar  +5.9 dB
+   v2 Precise, C                      blur   -8.3 dB ( 33 %)  off   -4.4 dB  peaks 2.74  level in 100 Hz-2 kHz re guitar  +2.8 dB
+   v3, default                        blur  -11.9 dB ( 16 %)  off   -6.8 dB  peaks 2.28  level in 100 Hz-2 kHz re guitar  +2.2 dB
+   v4, default                        blur  -10.2 dB ( 21 %)  off   -6.3 dB  peaks 2.67  level in 100 Hz-2 kHz re guitar  -2.5 dB
+   v5, Poly 10 (every note)           blur  -11.0 dB ( 18 %)  off   -5.9 dB  peaks 2.99  level in 100 Hz-2 kHz re guitar  -0.7 dB
+   v5, Poly 5                         blur  -13.1 dB ( 12 %)  off   -9.2 dB  peaks 2.81  level in 100 Hz-2 kHz re guitar  -0.3 dB
+   v5, default (one note)             blur  -15.2 dB (  7 %)  off  -10.4 dB  peaks 2.64  level in 100 Hz-2 kHz re guitar  +0.0 dB  lead  76 /  10 /  15 %
+   v5, default at Range 250           blur  -15.2 dB (  7 %)  off  -10.3 dB  peaks 2.52  level in 100 Hz-2 kHz re guitar  +0.3 dB
+ strummed rock in A (00_Rock1-130-A_comp, pickup mix, 14 s)
+   v2 Fast, A (bass lines of tour 2)  blur   -8.1 dB ( 35 %)  off   -0.7 dB  peaks 2.87  level in 100 Hz-2 kHz re guitar  +7.1 dB
+   v2 Precise, A (chords of tour 2)   blur   -7.2 dB ( 42 %)  off   -0.8 dB  peaks 3.19  level in 100 Hz-2 kHz re guitar  +6.5 dB
+   v2 Precise, C                      blur   -7.4 dB ( 28 %)  off   +1.0 dB  peaks 3.01  level in 100 Hz-2 kHz re guitar  +2.5 dB
+   v3, default                        blur   -9.5 dB ( 28 %)  off   +2.9 dB  peaks 2.68  level in 100 Hz-2 kHz re guitar  -1.5 dB
+   v4, default                        blur   -8.5 dB ( 32 %)  off   +2.4 dB  peaks 2.86  level in 100 Hz-2 kHz re guitar  -4.6 dB
+   v5, Poly 10 (every note)           blur   -8.7 dB ( 25 %)  off   +1.6 dB  peaks 2.98  level in 100 Hz-2 kHz re guitar  -3.5 dB
+   v5, Poly 5                         blur   -9.2 dB ( 23 %)  off   -2.1 dB  peaks 2.83  level in 100 Hz-2 kHz re guitar  -4.0 dB
+   v5, default (one note)             blur  -12.9 dB (  9 %)  off   -3.0 dB  peaks 2.24  level in 100 Hz-2 kHz re guitar  -4.1 dB  lead  65 /   0 /  35 %
+   v5, default at Range 250           blur  -13.8 dB (  7 %)  off   -1.0 dB  peaks 2.03  level in 100 Hz-2 kHz re guitar  -3.5 dB
+ bossa nova in Eb (00_BN1-129-Eb_comp, pickup mix, 14 s)
+   v2 Fast, A (bass lines of tour 2)  blur  -12.2 dB ( 16 %)  off   -6.9 dB  peaks 2.20  level in 100 Hz-2 kHz re guitar  +7.2 dB
+   v2 Precise, A (chords of tour 2)   blur  -13.7 dB ( 11 %)  off   -7.6 dB  peaks 2.07  level in 100 Hz-2 kHz re guitar  +7.3 dB
+   v2 Precise, C                      blur  -12.3 dB ( 13 %)  off   -6.3 dB  peaks 2.04  level in 100 Hz-2 kHz re guitar  +4.5 dB
+   v3, default                        blur  -13.4 dB ( 10 %)  off   -8.2 dB  peaks 1.61  level in 100 Hz-2 kHz re guitar  +5.3 dB
+   v4, default                        blur  -12.6 dB ( 11 %)  off   -9.1 dB  peaks 1.64  level in 100 Hz-2 kHz re guitar  +0.8 dB
+   v5, Poly 10 (every note)           blur  -15.7 dB ( 13 %)  off  -14.2 dB  peaks 1.76  level in 100 Hz-2 kHz re guitar  -1.7 dB
+   v5, Poly 5                         blur  -16.1 dB ( 13 %)  off  -14.7 dB  peaks 1.82  level in 100 Hz-2 kHz re guitar  -1.7 dB
+   v5, default (one note)             blur  -15.7 dB ( 13 %)  off  -14.4 dB  peaks 1.80  level in 100 Hz-2 kHz re guitar  -1.6 dB  lead  77 /   0 /  22 %
+   v5, default at Range 250           blur  -16.2 dB (  8 %)  off  -10.7 dB  peaks 1.50  level in 100 Hz-2 kHz re guitar  +0.9 dB
+ bossa nova in E (00_BN3-154-E_comp, pickup mix, 14 s)
+   v2 Fast, A (bass lines of tour 2)  blur   -9.7 dB ( 39 %)  off   -6.5 dB  peaks 2.94  level in 100 Hz-2 kHz re guitar  +5.9 dB
+   v2 Precise, A (chords of tour 2)   blur   -8.7 dB ( 39 %)  off   -6.0 dB  peaks 3.22  level in 100 Hz-2 kHz re guitar  +5.6 dB
+   v2 Precise, C                      blur   -8.2 dB ( 41 %)  off   -4.7 dB  peaks 3.20  level in 100 Hz-2 kHz re guitar  +2.3 dB
+   v3, default                        blur  -10.6 dB ( 35 %)  off   -5.3 dB  peaks 2.87  level in 100 Hz-2 kHz re guitar  +3.9 dB
+   v4, default                        blur  -10.9 dB ( 33 %)  off   -4.9 dB  peaks 2.85  level in 100 Hz-2 kHz re guitar  -0.6 dB
+   v5, Poly 10 (every note)           blur  -10.9 dB ( 39 %)  off   -7.3 dB  peaks 2.94  level in 100 Hz-2 kHz re guitar  -0.7 dB
+   v5, Poly 5                         blur  -12.6 dB ( 32 %)  off   -9.9 dB  peaks 2.95  level in 100 Hz-2 kHz re guitar  -0.2 dB
+   v5, default (one note)             blur  -13.4 dB ( 29 %)  off  -10.4 dB  peaks 2.88  level in 100 Hz-2 kHz re guitar  +0.1 dB  lead  60 /   0 /  40 %
+   v5, default at Range 250           blur  -13.1 dB ( 27 %)  off  -10.2 dB  peaks 2.59  level in 100 Hz-2 kHz re guitar  +0.5 dB
+ slow comping in Bb (01_SS3-84-Bb_comp, pickup mix, 16 s)
+   v2 Fast, A (bass lines of tour 2)  blur  -10.6 dB ( 26 %)  off   -7.1 dB  peaks 2.83  level in 100 Hz-2 kHz re guitar  +5.6 dB
+   v2 Precise, A (chords of tour 2)   blur  -10.0 dB ( 30 %)  off   -7.7 dB  peaks 2.89  level in 100 Hz-2 kHz re guitar  +5.2 dB
+   v2 Precise, C                      blur   -8.8 dB ( 34 %)  off   -6.3 dB  peaks 2.82  level in 100 Hz-2 kHz re guitar  +1.7 dB
+   v3, default                        blur  -12.7 dB ( 10 %)  off  -10.7 dB  peaks 2.29  level in 100 Hz-2 kHz re guitar  +2.2 dB
+   v4, default                        blur  -12.1 dB ( 14 %)  off   -9.8 dB  peaks 2.31  level in 100 Hz-2 kHz re guitar  -2.4 dB
+   v5, Poly 10 (every note)           blur  -12.5 dB ( 13 %)  off  -11.2 dB  peaks 2.37  level in 100 Hz-2 kHz re guitar  -1.2 dB
+   v5, Poly 5                         blur  -16.2 dB (  6 %)  off  -13.9 dB  peaks 2.07  level in 100 Hz-2 kHz re guitar  -0.8 dB
+   v5, default (one note)             blur  -17.0 dB (  4 %)  off  -14.4 dB  peaks 2.02  level in 100 Hz-2 kHz re guitar  -0.8 dB  lead  94 /   0 /   6 %
+   v5, default at Range 250           blur  -16.9 dB (  3 %)  off  -14.3 dB  peaks 1.95  level in 100 Hz-2 kHz re guitar  -0.5 dB
+ low strings alone, E (00_SS1-68-E_comp, strings 6 and 5 only, 18 s)
+   v2 Fast, A (bass lines of tour 2)  blur  -14.8 dB (  9 %)  off  -11.5 dB  peaks 2.66  level in 100 Hz-2 kHz re guitar  +4.3 dB
+   v2 Precise, A (chords of tour 2)   blur  -13.9 dB (  9 %)  off  -11.2 dB  peaks 2.67  level in 100 Hz-2 kHz re guitar  +4.4 dB
+   v2 Precise, C                      blur  -13.6 dB ( 11 %)  off   -9.8 dB  peaks 2.12  level in 100 Hz-2 kHz re guitar  +0.8 dB
+   v3, default                        blur  -14.7 dB (  8 %)  off  -12.2 dB  peaks 3.15  level in 100 Hz-2 kHz re guitar  -0.4 dB
+   v4, default                        blur  -14.7 dB (  9 %)  off  -12.1 dB  peaks 3.15  level in 100 Hz-2 kHz re guitar  -4.8 dB
+   v5, Poly 10 (every note)           blur  -14.8 dB ( 14 %)  off  -10.6 dB  peaks 2.92  level in 100 Hz-2 kHz re guitar  -2.2 dB
+   v5, Poly 5                         blur  -17.6 dB (  6 %)  off  -11.6 dB  peaks 2.97  level in 100 Hz-2 kHz re guitar  -0.5 dB
+   v5, default (one note)             blur  -18.3 dB (  6 %)  off  -12.3 dB  peaks 2.93  level in 100 Hz-2 kHz re guitar  +0.6 dB  lead  86 /   0 /  14 %
+   v5, default at Range 250           blur  -18.3 dB (  5 %)  off  -15.8 dB  peaks 2.94  level in 100 Hz-2 kHz re guitar  +0.5 dB
+ low strings alone, Eb (00_BN1-129-Eb_comp, strings 6 and 5 only, 14 s)
+   v2 Fast, A (bass lines of tour 2)  blur  -16.0 dB ( 14 %)  off  -15.3 dB  peaks 1.76  level in 100 Hz-2 kHz re guitar  +5.5 dB
+   v2 Precise, A (chords of tour 2)   blur  -17.4 dB (  7 %)  off  -16.4 dB  peaks 1.71  level in 100 Hz-2 kHz re guitar  +5.5 dB
+   v2 Precise, C                      blur  -17.6 dB (  8 %)  off  -16.8 dB  peaks 1.61  level in 100 Hz-2 kHz re guitar  +1.2 dB
+   v3, default                        blur  -17.6 dB (  6 %)  off  -16.6 dB  peaks 1.66  level in 100 Hz-2 kHz re guitar  +2.7 dB
+   v4, default                        blur  -16.9 dB (  9 %)  off  -16.0 dB  peaks 1.78  level in 100 Hz-2 kHz re guitar  -2.2 dB
+   v5, Poly 10 (every note)           blur  -17.5 dB (  8 %)  off  -16.6 dB  peaks 1.69  level in 100 Hz-2 kHz re guitar  -1.3 dB
+   v5, Poly 5                         blur  -17.4 dB (  8 %)  off  -16.4 dB  peaks 1.73  level in 100 Hz-2 kHz re guitar  -1.0 dB
+   v5, default (one note)             blur  -16.5 dB ( 11 %)  off  -15.4 dB  peaks 1.79  level in 100 Hz-2 kHz re guitar  -0.8 dB  lead  93 /   0 /   7 %
+   v5, default at Range 250           blur  -16.6 dB (  9 %)  off  -15.5 dB  peaks 1.75  level in 100 Hz-2 kHz re guitar  -0.4 dB
+
+=== synthetic bass line ===
+The bass line of the v1/v2 tours (8th notes on the E and A strings),
+    bass alone. "ringing": a note on one string keeps ringing under the notes
+    on the other; "damped": each note stops the one before. `lost` = notes that
+    drop out by more than 9 dB or whose low band is more than 1/4 in nobody's
+    pitch; `not alone` = notes where an older note's bass is louder.
+   ringing v1 fast (heard in tour 1)    lost  4/25  not alone  4  worst drop-out  -24.5 dB  blur  -7.0 dB ( 29 % of frames)
+   ringing v2 fast, voicing A (tour 2)  lost  2/25  not alone  1  worst drop-out  -15.1 dB  blur  -6.6 dB ( 54 % of frames)
+   ringing v2 fast, voicing C (tour 2)  lost  3/25  not alone  1  worst drop-out  -16.1 dB  blur  -7.7 dB ( 46 % of frames)
+   ringing v2 precise, voicing C        lost 10/25  not alone  4  worst drop-out  -22.9 dB  blur  -8.0 dB ( 31 % of frames)
+   ringing v3, default                  lost 10/25  not alone  5  worst drop-out  -23.2 dB  blur  -8.9 dB ( 30 % of frames)
+   ringing v4, default                  lost  8/25  not alone  4  worst drop-out  -25.6 dB  blur  -8.9 dB ( 28 % of frames)
+   ringing v5, Poly 10 (every note)     lost 11/25  not alone  3  worst drop-out  -29.7 dB  blur  -9.1 dB ( 32 % of frames)
+   ringing v5, default (one note)       lost  3/25  not alone  3  worst drop-out  -18.5 dB  blur -10.6 dB ( 20 % of frames)
+   damped  v1 fast (heard in tour 1)    lost  1/25  not alone  0  worst drop-out   -2.9 dB  blur -13.2 dB ( 10 % of frames)
+   damped  v2 fast, voicing A (tour 2)  lost  0/25  not alone  0  worst drop-out   -2.3 dB  blur -12.8 dB ( 11 % of frames)
+   damped  v2 fast, voicing C (tour 2)  lost  0/25  not alone  0  worst drop-out   -2.3 dB  blur -12.9 dB ( 10 % of frames)
+   damped  v2 precise, voicing C        lost  0/25  not alone  0  worst drop-out   -7.0 dB  blur -12.0 dB ( 17 % of frames)
+   damped  v3, default                  lost  1/25  not alone  0  worst drop-out  -17.4 dB  blur -12.4 dB ( 13 % of frames)
+   damped  v4, default                  lost  2/25  not alone  0  worst drop-out  -13.3 dB  blur -12.4 dB ( 13 % of frames)
+   damped  v5, Poly 10 (every note)     lost  1/25  not alone  0  worst drop-out  -10.0 dB  blur -13.0 dB ( 13 % of frames)
+   damped  v5, default (one note)       lost  0/25  not alone  0  worst drop-out   -6.7 dB  blur -12.8 dB ( 12 % of frames)
+
+=== the bass as a string: band energies and the life of each partial ===
+Does the bass now live like a string? In numbers, what a spectrogram shows.
+    BAND ENERGIES: long-term, dB re 20 Hz-8 kHz, in 20-60 / 60-120 / 120-250 /
+    250-500 / 500-1k / 1k-2.5k Hz.
+    PARTIALS: for single notes, each partial's level 40-120 ms after the pluck
+    (dB re the strongest) and its decay in dB per second (timbre.partial_decay).
+    A string's decays grow with the partial number; a fixed spectrum switched
+    on and off has one decay for all.
+    REAL basses (see fetch_real.py): a pizzicato double bass (University of
+    Iowa, microphone, anechoic) and an electric bass riff (Wikimedia Commons;
+    band energies only: it is not single notes).
+ BAND ENERGIES                        20-60 60-120 120-250 250-500 500-1k 1k-2.5k
+   REAL upright, pizzicato, E string    -9.8   -1.7  -11.4  -26.1  -35.8  -47.5
+   REAL upright, pizzicato, A string    -8.3   -4.4   -8.1  -29.7  -44.1  -48.7
+   REAL electric bass, a riff          -17.3   -2.6   -9.8  -10.7  -10.2  -11.7
+   guitar in (low strings, E)          -27.7   -3.8   -3.2  -14.1  -20.4  -33.9
+   v4 upright                           -8.3   -1.7   -9.8  -25.2  -41.3  -62.7
+   v5 upright                           -9.3   -3.5   -5.2  -22.4  -45.2  -72.4
+   v5 upright, fallback                 -9.9   -4.0   -5.3  -11.5  -28.4  -69.7
+   v5 upright, static                   -6.6   -2.3   -9.8  -26.8  -51.9  -74.6
+   v5 finger                           -16.8   -4.4   -3.5  -16.8  -34.9  -60.0
+   v5 fretless                         -13.9   -2.8   -5.9  -14.5  -33.1  -64.9
+   v5 thump                             -8.0   -2.9   -6.7  -25.6  -51.0  -78.0
+   guitar in (chords, E)               -30.2   -8.8   -4.7   -5.9   -8.9  -15.2
+   v4 upright                          -10.8   -1.3  -10.1  -22.9  -36.2  -55.8
+   v5 upright                          -10.4   -3.5   -5.0  -15.7  -31.5  -60.4
+   v5 finger                           -18.8   -6.7   -2.8   -9.2  -21.1  -45.9
+ PARTIALS: level dB re the strongest | decay dB/s, partials 1.. (8 for the guitar and the real bass, 12 for the block)
+   REAL upright E string,  41.0 Hz         -17.7    0.0   -6.6  -19.3  -25.3  -35.2  -24.5  -29.5 |   -4.4   -9.3  -17.8  -15.3  -10.9   -9.7  -21.1  -25.8
+   REAL upright E string,  43.4 Hz         -15.9    0.0   -8.4  -13.9  -21.3  -27.4  -28.2  -38.0 |  -12.0  -14.4  -21.8   -8.1  -23.8  -38.0  -36.5  -23.9
+   REAL upright E string,  45.7 Hz         -14.8    0.0  -11.4  -20.3  -39.4  -35.8  -40.8  -55.1 |  -10.9  -23.3  -23.5  -16.2  -36.5  -25.1  -40.4    nan
+   REAL upright A string,  55.0 Hz          -1.9    0.0  -11.9  -11.2  -48.5  -31.0  -25.8  -31.3 |   -7.9  -31.7   -6.6  -24.1    nan  -26.4  -41.9  -42.4
+   REAL upright A string,  58.1 Hz           0.0   -8.2  -15.0  -40.7  -37.8  -35.1  -35.5  -42.6 |  -17.4  -23.0  -18.0  -25.4  -21.9  -30.5  -40.5  -32.4
+   REAL upright A string,  61.9 Hz           0.0   -5.3  -12.6  -38.1  -43.3  -52.9  -34.5  -57.2 |  -29.8  -32.3  -23.9  -22.8  -21.4    nan  -48.6    nan
+   E2 at 3.56 s, guitar in (low strings, E)    0.0   -6.5   -8.9  -24.6  -34.6  -17.1  -25.4  -35.2 |   -4.1  -20.6  -23.0  -31.9   -2.3  -27.2   -4.9  -24.4
+   E2 at 3.56 s, v4 upright                   -7.1    0.0   -5.4  -15.8  -19.5  -28.9  -30.1  -32.3  -41.6  -47.9  -57.9  -57.0 |   -3.3   -4.6   -5.0   -1.7   -4.2   -2.4   -4.5  -11.6  -10.3    nan    nan    nan
+   E2 at 3.56 s, v5 upright                   -5.4    0.0   -3.6   -9.5  -17.0  -17.0  -28.4  -32.0  -42.3  -42.6  -39.0  -35.5 |   -4.9   -4.7  -10.1  -14.7  -15.2  -16.9  -18.3  -17.3  -17.4  -20.1  -16.2  -19.1
+   E2 at 3.56 s, v5 upright, fallback         -6.0    0.0   -2.1   -4.6   -7.5   -9.3  -11.8  -13.1  -15.6  -16.4  -18.8  -19.4 |   -4.9   -4.9   -6.1   -7.1   -8.1   -9.2   -9.8  -11.0  -11.6  -12.8  -13.6  -15.5
+   E2 at 3.56 s, v5 upright, static           -6.0    0.0   -5.6  -11.9  -18.5  -23.6  -29.5  -33.7  -65.5  -85.9  -90.6  -99.5 |   -5.0   -5.9   -6.0   -6.1   -6.1   -6.2   -6.2   -6.4    nan    nan    nan    nan
+   E2 at 5.42 s, guitar in (low strings, E)   -1.6    0.0  -13.8  -11.3  -23.7  -33.1  -24.4  -38.0 |   -5.9  -15.8   -2.4  -57.8    0.1   -9.1   -2.5  -33.6
+   E2 at 5.42 s, v4 upright                   -7.7    0.0   -7.7  -11.9  -21.3  -22.7  -32.7  -37.1  -52.1  -42.5  -76.2  -50.1 |   -4.2  -11.9   -8.1  -11.9   -5.3   -8.6   -5.5   -5.0    nan   -5.5    nan    nan
+   E2 at 5.42 s, v5 upright                   -5.7    0.0   -1.5   -3.5  -12.5  -21.3  -23.5  -23.8  -32.5  -39.3  -44.8  -50.7 |   -6.3   -6.2  -11.3  -16.4  -10.0   -4.7  -17.8  -33.0  -15.2   -2.2   -5.5    nan
+   E2 at 5.42 s, v5 upright, fallback         -5.7    0.0   -1.9   -4.8   -7.2   -9.5  -11.4  -13.4  -15.1  -16.8  -18.1  -19.6 |   -6.3   -6.2   -6.3   -6.3   -6.3   -6.4   -6.4   -6.5   -6.5   -6.6   -6.7   -6.9
+   E2 at 5.42 s, v5 upright, static           -5.7    0.0   -5.7  -12.7  -19.0  -25.0  -30.4  -35.7  -73.1  -86.8  -95.2  -97.8 |   -6.3   -7.3   -7.4   -7.5   -7.5   -7.6   -7.6   -7.8    nan    nan    nan    nan
+ the same in one number: decay of the upper harmonics (mean of 5..9) minus decay of the lower (mean of 1..3), dB/s; a string: clearly negative
+   v4 upright                   -2.3    +2.0
+   v5 upright                  -10.4    -8.2
+   v5 upright, fallback         -4.7    -0.2
+   v5 upright, static           -0.6    -0.6
+   REAL upright E string        -6.0   -10.0   -10.3   (partials 4..8 minus 1..3)
+   REAL upright A string       -18.3   -10.7    -2.3   (partials 4..8 minus 1..3)
+
+=== the attack, stroke by stroke ===
+Is the attack the same from stroke to stroke? Real takes, bass alone.
+    For every stroke of the bass note (annotation: the three low strings):
+       accent   peak of the first 70 ms against the RMS of 90-200 ms after the stroke, dB
+       rise     time from 10 % to 90 % of that peak, ms
+       pick     energy above 1.5 kHz in the first 30 ms against the first 70 ms, dB
+                (the bass voice has nothing up there: this is the guitar's pick getting through)
+       follow   spread of (bass level - guitar's level under 250 Hz) 30-120 ms after the
+                stroke, and how many strokes come out 10 dB or more too weak
+       clicks   10 ms frames with a step in the voice (see _clicks), and the worst
+    and their spread over the strokes. "guitar" = the same accent on the input
+    under 250 Hz: how unequal the player's own strokes are.
+ slow chords in E: 19 strokes; guitar accent std 2.0 dB
+   v3           accent  +5.3 dB, std 2.0, p10-p90  5.3 dB   rise 49.5 ms, std 18.2   pick: median  -69.7 dB, worst  -44.7 dB   follow  3.4 dB, weak 0/19   clicks 22 (-31.9 dB)
+   v4           accent  +6.6 dB, std 2.7, p10-p90  6.4 dB   rise 47.4 ms, std 15.9   pick: median  -73.8 dB, worst  -62.3 dB   follow  3.3 dB, weak 0/19   clicks 0 (-49.4 dB)
+   v5           accent  +5.7 dB, std 1.8, p10-p90  3.8 dB   rise 47.2 ms, std 21.8   pick: median  -78.8 dB, worst  -61.3 dB   follow  3.7 dB, weak 0/19   clicks 1 (-43.8 dB)
+   v5, Poly 10  accent  +6.6 dB, std 1.9, p10-p90  4.5 dB   rise 41.7 ms, std 20.6   pick: median  -65.0 dB, worst  -50.2 dB   follow  3.1 dB, weak 0/19   clicks 2 (-39.9 dB)
+ strummed rock in A: 37 strokes; guitar accent std 2.9 dB
+   v3           accent  +7.8 dB, std 2.2, p10-p90  4.3 dB   rise 27.7 ms, std 21.5   pick: median  -75.2 dB, worst  -34.5 dB   follow  4.2 dB, weak 0/37   clicks 40 (-26.8 dB)
+   v4           accent  +8.7 dB, std 2.9, p10-p90  5.5 dB   rise 37.6 ms, std 18.4   pick: median  -79.2 dB, worst  -59.0 dB   follow  4.0 dB, weak 0/37   clicks 1 (-44.6 dB)
+   v5           accent  +8.1 dB, std 4.3, p10-p90  8.4 dB   rise 23.5 ms, std 20.1   pick: median  -77.2 dB, worst  -66.7 dB   follow  3.9 dB, weak 1/37   clicks 2 (-38.9 dB)
+   v5, Poly 10  accent  +8.4 dB, std 2.9, p10-p90  5.9 dB   rise 28.4 ms, std 22.2   pick: median  -76.3 dB, worst  -48.5 dB   follow  2.8 dB, weak 1/37   clicks 4 (-36.9 dB)
+ bossa nova in Eb: 32 strokes; guitar accent std 3.4 dB
+   v3           accent  +6.3 dB, std 1.6, p10-p90  2.9 dB   rise 32.0 ms, std 22.1   pick: median  -73.3 dB, worst  -56.3 dB   follow  3.4 dB, weak 0/32   clicks 7 (-39.2 dB)
+   v4           accent  +7.3 dB, std 2.0, p10-p90  3.6 dB   rise 39.3 ms, std 17.8   pick: median  -75.8 dB, worst  -59.4 dB   follow  3.2 dB, weak 0/32   clicks 0 (-45.8 dB)
+   v5           accent  +7.6 dB, std 3.7, p10-p90  4.9 dB   rise 31.2 ms, std 23.1   pick: median  -77.9 dB, worst  -57.5 dB   follow  3.6 dB, weak 0/32   clicks 0 (-49.2 dB)
+   v5, Poly 10  accent  +8.2 dB, std 3.0, p10-p90  5.8 dB   rise 34.6 ms, std 20.2   pick: median  -73.5 dB, worst  -49.0 dB   follow  3.4 dB, weak 0/32   clicks 2 (-41.0 dB)
+ bossa nova in E: 31 strokes; guitar accent std 6.2 dB
+   v3           accent  +6.9 dB, std 2.9, p10-p90  6.9 dB   rise 32.1 ms, std 18.4   pick: median  -68.5 dB, worst  -49.7 dB   follow  4.1 dB, weak 0/31   clicks 8 (-38.3 dB)
+   v4           accent  +7.5 dB, std 2.8, p10-p90  8.2 dB   rise 30.8 ms, std 18.8   pick: median  -70.1 dB, worst  -58.9 dB   follow  4.3 dB, weak 0/31   clicks 0 (-49.9 dB)
+   v5           accent  +6.5 dB, std 3.8, p10-p90  7.6 dB   rise 26.4 ms, std 18.1   pick: median  -82.7 dB, worst  -57.3 dB   follow  4.7 dB, weak 0/31   clicks 0 (-48.5 dB)
+   v5, Poly 10  accent  +7.2 dB, std 2.5, p10-p90  6.4 dB   rise 32.9 ms, std 20.2   pick: median  -63.6 dB, worst  -52.5 dB   follow  4.7 dB, weak 0/31   clicks 5 (-37.2 dB)
+ slow comping in Bb: 37 strokes; guitar accent std 2.6 dB
+   v3           accent  +6.5 dB, std 2.1, p10-p90  3.6 dB   rise 37.2 ms, std 21.1   pick: median  -73.4 dB, worst  -50.4 dB   follow  3.1 dB, weak 0/37   clicks 42 (-34.7 dB)
+   v4           accent  +6.9 dB, std 2.9, p10-p90  5.2 dB   rise 38.4 ms, std 19.6   pick: median  -74.6 dB, worst  -50.4 dB   follow  3.0 dB, weak 0/37   clicks 0 (-46.4 dB)
+   v5           accent  +6.8 dB, std 2.3, p10-p90  4.4 dB   rise 35.4 ms, std 24.5   pick: median  -79.8 dB, worst  -49.8 dB   follow  2.8 dB, weak 1/37   clicks 0 (-45.7 dB)
+   v5, Poly 10  accent  +7.2 dB, std 2.1, p10-p90  4.4 dB   rise 35.6 ms, std 23.2   pick: median  -76.6 dB, worst  -48.7 dB   follow  2.4 dB, weak 0/37   clicks 3 (-40.0 dB)
+ low strings alone, E: 13 strokes; guitar accent std 3.7 dB
+   v3           accent  +7.3 dB, std 3.2, p10-p90  8.6 dB   rise 38.1 ms, std 16.7   pick: median  -66.6 dB, worst  -48.5 dB   follow  1.9 dB, weak 0/12   clicks 1 (-43.6 dB)
+   v4           accent  +7.1 dB, std 2.9, p10-p90  7.7 dB   rise 38.2 ms, std 18.5   pick: median  -75.2 dB, worst  -63.7 dB   follow  2.6 dB, weak 0/12   clicks 0 (-52.0 dB)
+   v5           accent  +5.8 dB, std 2.0, p10-p90  2.6 dB   rise 42.7 ms, std 20.4   pick: median  -83.2 dB, worst  -57.6 dB   follow  2.0 dB, weak 0/12   clicks 0 (-53.4 dB)
+   v5, Poly 10  accent  +6.1 dB, std 2.4, p10-p90  4.8 dB   rise 37.8 ms, std 21.0   pick: median  -69.9 dB, worst  -53.4 dB   follow  3.7 dB, weak 0/12   clicks 2 (-42.5 dB)
+ low strings alone, Eb: 16 strokes; guitar accent std 3.6 dB
+   v3           accent  +5.5 dB, std 1.5, p10-p90  2.5 dB   rise 34.0 ms, std 16.9   pick: median  -70.1 dB, worst  -61.9 dB   follow  2.8 dB, weak 0/16   clicks 0 (-51.3 dB)
+   v4           accent  +7.3 dB, std 3.8, p10-p90  6.5 dB   rise 38.5 ms, std 16.4   pick: median  -73.4 dB, worst  -64.5 dB   follow  4.5 dB, weak 1/16   clicks 0 (-56.8 dB)
+   v5           accent  +5.5 dB, std 1.4, p10-p90  2.5 dB   rise 31.6 ms, std 19.8   pick: median  -77.7 dB, worst  -56.7 dB   follow  3.2 dB, weak 0/16   clicks 1 (-44.5 dB)
+   v5, Poly 10  accent  +4.8 dB, std 1.4, p10-p90  3.8 dB   rise 29.5 ms, std 22.1   pick: median  -65.7 dB, worst  -51.7 dB   follow  3.1 dB, weak 0/16   clicks 1 (-44.3 dB)
+
+=== level and headroom ===
+The output at Level 0 dB against the guitar at the block's input, real
+    takes, default voice: loudness in 100 Hz-2 kHz, full band, and peak.
+    Then the headroom: the output's peak for the input scaled to a given peak
+    (worst of three takes), per voice. The block computes in floating point
+    and nothing inside it clips (Drive is off); what clips is whatever comes
+    after it, at 0 dBFS.
+   slow chords in E       100 Hz-2 kHz  +0.0 dB   full band  +3.0 dB   peak  -1.9 dB
+   strummed rock in A     100 Hz-2 kHz  -4.1 dB   full band  -1.6 dB   peak  -5.7 dB
+   bossa nova in Eb       100 Hz-2 kHz  -1.6 dB   full band  +4.2 dB   peak  -1.9 dB
+   bossa nova in E        100 Hz-2 kHz  +0.1 dB   full band  +5.0 dB   peak  +1.3 dB
+   slow comping in Bb     100 Hz-2 kHz  -0.8 dB   full band  +3.8 dB   peak  -1.8 dB
+   low strings alone, E   100 Hz-2 kHz  +0.6 dB   full band  +2.3 dB   peak  +0.5 dB
+   low strings alone, Eb  100 Hz-2 kHz  -0.8 dB   full band  +5.5 dB   peak  +0.7 dB
+   median                 100 Hz-2 kHz  -0.8 dB   full band  +3.8 dB   peak  -1.8 dB (highest +1.3)
+   upright   input  +0 dBFS -> output  -2.9 dBFS   input  -6 dBFS -> output  -5.4 dBFS   input -12 dBFS -> output  -6.9 dBFS   input -24 dBFS -> output -16.8 dBFS
+   finger    input  +0 dBFS -> output  -2.7 dBFS   input  -6 dBFS -> output  -5.0 dBFS   input -12 dBFS -> output -10.5 dBFS   input -24 dBFS -> output -21.6 dBFS
+   fretless  input  +0 dBFS -> output  -3.3 dBFS   input  -6 dBFS -> output  -8.4 dBFS   input -12 dBFS -> output -13.2 dBFS   input -24 dBFS -> output -23.7 dBFS
+   thump     input  +0 dBFS -> output  -1.8 dBFS   input  -6 dBFS -> output  -3.3 dBFS   input -12 dBFS -> output  -5.0 dBFS   input -24 dBFS -> output -14.5 dBFS
+   so with the input peaking at 0 dBFS the output reaches 0 dBFS at Level +1.8 dB; Level's range is -40..+18 dB
+
+=== cost and controls ===
+ per INPUT sample: instruction estimate at 1.0 cycle per instruction; % of the unit's DSP at 1.0 and with the measured 1.16-1.5 on what is not a biquad
+   v5 default: Range 200 (9 bands), one note      9 bands, 17 biquads, ~306 =  4.3 % (4.6-5.2 %), about 489 words
+   v5 Poly > 0 (every band also has a voice)      9 bands, 17 biquads, ~333 =  4.6 % (4.9-5.6 %), about 537 words
+   v5 Range 250 (12 bands), one note             12 bands, 17 biquads, ~343 =  4.7 % (5.1-5.8 %), about 552 words
+   v5 Range 250, Poly > 0                        12 bands, 17 biquads, ~381 =  5.1 % (5.5-6.4 %), about 624 words
+   v5 Range 330 (17 bands), Poly > 0: the most   17 bands, 17 biquads, ~462 =  6.0 % (6.5-7.7 %), about 769 words
+   v5 default + Drive on                          9 bands, 20 biquads, ~342 =  4.7 % (5.0-5.6 %), about 489 words
+   v5 default + Octave -2                         9 bands, 17 biquads, ~324 =  4.5 % (4.8-5.5 %), about 489 words
+   v5 default, Amp and Cab off                    9 bands,  9 biquads, ~240 =  3.6 % (3.9-4.5 %), about 489 words
+   the borrowed-envelope lead voice alone: 43.2 instructions per sample at fs/8 + 2 biquads at fs (16.4) = 0.64 %
+   the fallback (one brightness follower): 1 biquad at fs + a follower and a division at fs/8 = about 10.5 instructions = 0.11 %, plus the 12 lead harmonics (5.8) = 0.17 %
+   v4 339 = 4.7 % at its default (Range 250, Poly 5); at Range 200 288 = 4.1 %
+   per band and decimated sample: bank 18, halving 31, sign_couple 6, onset_bright_body 16, peak_select 9, lead 8, envelope 12
+   measured on the unit, for scale (tools/model_loads.csv, mono, %): Simple EQ 1.31, 10 Band Graphic 1.92, Deluxe Comp 1.88, Boctaver 2.72, Bass Octaver 4.47, Simple Pitch 5.13, Kinky Comp 5.64; Poly Pitch declares 40.00
+ controls (name | range | default | what):
+   Voice | upright / finger / fretless / thump | upright | which bass; a parameter set, no cost
+   Tone | 0-10 | 5 | dark to bright: the tilt laid over the string's own partials, and the low-pass, x0.6 to x1.6
+   Level | -40..+18 dB, 0.5 dB steps | 0 dB | output level
+   Poly | 0-10 | 0 | 0 one bass note at a time (the lead); up to 10 = every other note too, at (Poly/10)^2
+   Range | 80-330 Hz | 200 Hz | only the guitar below this feeds the bass (200 Hz = bass notes up to G2)
+   Octave -1 | -inf..+6 dB | 0 dB | level of the bass voice proper
+   Octave -2 | -inf..+6 dB | off | a plain sine two octaves down
+   Comp | 0-10 | 5 | one-knob compressor
+   Attack | 0-50 ms | by voice (4-25 ms) | softens the start of each note
+   Sustain | 0-10 | 5 | holds the note as the guitar decays
+   Drive | 0-10 | 0 = off | saturation after the sum; off by default, bypassed at 0
+   Threshold | -70..-30 dB | -50 dB | the bass is silent below this input level
+   Amp | off / on | on | bass amp curve
+   Cab | off / on | on | bass cabinet
+
+(measure.py took 896 s)
