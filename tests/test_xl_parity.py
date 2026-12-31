@@ -26,8 +26,8 @@ CARDS = {
     "hold_sustain": ("Hold Sustain", "hold-sustain"),
     "di_blend": ("DI Blend", "di-blend"),
 }
-# Left out of XL builds with no feature list entry of their own: the XL has real switches there, or they work unseen
-UNLISTED = {"fs_xl_ids", "edit_keep", "overload_guard"}
+# Left out of XL builds with no feature list entry of their own: the XL has real switches there, or no page build has them
+UNLISTED = {"fs_xl_ids", "editor_extras"}
 
 
 def missing():
