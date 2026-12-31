@@ -1,5 +1,9 @@
 """build.py notes(): the switches that do not go well together are said before the build."""
-import build
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import build  # noqa: E402
 
 
 def test_distortion_mix_without_real_costs_is_said():

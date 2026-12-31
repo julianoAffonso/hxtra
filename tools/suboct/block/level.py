@@ -14,11 +14,12 @@ def _bits(v):
     return "0x%08x" % int(np.float32(v).view(np.uint32))
 
 
-def _k(ms):                              # follow.c's K(), in single precision
-    return F(1) - np.exp(F(-1000) / (F(ms) * F(6000)))
+# follow.c's K() in single precision, by its milliseconds: written out, since numpy's exp of a single differs in its last bit from
+# one processor to another
+K = {ms: np.uint32(w).view(np.float32) for ms, w in {1: 0x3e1d33e4, 5: 0x3d064870, 80: 0x3b086400, 100: 0x3ada4600}.items()}
 
 
-C = dict(inv600=F(1) / F(600), k1=_k(1), k80=_k(80), k5=_k(5), k100=_k(100), cflat=F(2.2), quiet=F(10) * F(0.0004), rise=F(1.25), nmax2=F(2) * F(0.006),
+C = dict(inv600=F(1) / F(600), k1=K[1], k80=K[80], k5=K[5], k100=K[100], cflat=F(2.2), quiet=F(10) * F(0.0004), rise=F(1.25), nmax2=F(2) * F(0.006),
          npk=F(1.6), forget=F(2) * F(1.6), floor=F(3e-4), played=F(1.3), ncap=F(0.02), nrel=F(0.25), p0=F(0.0145), slope=F(1) - F(0.06), gmax=F(32),
          one=F(1), near=F(1.01), close=F(0.72), tiny=F(3e-5), jump=F(1.3), die=F(1) - F(0.08))
 CODE = r"""
