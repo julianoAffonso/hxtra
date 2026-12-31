@@ -249,3 +249,34 @@ def test_the_kernel_in_the_repository_is_the_generators():
     import kernel as generator
     assert generator.build() == open(os.path.join(BLOCK, 'bass_block.asm')).read()
     assert generator.build(stage=False) == open(os.path.join(BLOCK, 'bass_plain.asm')).read()
+
+
+# the knobs that are floats: the instance's word, its default, its least and most (tools/patch_bass.py PARAMS)
+KNOBS = {'Range': (6, 10.0, 0.0, 10.0), 'Body': (7, 5.0, 0.0, 10.0), 'Tone': (8, 5.0, 0.0, 10.0), 'Level': (9, 0.0, -60.0, 12.0)}
+BAD_BITS = (0x7FC00000, 0xFFFFFFFF, 0x7F800000, 0xFF800000, ssim.f2b(1e30), ssim.f2b(-1e30))
+
+
+@pytest.mark.parametrize('name', KNOBS)
+@pytest.mark.parametrize('bits', BAD_BITS, ids=['nan', 'all ones', 'infinity', 'minus infinity', '1e30', '-1e30'])
+def test_any_bits_in_a_knob_give_a_bounded_bass_and_the_knob_still_works_after(kernel, ringing, name, bits):
+    word, default, _, _ = KNOBS[name]
+    sim = copy.deepcopy(ringing[0])
+    knob(sim, 8, 10.0)
+    knob(sim, word, bits)
+    y = play(sim, kernel[1], 360, 180)
+    assert all(map(math.isfinite, y)) and peak(y) < 4.5 * ringing[1], '12 dB over at most'
+    knob(sim, word, 10.0 if name == 'Tone' else default)      # Tone back where the note was rung
+    y = play(sim, kernel[1], 540, 360)
+    assert all(map(math.isfinite, y)) and 0.5 < peak(y[-60 * 16:]) / ringing[1] < 1.5
+
+
+@pytest.mark.parametrize('name', KNOBS)
+def test_a_knob_past_its_range_sounds_as_at_its_end(kernel, ringing, name):
+    word, _, low, high = KNOBS[name]
+    for past, end in ((low - 7.0, low), (high + 7.0, high)):
+        got = []
+        for value in (past, end):
+            sim = copy.deepcopy(ringing[0])
+            knob(sim, word, value)
+            got.append(play(sim, kernel[1], 360, 120))
+        assert got[0] == got[1], f'{name} {past} as {end}'
