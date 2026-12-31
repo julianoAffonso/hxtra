@@ -148,7 +148,7 @@ def test_the_load_meter_counts_beside_the_guard():
     guard, meter = 'HX_OVERLOAD_GUARD', ('HX_LOAD_METER',)
     assert block3.options({}) == () and block3.options({'HX_LOAD_METER': '1'}) == meter
     n_dm, n_pm = block3.size(guard)
-    assert block3.size(guard, option=True) == (n_dm + 1, n_pm + 30) and block3.cost(guard, opts=meter) > block3.cost(guard)
+    assert block3.size(guard, option=True) == (n_dm + 1, n_pm + 33) and block3.cost(guard, opts=meter) > block3.cost(guard)
     assert block3.entry2(2, [guard], meter) == block3.entry2(2, [guard]) + block3.ENTRY2_LOAD_METER
     assert block3.entry2(2, ['HX_FX_GATE'], meter) == block3.entry2(2, ['HX_FX_GATE']), 'nothing without the guard'
     env = env_of([guard, 'HX_IO_METER'], 2) | {'HX_LOAD_METER': '1'}

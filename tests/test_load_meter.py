@@ -59,6 +59,17 @@ def test_writes_the_idle_share_once_in_64_blocks(wait):
     assert s.pc == RUN and load_words(s) == [0, 0] and s.rd(syms['AY_C']) == 4
 
 
+@pytest.mark.parametrize('bucket', [0, -1, -500_000])
+def test_says_100_while_the_bucket_is_spent(wait, bucket):
+    """Past 100% the idle task does not run and the load word keeps what it last said: with the bucket at 0 or less (the tasks
+    under the audio task are owed time) the idle share sent is 0."""
+    s, _ = wait(bucket, idle=38.0, left=1)
+    assert load_words(s) == [LTAG | 0] * 2
+    assert s.rd(IDLE) == struct.unpack('<I', struct.pack('<f', 38.0))[0]        # the stock word is only read
+    s, _ = wait(1, idle=38.0, left=1)
+    assert load_words(s) == [LTAG | 38] * 2
+
+
 def test_keeps_a_long_payloads_words_and_waits_for_the_link(wait):
     s, _ = wait(1_280_000, idle=61.0, left=1, lengths=(LWORD - 1, 10))
     assert load_words(s) == [0, LTAG | 61]
@@ -68,7 +79,7 @@ def test_keeps_a_long_payloads_words_and_waits_for_the_link(wait):
 
 def test_the_guard_still_drops_blocks(wait):
     s, syms = wait(-500_000, idle=3.0, left=1)
-    assert s.pc == SLEEP and s.rd(syms['AY_N']) == 1 and load_words(s) == [LTAG | 3] * 2
+    assert s.pc == SLEEP and s.rd(syms['AY_N']) == 1 and load_words(s) == [LTAG | 0] * 2
     assert s.rd(F0 + po.WORD) == TAG | 1
 
 
@@ -90,7 +101,7 @@ def test_left_out_without_its_flag_and_counted_by_block3(monkeypatch):
     plain = po.dsp_size()
     assert 'AY_C' not in po.assembled(guard.DM_AT, guard.PM_AT)[1]
     monkeypatch.setenv('HX_LOAD_METER', '1')
-    assert po.dsp_size() == block3.size(po.FLAG, option=True) == (plain[0] + 1, plain[1] + 30)
+    assert po.dsp_size() == block3.size(po.FLAG, option=True) == (plain[0] + 1, plain[1] + 33)
     assert block3.size(po.FLAG) == plain
 
 

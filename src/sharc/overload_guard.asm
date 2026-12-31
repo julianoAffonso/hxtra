@@ -95,6 +95,9 @@ ay_wait:
     F0 = DM(IDLE);
     R0 = FIX F0;
     R0 = FEXT R0 BY 0:16;
+    R2 = DM(AY_B);
+    R2 = PASS R2;
+    IF LE R0 = R0 - R0;                 // the bucket spent: the idle task may not have run since, and its word be old: 100% load
     R2 = LTAG;
     R0 = R0 OR R2;
     R8 = MODE1;
