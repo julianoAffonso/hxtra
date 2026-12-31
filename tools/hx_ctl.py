@@ -37,7 +37,7 @@ Protocol (as seen from the host and checked on the unit):
 Write count: the edit-buffer writes (0x15, 0x2b) the unit took since it started are counted, over
 every run and program that uses this file; a start is known by its USB session (WriteCounter). There
 is no limit unless one is set: --max-writes N, HX_MAX_WRITES=N, or "writes --limit N" for this start
-of the unit. HX_NO_NOTIFY=1 brings one of 28.
+of the unit. HX_NO_NOTIFY=1 brings one of 28 and counts preset loads (0x14) too.
 
 "verified" means that everything written came back (missing()); what the unit filled in itself is listed.
 Exit status: 0 done, 1 error, 3 written but not all of it came back, 4 the write limit set is reached.
@@ -104,7 +104,7 @@ K_COLOUR = 0x5D                        # with K_SNAPSHOT in CMD_SNAP_BANKS: its 
 CMD_INPUT = 0x51                       # HXtra builds with HX_USB_INPUT=1: UI events (tools/usb_commands.py, tools/hx_input.py)
 K_MOVE_FROM, K_MOVE_TO = 0x4B, 0x4C
 CMD_LIB_PRESET_LIST = 0x01
-EDIT_WRITES = (CMD_SET_EDITBUF, CMD_MOVE_BLOCK)     # what WriteCounter counts
+EDIT_WRITES = (CMD_SET_EDITBUF, CMD_MOVE_BLOCK)     # what WriteCounter counts (counted())
 
 PATH_A_SLOTS = list(range(1, 9))       # preset[0][22] indices
 PATH_B_SLOTS = list(range(11, 19))
@@ -202,6 +202,12 @@ def _counts_file():
     return os.environ.get('HX_WRITE_COUNTS') or os.path.join(base, 'hx_ctl', 'writes.json')
 
 
+def counted():
+    """The requests WriteCounter counts."""
+    # unread, a load's notices fill the unit's message pool as a write's do
+    return EDIT_WRITES + (CMD_LOAD_PRESET,) if os.environ.get('HX_NO_NOTIFY') else EDIT_WRITES
+
+
 def limit_from_env():
     v = os.environ.get('HX_MAX_WRITES')
     if not v:
@@ -276,8 +282,10 @@ class WriteCounter:
             used, limit = e.get('writes', 0), self._limit(e)
             if limit and used >= limit:
                 raise WriteLimit('the unit has taken %d preset writes since %s, the limit is %d: nothing sent. Restart the '
-                                 'unit (selecting a preset still works and drops the edit buffer), or raise the limit with '
-                                 '--max-writes' % (used, 'its start' if self.start else 'this run began', limit))
+                                 'unit%s, or raise the limit with --max-writes' % (
+                                     used, 'its start' if self.start else 'this run began', limit,
+                                     '' if CMD_LOAD_PRESET in counted() else
+                                     ' (selecting a preset still works and drops the edit buffer)'))
             e['writes'] = used + 1
         e = self._update(one)
         limit = self._limit(e)
@@ -834,7 +842,7 @@ class Channel:
         wait pending_wait seconds for a final reply on this stream and otherwise return
         PENDING; callers verify the effect by reading state back."""
         timeout = timeout or self.timeout
-        if self.counter is not None and cmd in EDIT_WRITES:
+        if self.counter is not None and cmd in counted():
             self.counter.spend()
         self.seq = (self.seq + 1) & 0xFFFF
         # HX Edit's packer writes L6Buffer values as MessagePack str (not bin); do the same

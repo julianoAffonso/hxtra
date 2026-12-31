@@ -414,6 +414,17 @@ def test_which_limit_counts(run, monkeypatch):
     assert code == 1 and "HX_MAX_WRITES=many" in err
 
 
+def test_without_the_notify_stream_a_load_counts_too(unit, run, preset, monkeypatch):
+    """Unread, a load's notices fill the unit as a write's do: select is no way out there."""
+    monkeypatch.setenv("HX_NO_NOTIFY", "1")
+    unit.pending = {WRITE: 4, LOAD: 4}
+    assert run("--max-writes", 2, "load-preset", preset(fake_unit.with_block()))[0] == 0
+    assert run("--max-writes", 2, "select", 3)[0] == 0
+    code, _, err = run("--max-writes", 2, "select", 4)
+    assert code == h.EXIT_LIMIT and "selecting a preset still works" not in err
+    assert unit.cmds.count(LOAD) == 1
+
+
 def test_writes_need(run, preset, unit):
     run("load-preset", preset(fake_unit.with_block()))
     assert run("writes", "--need", 1000)[0] == 0
