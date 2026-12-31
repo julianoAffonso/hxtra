@@ -77,6 +77,8 @@ The number in the corner of the screen shows the load the DSP is under now, in p
 
 ### Bassist: a bass sound from your guitar
 
+How it was made, with every recording it was measured against: [`fork/bassist-study`](fork/bassist-study).
+
 A new block, under Pitch/Synth. You play the guitar and it plays a bass voice one octave below, one note at a time: it follows single notes and
 mostly the root of a chord. Fast strumming can make it miss notes.
 

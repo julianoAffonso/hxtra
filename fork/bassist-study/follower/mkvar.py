@@ -1,0 +1,20 @@
+import os
+s=open('diag.c').read()
+def rep(a,b,n=1):
+    global s
+    assert s.count(a)==n,(a,s.count(a)); s=s.replace(a,b)
+rep("float *TR;","float *TR; float V[32]={25,24,120,90,300,1.6,4,0,5,660,2,0.6,1.3,9,8,300,14.5,0,0,0,10.5,30,18,0.5,0,0.3};\nfloat CW[8]={1,1,1,1,1,1,1,1};\nvoid bass_var(const float *v,const float *w){for(int i=0;i<26;i++)V[i]=v[i];for(int i=0;i<8;i++)CW[i]=w[i];}")
+rep("e[k] = am[k] * (k == s->cb ? 1.3f : 1.0f)","e[k] = am[k] * CW[k] * (k == s->cb ? V[12] : 1.0f)")
+rep("e[q] > 0.6f * m","e[q] > V[11] * m")
+rep("if (s->cnt >= 5)","if (s->cnt >= (int)V[8])")
+rep("age >= 25 && s->same > (p > 14.5f ? 120 : 24)) || age >= 90","age >= V[0] && s->same > (p > V[16] ? (int)V[2] : (int)V[1])) || age >= V[3]")
+rep("s->wait > 300 && (s->nw < s->t || s->lost > 600)","s->wait > V[4] && (s->nw < s->t || s->lost > 600)")
+rep("s->wait > 300 && (s->held < 480 || s->lost < 660)","s->wait > V[4] && (s->held < 480 || s->lost < V[9] || (V[17] > 0 && s->wait > V[17] && s->db[c] > s->dBtop - V[18]))")
+rep("s->q > 1.6f * s->sl","s->q > V[5] * s->sl")
+rep("s->age > 300","s->age > (int)V[15]")
+rep("age >= 10.5f","age >= V[20]"); rep("s->near_ >= 30","s->near_ >= (int)V[21]")
+rep("s->nw = p; s->go = 18; s->ju = 18; } } }","s->nw = p; s->go = (int)V[22]; s->ju = 18; } } }")
+rep("int same = fabsf(p - semis(s, louder(s, c))) < 0.5f;","int same = fabsf(p - semis(s, louder(s, c))) < V[23]; s->stab = fabsf(p - s->sp) < V[25] ? s->stab + 1 : 0; if (!s->stab) s->sp = p;")
+rep("s->same > (p > V[16] ? (int)V[2] : (int)V[1]))","(s->same > (p > V[16] ? (int)V[2] : (int)V[1]) || (V[24] > 0 && s->stab > V[24])))")
+rep("int moved, closed,","float sp; int stab; int moved, closed,")
+open('var.c','w').write(s)
