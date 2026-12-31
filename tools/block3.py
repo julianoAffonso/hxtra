@@ -49,8 +49,8 @@ ENTRY2_BASE = {3: 510988, 2: 510920, 1: 510896, 0: 490648}
 ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3300, 'HX_USB_MONITOR': 1344, 'HX_GATE_SC': 984, 'HX_MIDI_BLOCK': 236,
           'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772, 'HX_DIST_XOVER': 676, 'HX_IO_METER': 1328, 'HX_OVERLOAD_GUARD': 556,
           'HX_DI_BLEND': 1292}
-ENTRY2_LOAD_METER = 120     # what HX_LOAD_METER=1 adds to the overload guard's code: 19 instructions and the NOP that
-#                             evens them (its 2 data words are zeros)
+ENTRY2_LOAD_METER = 132     # what HX_LOAD_METER=1 adds to the overload guard's code: 22 instructions (its 2 data words
+#                             are zeros)
 ENTRY2_SHARED = 256         # what USB monitoring leaves out beside the Phones block: the registry rows its wrappers take (the Level
 #                             gain's, USB out's: 44 bytes each) and CTRL_80's 28 instructions (168) of its code's LDR block
 # A feature whose code is smaller beside another's: {switch: the other's}. The Phones block's Level gain control function takes USB
