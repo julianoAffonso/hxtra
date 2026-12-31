@@ -25,7 +25,7 @@ Defeitos corrigidos:
 
 - **O Bassist completo cabe junto com qualquer um dos dois NAMs.** Com o NAM original do HXtra, a 1.4 deixava de fora a parte que traz para cima quem toca fraco.
 - **O Bassist ocupa menos espaço no firmware**, cerca de 5.700 palavras em vez de 6.100, e sobra lugar para o que vier. O som e o uso de DSP são os mesmos: na
-  HX Stomp do autor, as cinco vozes ficaram a até 1 dB do volume da 1.4 em 95% do tempo, e um Bassist continua usando cerca de 26% do DSP.
+  HX Stomp do autor, as cinco vozes ficaram a até 1 dB do volume da 1.4 em 95% do tempo, e, com um Bassist sozinho, o medidor de carga continua marcando cerca de 26%, dos quais uns 19% são do preset vazio.
 - A montagem da 1.5 com tudo marcado rodou na HX Stomp do autor, da memória: 12 partidas a frio, pondo e tirando o NAM e o Bassist no primeiro
   minuto, e cada preset selecionado uma vez ao longo das doze, sem nenhum erro. Depois foi instalada pelo HXpad, com o cabo num tablet, e os
   presets, IRs e ajustes ficaram iguais antes e depois.
@@ -106,7 +106,7 @@ num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
 - **Voice** escolhe entre cinco timbres: Precision, Jazz, Hofner, Acoustic e Moog.
 - Ele toca até mais ou menos a 3ª casa da corda sol. Acima disso, fica em silêncio.
 - **Tone**, **Body** e **Range** moldam o som, e **Level** acerta o volume.
-- Ele usa cerca de 6% do DSP, então sobra espaço para um amplificador e efeitos ao lado.
+- Ele usa cerca de 7% do DSP, então sobra espaço para um amplificador e efeitos ao lado.
 - **Quem toca fraco** sai quase no mesmo volume de quem toca forte.
 - **Guitarra que zumbe ou chia muito:** o chiado pode fazer surgir uma nota quando se toca muito fraco. Ligue o gate do bloco **Input** e suba o
   limiar (threshold) até o ruído parar.

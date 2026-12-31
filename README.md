@@ -25,7 +25,7 @@ Defects corrected:
 
 - **The whole Bassist fits beside either NAM.** With HXtra's original NAM, 1.4 left out the part that brings soft playing up.
 - **The Bassist takes less room in the firmware**, about 5,700 words instead of 6,100, so there is space for what comes next. Its sound and its DSP use are the same:
-  on the maker's HX Stomp, the five voices stayed within 1 dB of 1.4's level 95% of the time, and one Bassist still uses about 26% of the DSP.
+  on the maker's HX Stomp, the five voices stayed within 1 dB of 1.4's level 95% of the time, and with one Bassist alone the load meter still reads about 26%, about 19% of it the empty preset's.
 - The 1.5 build with every box ticked ran on the maker's HX Stomp from memory: 12 cold starts with NAM and the Bassist put in and taken out in the
   first minute, and every preset selected once over the twelve, with no error. It was then installed by HXpad with the cable in a tablet, and the
   presets, IRs and settings were the same before and after.
@@ -104,7 +104,7 @@ mostly the root of a chord. Fast strumming can make it miss notes.
 - **Voice** chooses among five characters: Precision, Jazz, Hofner, Acoustic and Moog.
 - It plays up to about the 3rd fret of the G string. Above that it is silent.
 - **Tone**, **Body** and **Range** shape it, and **Level** sets its volume.
-- It takes about 6% of the DSP, so there is room for an amp and effects beside it.
+- It takes about 7% of the DSP, so there is room for an amp and effects beside it.
 - **Soft playing** comes out nearly as loud as hard playing.
 - **A guitar that hums or hisses loudly:** hiss can bring up a note under very soft playing. Turn on the gate of the **Input** block and raise
   its threshold until the noise stops.
