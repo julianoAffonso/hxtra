@@ -8,7 +8,15 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Original-project-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Original project"></a>
 </p>
 
-**[Version 1.4](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.4)**, on HX Stomp firmware 3.80.0.
+**[Version 1.5](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.5)**, on HX Stomp firmware 3.80.0.
+
+## New in 1.5
+
+- **The whole Bassist fits beside either NAM.** With HXtra's original NAM, 1.4 left out the part that brings soft playing up.
+- **The Bassist takes less room in the firmware**, about 5,700 words instead of 6,100, so there is space for what comes next. Its sound and its DSP use are the same:
+  on the maker's HX Stomp, the five voices stayed within 1 dB of 1.4's level 95% of the time, and one Bassist still uses about 26% of the DSP.
+- The 1.5 build with every box ticked ran on the maker's HX Stomp from memory: 12 cold starts with NAM and the Bassist put in and taken out in the
+  first minute, and every preset selected once over the twelve, with no error.
 
 ## New in 1.4
 
