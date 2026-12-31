@@ -103,6 +103,13 @@ def test_each_knob_reaches_its_pid(built):
     assert {pid: src[writer[pid]] for pid in writer} == {pid: slots[slot] for slot, _, pid, *_ in pb.PARAMS}
 
 
+def test_the_declared_cost_covers_the_heaviest_read_on_the_unit():
+    """The unit's load meter, 2026-12-31, a recorded take into USB 5/6: 19.0% with no Bassist, up to 25.9% with it. A cost is in
+    hundredths of a percent; one under what was read lets a preset in that does not fit."""
+    empty, most = 19.0, 25.9
+    assert pb.DSP_COST >= round((most - empty) * 100)
+
+
 @pytest.mark.firmware
 def test_entry0_has_its_preset_id_and_cost_and_shows_all_but_on(built):
     data, out, m = built
