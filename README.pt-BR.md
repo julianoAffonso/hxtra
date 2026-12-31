@@ -8,7 +8,16 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
-**[Versão 1.4](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.4)**, sobre o firmware 3.80.0 da HX Stomp.
+**[Versão 1.5](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.5)**, sobre o firmware 3.80.0 da HX Stomp.
+
+## Novidades da 1.5
+
+- **O Bassist completo cabe junto com qualquer um dos dois NAMs.** Com o NAM original do HXtra, a 1.4 deixava de fora a parte que traz para cima quem toca fraco.
+- **O Bassist ocupa menos espaço no firmware**, cerca de 5.700 palavras em vez de 6.100, e sobra lugar para o que vier. O som e o uso de DSP são os mesmos: na
+  HX Stomp do autor, as cinco vozes ficaram a até 1 dB do volume da 1.4 em 95% do tempo, e um Bassist continua usando cerca de 26% do DSP.
+- A montagem da 1.5 com tudo marcado rodou na HX Stomp do autor, da memória: 12 partidas a frio, pondo e tirando o NAM e o Bassist no primeiro
+  minuto, e cada preset selecionado uma vez ao longo das doze, sem nenhum erro. Depois foi instalada pelo HXpad, com o cabo num tablet, e os
+  presets, IRs e ajustes ficaram iguais antes e depois.
 
 ## Novidades da 1.4
 
@@ -163,7 +172,7 @@ Estes já estão no ramo de desenvolvimento do HXtra, mas ainda não numa versã
 Overload Guard, que é do HXtra, com o refinamento feito aqui. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum; o Bassist cabe com qualquer um dos dois. As
 correções menores, as cores e as linhas pelo app ficam em todas as montagens. Para o HXtra completo e sem mudanças, use [a página dele](https://wisemandenny.github.io/hxtra/web/).
 
-O conjunto completo é o que está no aparelho do autor, e o mesmo conjunto com o NAM original do HXtra rodou nele pela memória, sem ser instalado; as outras combinações foram montadas e conferidas só no computador.
+O conjunto completo é o que está no aparelho do autor, e o mesmo conjunto com o NAM original do HXtra rodou nele pela memória antes da última economia de espaço da 1.5, sem ser instalado; as outras combinações foram montadas e conferidas só no computador.
 
 ## Por que esta versão existe
 

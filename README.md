@@ -8,7 +8,16 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Original-project-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Original project"></a>
 </p>
 
-**[Version 1.4](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.4)**, on HX Stomp firmware 3.80.0.
+**[Version 1.5](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.5)**, on HX Stomp firmware 3.80.0.
+
+## New in 1.5
+
+- **The whole Bassist fits beside either NAM.** With HXtra's original NAM, 1.4 left out the part that brings soft playing up.
+- **The Bassist takes less room in the firmware**, about 5,700 words instead of 6,100, so there is space for what comes next. Its sound and its DSP use are the same:
+  on the maker's HX Stomp, the five voices stayed within 1 dB of 1.4's level 95% of the time, and one Bassist still uses about 26% of the DSP.
+- The 1.5 build with every box ticked ran on the maker's HX Stomp from memory: 12 cold starts with NAM and the Bassist put in and taken out in the
+  first minute, and every preset selected once over the twelve, with no error. It was then installed by HXpad with the cable in a tablet, and the
+  presets, IRs and settings were the same before and after.
 
 ## New in 1.4
 
@@ -161,7 +170,7 @@ These are in HXtra's development branch and not yet in one of its releases. You 
 Overload Guard, which is HXtra's, with the refinement made here. For NAM A2 Lite you choose this version's, **HXtra's original** or none; the Bassist fits beside either. The smaller
 fixes, the colours and the rows from the app stay in every build. For HXtra complete and untouched, use [its own page](https://wisemandenny.github.io/hxtra/web/).
 
-The full set is the one on the maker's unit, and the same with HXtra's original NAM ran on it from memory, without being installed; the other combinations were built and checked on a computer only.
+The full set is the one on the maker's unit, and the same with HXtra's original NAM ran on it from memory before 1.5's last space saving, without being installed; the other combinations were built and checked on a computer only.
 
 ## Why this version exists
 
