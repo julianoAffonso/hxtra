@@ -87,7 +87,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 </div>
 <main id="build"><h2 style="font-size:clamp(28px,4.6vw,44px);letter-spacing:-.025em;line-height:1.1" data-t="buildT"></h2>
 
-<section class="warn"><h2 data-t="riskT"></h2><p data-t="risk"></p>
+<section class="warn"><h2 data-t="riskT"></h2><p data-t="risk"></p><p data-t="back"></p>
 <label><input type="checkbox" id="agree"><span data-t="agree"></span></label></section>
 
 <section><h2 data-t="fileT"></h2><p class="soft" data-t="fileHow"></p>
@@ -142,6 +142,7 @@ const T = {
   howT: "Three steps, and a way back", s1: "<b>Choose Line 6's official file.</b> It stays on your device: this page has no firmware in it and sends nothing.", s2: "<b>Untick what you don't want.</b> The firmware is built here in the browser, in a minute or more, and checked.", s3: "<b>Install it.</b> With HXpad or Line 6 Updater. To go back, install the official file the same way.",
   buildT: "Build your firmware",
   riskT: "Before you start", risk: "Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp. It is not for the HX Stomp XL. Make a backup of your presets first. This project is not affiliated with, endorsed by or supported by Line 6.",
+  back: "<b>If you go back to Line 6's firmware:</b> a preset made with Real costs that declares more than 7500, the official limit, opens empty there. With six snapshots, it opens snapshots 1 to 3, and drops 4 to 6 if it saves the preset.",
   agree: "I understand, and I use it at my own risk.",
   fileT: "Your firmware file", fileHow: "Choose the official HX Stomp 3.80.0 file (.hxf), from Line 6's downloads page.",
   withT: "What this version adds", withHow: "Untick what you don't want, and the firmware is built without it. Not sure? Leave everything ticked: that is the set used on the maker's HX Stomp. The same set with HXtra's original NAM ran on it from memory; the other combinations were checked on a computer only.",
@@ -177,6 +178,7 @@ const T = {
   howT: "Três passos, e um caminho de volta", s1: "<b>Escolha o arquivo oficial da Line 6.</b> Ele fica no seu aparelho: esta página não traz firmware nenhum e não envia nada.", s2: "<b>Desmarque o que não quiser.</b> O firmware é montado aqui no navegador, em um minuto ou mais, e conferido.", s3: "<b>Instale.</b> Pelo HXpad ou pelo Line 6 Updater. Para voltar, instale o arquivo oficial do mesmo jeito.",
   buildT: "Monte o seu firmware",
   riskT: "Antes de começar", risk: "Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp. Ela não serve para a HX Stomp XL. Faça antes um backup dos seus presets. Este projeto não é afiliado, endossado nem mantido pela Line 6.",
+  back: "<b>Se voltar para o firmware da Line 6:</b> um preset feito com os custos reais que declare mais de 7500, o limite oficial, abre vazio nele. Com seis snapshots, ele abre os snapshots 1 a 3 e apaga os de 4 a 6 se salvar o preset.",
   agree: "Entendi, e o uso é por minha conta e risco.",
   fileT: "Seu arquivo de firmware", fileHow: "Escolha o arquivo oficial da HX Stomp 3.80.0 (.hxf), da página de downloads da Line 6.",
   withT: "O que esta versão acrescenta", withHow: "Desmarque o que não quiser, e o firmware é montado sem essa parte. Na dúvida, deixe tudo marcado: é o conjunto usado na HX Stomp do autor. O mesmo conjunto com o NAM original do HXtra rodou nela pela memória; as outras combinações foram conferidas só no computador.",

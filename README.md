@@ -204,6 +204,12 @@ distribute. Please do not share the file you build, here or anywhere.
 Then install it with HXpad or Line 6 Updater. With HXpad it has been done over the network, once by cable from a Mac and once with the
 cable in an Android tablet, which is how this version went in; with a phone, not yet. To go back, install the official file the same way.
 
+> [!IMPORTANT]
+> **Before you go back to Line 6's firmware**, know what it does with presets made here:
+>
+> - A preset made with Real costs whose blocks declare more than 7500, the official firmware's limit, **opens empty** there.
+> - With six snapshots, the official firmware opens snapshots 1 to 3, and **drops 4 to 6 if it saves** the preset.
+
 ### Building it on a computer instead
 
 With Python 3 and clang (macOS: `xcode-select --install`):

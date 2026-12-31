@@ -206,6 +206,12 @@ favor, não compartilhe o arquivo que você montar, aqui nem em outro lugar.
 Depois instale pelo HXpad ou pelo Line 6 Updater. Pelo HXpad isso já foi feito pela rede, uma vez por cabo num Mac e uma vez com o cabo
 num tablet Android, que foi como esta versão entrou; num celular, ainda não. Para voltar, instale o arquivo oficial do mesmo jeito.
 
+> [!IMPORTANT]
+> **Antes de voltar para o firmware da Line 6**, saiba o que ele faz com os presets feitos aqui:
+>
+> - Um preset feito com os custos reais, cujos blocos declaram mais de 7500, o limite do firmware oficial, **abre vazio** nele.
+> - Com seis snapshots, o firmware oficial abre os snapshots 1 a 3 e **apaga os de 4 a 6 se salvar** o preset.
+
 ### Montar no computador
 
 Com Python 3 e clang (macOS: `xcode-select --install`):
