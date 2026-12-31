@@ -14,15 +14,13 @@ from types import SimpleNamespace
 FLAGS = ('HX_REAL_COSTS HX_BUILD_INFO HX_DSP_METER HX_FX_GATE HX_GATE_SC HX_LONG_PRESS HX_MORE_BLOCKS HX_OVERLOAD_GUARD HX_LOAD_METER '
          'HX_REAL_NAMES HX_VOLUME_OFF HX_IO_METER HX_EDITOR_EXTRAS HX_BASS_VOICE HX_BASSIST_LEVEL HX_LED_RESEND HX_NAM_SLOTS').split()
 # what a person may leave out, which gives back HXtra's own way: a choice's name and its switch
-CHOICES = {'bassist': 'HX_BASS_VOICE', 'level': 'HX_BASSIST_LEVEL', 'leds': 'HX_LED_RESEND', 'costs': 'HX_REAL_COSTS', 'load': 'HX_LOAD_METER', 'editor': 'HX_EDITOR_EXTRAS', 'guard': 'HX_OVERLOAD_GUARD'}
-NEEDS = {'load': 'guard', 'level': 'bassist'}   # the load is measured in the guard's wait; the level stage is the Bassist's
+CHOICES = {'bassist': 'HX_BASS_VOICE', 'leds': 'HX_LED_RESEND', 'costs': 'HX_REAL_COSTS', 'load': 'HX_LOAD_METER', 'editor': 'HX_EDITOR_EXTRAS', 'guard': 'HX_OVERLOAD_GUARD'}
+NEEDS = {'load': 'guard'}                       # the load is measured in the guard's wait
 NAM = ('ours', 'hxtra', 'none')                 # this version's kernel, HXtra's (fork/hxtra), or no NAM block
 SIX = 'HX_MORE_SNAPSHOTS'
 
 
 def fits(without, nam='ours'):
-    if nam == 'hxtra' and 'level' not in without:     # HXtra's NAM and the level stage: the DSP's code would pass its partition
-        return False
     return all(need not in without or c in without for c, need in NEEDS.items())
 
 
@@ -32,13 +30,13 @@ def name(without=(), nam='ours', six=False):
 
 
 def environment(without=(), nam='ours', six=False):
-    if nam == 'hxtra' and 'level' not in without and set(without) <= set(CHOICES):
-        raise ValueError("HXtra's NAM leaves no room for the Bassist's soft-playing lift: add --without level")
     if set(without) - set(CHOICES) or nam not in NAM or not fits(without, nam):
         raise ValueError('no such selection: ' + name(without, nam, six))
     for k in [k for k in os.environ if k.startswith('HX_') and k not in ('HX_M4_CACHE', 'HX_CLANG')]:
         del os.environ[k]
     os.environ.update({f: '1' for f in FLAGS if f not in [CHOICES[c] for c in without]})
+    if 'bassist' in without:                        # the level stage is the Bassist's: there is one Bassist, whole
+        del os.environ['HX_BASSIST_LEVEL']
     if nam == 'none':
         os.environ['HX_NAM_SLOTS'] = '0'
     if six:
@@ -96,7 +94,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description='Builds this version from the official HX Stomp 3.80.0 file.')
     ap.add_argument('stock')
     ap.add_argument('out')
-    ap.add_argument('--without', nargs='+', default=[], choices=CHOICES, help='what to leave as HXtra has it (load goes with guard, level with bassist)')
+    ap.add_argument('--without', nargs='+', default=[], choices=CHOICES, help='what to leave as HXtra has it (load goes with guard)')
     ap.add_argument('--nam', default='ours', choices=NAM, help="the NAM block: this version's, HXtra's, or none")
     ap.add_argument('--six', action='store_true', help='six snapshots')
     a = ap.parse_args()

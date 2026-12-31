@@ -23,7 +23,6 @@
   - Afinação entre semitons, num trecho, com o nosso próprio medidor de altura (número aproximado): Precision 7,2% antes e 3,2% agora, Jazz 7,3
     e 2,2, Hofner 6,1 e 2,1, Acoustic 6,6 e 2,8, Moog 7,2 e 6,9.
   - Com zumbido ou chiado a −60 dB, fica em silêncio cerca de 1 s depois da última batida.
-- **Uma opção para o toque fraco**, na [página de montagem](https://julianoaffonso.github.io/hxtra/?lang=pt): ligada por padrão.
 - **As luzes dos footswitches ficam certas**, com a correção de kazt81, ligada por padrão.
 - Depois de ligar, o primeiro preset com o Bassist leva cerca de 0,4 s para começar a soar (na 1.3, cerca de 0,34 s), contados num simulador.
 - A montagem da 1.4 com tudo marcado rodou na HX Stomp do autor, da memória: 12 partidas a frio com todos os presets selecionados no primeiro
@@ -88,8 +87,7 @@ num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
 - Ele toca até mais ou menos a 3ª casa da corda sol. Acima disso, fica em silêncio.
 - **Tone**, **Body** e **Range** moldam o som, e **Level** acerta o volume.
 - Ele usa cerca de 6% do DSP, então sobra espaço para um amplificador e efeitos ao lado.
-- **Quem toca fraco** sai quase no mesmo volume de quem toca forte. Para o baixo ficar mais fraco quando você toca mais fraco, desmarque essa
-  opção na página de montagem.
+- **Quem toca fraco** sai quase no mesmo volume de quem toca forte.
 - **Guitarra que zumbe ou chia muito:** o chiado pode fazer surgir uma nota quando se toca muito fraco. Ligue o gate do bloco **Input** e suba o
   limiar (threshold) até o ruído parar.
 
@@ -161,11 +159,11 @@ Estes já estão no ramo de desenvolvimento do HXtra, mas ainda não numa versã
 
 ### Não quer algum deles? Escolha o do HXtra
 
-[A página](https://julianoaffonso.github.io/hxtra/?lang=pt) deixa montar sem o Bassist ou só sem o reforço do toque fraco, sem a correção das luzes, os custos reais, a carga real do DSP, os ajustes pelo USB e o
-Overload Guard, que é do HXtra, com o refinamento feito aqui. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum; com o do HXtra não cabe o reforço do toque fraco do Bassist. As
+[A página](https://julianoaffonso.github.io/hxtra/?lang=pt) deixa montar sem o Bassist, sem a correção das luzes, os custos reais, a carga real do DSP, os ajustes pelo USB e o
+Overload Guard, que é do HXtra, com o refinamento feito aqui. No NAM A2 Lite você escolhe o desta versão, **o original do HXtra** ou nenhum; o Bassist cabe com qualquer um dos dois. As
 correções menores, as cores e as linhas pelo app ficam em todas as montagens. Para o HXtra completo e sem mudanças, use [a página dele](https://wisemandenny.github.io/hxtra/web/).
 
-O conjunto completo foi preparado para o aparelho do autor; as outras combinações foram montadas e conferidas só no computador.
+O conjunto completo é o que está no aparelho do autor, e o mesmo conjunto com o NAM original do HXtra rodou nele pela memória, sem ser instalado; as outras combinações foram montadas e conferidas só no computador.
 
 ## Por que esta versão existe
 

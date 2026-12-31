@@ -99,7 +99,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 <label><input type="checkbox" name="with" value="load" checked><span data-t="load"></span></label>
 <label><input type="checkbox" name="with" value="editor" checked><span data-t="editor"></span></label>
 <label><input type="checkbox" name="with" value="bassist" checked><span data-t="bassist"></span></label>
-<label class="sub"><input type="checkbox" name="with" value="level" checked><span data-t="level"></span></label>
 <label><input type="checkbox" name="with" value="leds" checked><span data-t="leds"></span></label>
 </section>
 
@@ -145,15 +144,14 @@ const T = {
   riskT: "Before you start", risk: "Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp. It is not for the HX Stomp XL. Make a backup of your presets first. This project is not affiliated with, endorsed by or supported by Line 6.",
   agree: "I understand, and I use it at my own risk.",
   fileT: "Your firmware file", fileHow: "Choose the official HX Stomp 3.80.0 file (.hxf), from Line 6's downloads page.",
-  withT: "What this version adds", withHow: "Untick what you don't want, and the firmware is built without it. Not sure? Leave everything ticked: that is the set used on the maker's HX Stomp. The other combinations were checked on a computer only.",
-  bassist: "<b>Bassist.</b> A block that turns your guitar into a bass sound, one octave down. It plays one note at a time.",
-  level: "<b>Bassist: soft playing comes out nearly as loud.</b> Untick it and the bass gets softer as you play softer.",
+  withT: "What this version adds", withHow: "Untick what you don't want, and the firmware is built without it. Not sure? Leave everything ticked: that is the set used on the maker's HX Stomp. The same set with HXtra's original NAM ran on it from memory; the other combinations were checked on a computer only.",
+  bassist: "<b>Bassist.</b> A block that turns your guitar into a bass sound, one octave down. It plays one note at a time, and soft playing comes out nearly as loud.",
   leds: "<b>Footswitch lights stay right.</b> A light's colour that got lost on its way to the footswitch is sent again. A fix by kazt81.",
   costs: "<b>More room for effects.</b> The limit counts what each block was measured to use, so more of them often fit.",
   guard: "<b>Overload Guard.</b> Fewer dropouts in the sound when a preset asks for a little more than the processor has. HXtra's, refined here.",
   load: "<b>See how full it is.</b> A number on the screen shows how hard the processor is working now. Needs the Overload Guard.",
   editor: "<b>Settings from the app.</b> HXpad can change HXtra's own settings, and shows the load and the levels.",
-  namOurs: "This version's: same sound, a little lighter on the DSP", namHxtra: "HXtra's original. It leaves no room for the Bassist's soft playing coming out nearly as loud", namNone: "No NAM. Line 6's Xenomorph Fuzz, whose place it takes, comes back",
+  namOurs: "This version's: same sound, a little lighter on the DSP", namHxtra: "HXtra's original", namNone: "No NAM. Line 6's Xenomorph Fuzz, whose place it takes, comes back",
   kindT: "Snapshots", three: "Three snapshots, as in Line 6's firmware", six: "Six snapshots (HXtra's More Snapshots)",
   go: "Build the firmware", loading: "Loading the tools (about 15 MB)…", build: "Building. It takes a minute or more; keep this page open.",
   done: "Done. The file is the one expected, checked.", save: "Save the file",
@@ -181,15 +179,14 @@ const T = {
   riskT: "Antes de começar", risk: "Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp. Ela não serve para a HX Stomp XL. Faça antes um backup dos seus presets. Este projeto não é afiliado, endossado nem mantido pela Line 6.",
   agree: "Entendi, e o uso é por minha conta e risco.",
   fileT: "Seu arquivo de firmware", fileHow: "Escolha o arquivo oficial da HX Stomp 3.80.0 (.hxf), da página de downloads da Line 6.",
-  withT: "O que esta versão acrescenta", withHow: "Desmarque o que não quiser, e o firmware é montado sem essa parte. Na dúvida, deixe tudo marcado: é o conjunto usado na HX Stomp do autor. As outras combinações foram conferidas só no computador.",
-  bassist: "<b>Bassist.</b> Um bloco que transforma a guitarra em som de baixo, uma oitava abaixo. Toca uma nota por vez.",
-  level: "<b>Bassist: tocar fraco sai quase no mesmo volume.</b> Desmarque, e o baixo fica mais fraco quando você toca mais fraco.",
+  withT: "O que esta versão acrescenta", withHow: "Desmarque o que não quiser, e o firmware é montado sem essa parte. Na dúvida, deixe tudo marcado: é o conjunto usado na HX Stomp do autor. O mesmo conjunto com o NAM original do HXtra rodou nela pela memória; as outras combinações foram conferidas só no computador.",
+  bassist: "<b>Bassist.</b> Um bloco que transforma a guitarra em som de baixo, uma oitava abaixo. Toca uma nota por vez, e tocar fraco sai quase no mesmo volume.",
   leds: "<b>Luzes dos footswitches sempre certas.</b> A cor que se perde no caminho até a luz de um footswitch é enviada de novo. Correção de kazt81.",
   costs: "<b>Mais espaço para efeitos.</b> O limite conta o que cada bloco gasta de verdade, medido, e muitas vezes cabem mais.",
   guard: "<b>Overload Guard.</b> Menos falhas no som quando um preset pede um pouco mais do que o processador tem. É do HXtra, refinado aqui.",
   load: "<b>Ver quanto já usou.</b> Um número na tela mostra o quanto o processador está trabalhando agora. Precisa do Overload Guard.",
   editor: "<b>Ajustes pelo app.</b> O HXpad pode mudar os ajustes do próprio HXtra, e mostra a carga e os níveis.",
-  namOurs: "O desta versão: mesmo som, um pouco mais leve no DSP", namHxtra: "O original do HXtra. Com ele não cabe o toque fraco do Bassist saindo quase no mesmo volume", namNone: "Sem NAM. O Xenomorph Fuzz da Line 6, que cede o lugar a ele, volta",
+  namOurs: "O desta versão: mesmo som, um pouco mais leve no DSP", namHxtra: "O original do HXtra", namNone: "Sem NAM. O Xenomorph Fuzz da Line 6, que cede o lugar a ele, volta",
   kindT: "Snapshots", three: "Três snapshots, como no firmware da Line 6", six: "Seis snapshots (More Snapshots do HXtra)",
   go: "Montar o firmware", loading: "Carregando as ferramentas (cerca de 15 MB)…", build: "Montando. Leva um minuto ou mais; deixe esta página aberta.",
   done: "Pronto. O arquivo foi conferido e é o esperado.", save: "Salvar o arquivo",
@@ -219,20 +216,9 @@ const box = (v) => document.querySelector('[name=with][value=' + v + ']');
 document.querySelectorAll("[name=kind],[name=nam],[name=with]").forEach((r) => { r.onchange = () => {
   if (r.value === "guard" && !r.checked) box("load").checked = false;         // the load is measured in the guard
   if (r.value === "load" && r.checked) box("guard").checked = true;
-  if (r.value === "bassist" && !r.checked) box("level").checked = false;       // the level stage is the Bassist's
-  if (r.value === "level" && r.checked) box("bassist").checked = true;
-  room(r);
   forget();
 }; });
-// HXtra's NAM and the Bassist's soft-playing lift don't fit together: the box waits, unticked, until another NAM is chosen
-let held = false;
-function room(r) {
-  const hxtra = document.querySelector("[name=nam]:checked").value === "hxtra", level = box("level");
-  if (hxtra && level.checked) { level.checked = false; held = true; }
-  if (!hxtra && held && r.name === "nam") { level.checked = box("bassist").checked; held = false; }
-  level.disabled = hxtra;
-}
-function lock(on) { busy = on; document.querySelectorAll("input").forEach((i) => { i.disabled = on; }); if (!on) room({}); ready(); }
+function lock(on) { busy = on; document.querySelectorAll("input").forEach((i) => { i.disabled = on; }); ready(); }
 $("go").onclick = async () => {
   forget(); lock(true);
   const file = $("file").files[0], six = document.querySelector("[name=kind]:checked").value === "six";
