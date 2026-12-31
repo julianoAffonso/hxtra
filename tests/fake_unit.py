@@ -39,6 +39,10 @@ class Clock:
     def sleep(self, s):
         self.now += s
 
+    @staticmethod
+    def strftime(fmt):
+        return "2026-01-01 00:00:00"
+
 
 class FakeUnit:
     """The unit's state and what it does with a request. To misbehave: `refuse` {cmd: error}, `ignore` {cmd} (says yes, does
@@ -229,9 +233,9 @@ def _with_blob(body):
     return r
 
 
-def attach(monkeypatch, unit):
-    """Point hx_ctl at the unit."""
-    clock = types.SimpleNamespace(monotonic=unit.clock.monotonic, sleep=unit.clock.sleep)
+def attach(monkeypatch, unit, start="4246:1"):
+    """Point hx_ctl at the unit. start: what unit_start() says (None: unknown)."""
+    clock = types.SimpleNamespace(monotonic=unit.clock.monotonic, sleep=unit.clock.sleep, strftime=unit.clock.strftime)
     monkeypatch.setattr(hx_ctl, "time", clock)
     monkeypatch.setattr(hxu, "time", clock)
     dev = types.SimpleNamespace(idProduct=0x4246, bus=1, address=2)
@@ -241,5 +245,6 @@ def attach(monkeypatch, unit):
         links.append(FakeLink(unit, dev))
         return links[-1]
     monkeypatch.setattr(hxu, "UsbLink", link)
+    monkeypatch.setattr(hx_ctl, "unit_start", lambda *a: start)
     monkeypatch.setattr(hx_ctl, "_STREAMS", [])
     return links

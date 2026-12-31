@@ -1,6 +1,9 @@
-"""tools/hx_ctl.py against a stand-in for the unit (fake_unit.py): replies, writes and their read-back."""
+"""tools/hx_ctl.py against a stand-in for the unit (fake_unit.py): replies, writes and their read-back, the write count and its limit."""
 import copy
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -9,14 +12,19 @@ import fake_unit  # noqa: E402
 import hx_ctl as h  # noqa: E402
 import hx_dfu_reboot as hxu  # noqa: E402
 
+ROOT = Path(__file__).resolve().parents[1]
 WRITE, MOVE, LOAD, SNAP = h.CMD_SET_EDITBUF, h.CMD_MOVE_BLOCK, h.CMD_LOAD_PRESET, h.CMD_SNAP_BANKS
 
 
 @pytest.fixture(autouse=True)
-def plain(monkeypatch):
-    """No setting of the shell."""
-    for v in ("HX_NO_NOTIFY", "HX_SHOW_NOTIFY"):
+def counts(tmp_path, monkeypatch):
+    """The write counts of a test, never the user's; no setting of the shell."""
+    p = tmp_path / "counts" / "writes.json"
+    monkeypatch.setenv("HX_WRITE_COUNTS", str(p))
+    for v in ("HX_MAX_WRITES", "HX_NO_NOTIFY", "HX_SHOW_NOTIFY"):
         monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(h.WriteCounter, "_process", {})
+    return p
 
 
 @pytest.fixture
@@ -335,3 +343,134 @@ def test_dry_run_of_snap_colour_sends_nothing(unit, run):
     """This version's own command takes --dry-run like the other snapshot writes."""
     code, out, _ = run("--dry-run", "snap-colour", 3, 2)
     assert code == 0 and "[dry-run]" in out and "colour 2" in out and SNAP not in unit.cmds
+
+
+# ---- the write count and its limit
+
+def test_no_limit_unless_one_is_set(unit, run, preset):
+    p = preset(fake_unit.with_block())
+    for _ in range(80):
+        code, _, err = run("load-preset", p)
+        assert code == 0 and "preset writes" not in err
+    assert "80 preset writes since the unit started, no limit" in run("writes")[1]
+
+
+def test_the_write_past_the_limit_is_not_sent(unit, run, preset, counts):
+    """The count goes on from run to run."""
+    p = preset(fake_unit.with_block())
+    assert run("writes", "--limit", 70)[0] == 0
+    for i in range(70):
+        code, _, err = run("load-preset", p)
+        assert code == 0 and ("note: %d of 70" % (i + 1) in err) == (i >= 59)
+    code, out, err = run("load-preset", p)
+    assert code == h.EXIT_LIMIT and "nothing sent" in err and "verified" not in out
+    assert len(unit.written) == 70
+    assert run("move", "--from", 0, "--to", 1)[0] == h.EXIT_LIMIT and MOVE not in unit.cmds
+    assert run("select", 2)[0] == 0                                         # the way out
+    assert run("--max-writes", 71, "load-preset", p)[0] == 0
+    assert run("--max-writes", 71, "load-preset", p)[0] == h.EXIT_LIMIT
+
+
+def test_one_session_stops_at_the_limit(unit):
+    blob = h.encode_preset("l6-helix\0", unit.edit)
+    with h.HxCtl(max_writes=3) as hx:
+        for _ in range(3):
+            hx.set_preset_blob(blob)
+        with pytest.raises(h.WriteLimit):
+            hx.set_preset_blob(blob)
+        assert hx.writes.state() == (3, 3, 0)
+    assert len(unit.written) == 3
+
+
+def test_a_restart_begins_a_new_count(unit, run, preset, monkeypatch):
+    p = preset(fake_unit.with_block())
+    assert run("--max-writes", 1, "load-preset", p)[0] == 0
+    assert run("--max-writes", 1, "load-preset", p)[0] == h.EXIT_LIMIT
+    monkeypatch.setattr(h, "unit_start", lambda *a: "4246:2")
+    assert run("--max-writes", 1, "load-preset", p)[0] == 0
+
+
+def test_an_unknown_start_counts_the_process(unit, run, preset, monkeypatch, counts):
+    monkeypatch.setattr(h, "unit_start", lambda *a: None)
+    p = preset(fake_unit.with_block())
+    assert run("--max-writes", 1, "load-preset", p)[0] == 0
+    code, _, err = run("--max-writes", 1, "load-preset", p)
+    assert code == h.EXIT_LIMIT and "this run" in err and not counts.exists()
+    assert run("writes", "--limit", 5)[0] == 1
+
+
+def test_which_limit_counts(run, monkeypatch):
+    """--max-writes, then HX_MAX_WRITES, then the one set for this start, then none, or 28 without the notify stream."""
+    def limit(*args):
+        return run(*args, "writes")[1]
+    assert "no limit" in limit()
+    monkeypatch.setenv("HX_NO_NOTIFY", "1")
+    assert "limit 28" in limit()
+    assert "limit 78" in run("writes", "--limit", 78)[1] and "limit 78" in limit()
+    monkeypatch.setenv("HX_MAX_WRITES", "40")
+    assert "limit 40" in limit() and "limit 9" in limit("--max-writes", 9) and "no limit" in limit("--max-writes", 0)
+    monkeypatch.setenv("HX_MAX_WRITES", "many")
+    code, _, err = run("writes")
+    assert code == 1 and "HX_MAX_WRITES=many" in err
+
+
+def test_writes_need(run, preset, unit):
+    run("load-preset", preset(fake_unit.with_block()))
+    assert run("writes", "--need", 1000)[0] == 0
+    run("writes", "--limit", 70)
+    assert run("writes", "--need", 69)[0] == 0
+    assert run("writes", "--need", 70)[0] == h.EXIT_LIMIT
+    assert run("--max-writes", 0, "writes", "--need", 1000)[0] == 0
+
+
+def test_a_write_that_fails_counts(unit, run, preset):
+    unit.refuse = {WRITE: 9}
+    run("load-preset", preset(fake_unit.with_block()))
+    assert "1 preset writes" in run("writes")[1]
+
+
+def test_a_broken_count_stops_writes_only(unit, run, preset, counts):
+    counts.parent.mkdir()
+    counts.write_text("{")
+    code, _, err = run("load-preset", preset(fake_unit.with_block()))
+    assert code == 1 and "does not read" in err and not unit.written
+    assert run("status")[0] == 0
+
+
+def test_programs_at_once_lose_no_write(counts):
+    code = "import hx_ctl; c = hx_ctl.WriteCounter('4246:7', 0); [c.spend() for _ in range(25)]"
+    ps = [subprocess.Popen([sys.executable, "-c", code], cwd=ROOT / "tools") for _ in range(4)]
+    assert [p.wait(60) for p in ps] == [0] * 4
+    assert h.WriteCounter("4246:7").state()[0] == 100
+
+
+def test_starts_on_the_mac():
+    text = '''+-o Root
+  +-o HX Stomp@01100000  <class IOUSBHostDevice, id 0x1000>
+  | {
+  |   "sessionID" = 111
+  |   "USB Address" = 5
+  |   "idProduct" = 16966
+  |   "locationID" = 17825792
+  |   "idVendor" = 3649
+  | }
+  +-o Other@02100000  <class IOUSBHostDevice, id 0x1001>
+    {
+      "sessionID" = 222
+      "idProduct" = 16966
+      "idVendor" = 1
+    }
+'''
+    found = h._ioreg_sessions(text, (0x4246,))
+    assert [(f[0], str(f[3])) for f in found] == [(0x4246, "111")]
+    assert not h._ioreg_sessions(text, (0x4248,))
+
+
+def test_starts_on_linux(tmp_path):
+    d = tmp_path / "1-2"
+    d.mkdir()
+    for k, v in dict(idVendor="0e41", idProduct="4246", busnum="1", devnum="7").items():
+        (d / k).write_text(v + "\n")
+    (tmp_path / "usb1").mkdir()
+    found = h._sysfs_sessions(str(tmp_path), "boot", (0x4246,))
+    assert len(found) == 1 and found[0][:3] == (0x4246, 1, 7) and "boot" in str(found[0][3])
