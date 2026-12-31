@@ -19,8 +19,8 @@ import sasm
 import tosharc
 from block3 import nw, pm_at
 
-SLOTS, LR = 2100, 0.3                   # the coder's table (words, of Block 3: a smaller one packs a little worse) and its rate
-K1, K2 = 0x9E3779B1, 0x2F0B4C47         # the contexts' hashes
+SLOTS, LR = 1700, 0.3                   # the coder's table (words, of Block 3: a smaller one packs a little worse) and its rate
+K1, K2 = 0x6318A84F, 0xB43B3B87         # the contexts' hashes: of some 170,000 pairs tried, the one that packs the Bassist smallest
 M32 = 0xFFFFFFFF
 TOP = (1 << 31) - 1                     # the coder's first range
 STATE = 'BU_LEFT BU_OUT BU_IN BU_RANGE BU_CODE BU_WORD BU_BITS BU_SUM'.split()      # the opener's words that change

@@ -52,10 +52,10 @@ INSTANCE = {'dm_words': 520, 'pm_words': 0x0d, 'sdram_words': 0}    # the kernel
 LEVEL_INSTANCE = {**INSTANCE, 'dm_words': 544}                              # with the level stage, 543
 REGISTRY = (0x611e90, 0, 0x611ef4, 0x611ddd)    # a hooked primitive's init, 0, ? and control function (the generic store:
 #                                                 pid p into DM(p, I0)), as tools/patch_hold_sustain.py's
-# The words of Block 3 the packed kernel takes, at the bottom of the room beside 1 NAM slot or none (sharc_pack.plan needs 6,103
-# at most, with the level stage; 5,668 without): the kernel as it opens, the packed words over its end, the coder's table
+# The words of Block 3 the packed kernel takes, at the bottom of the room beside 1 NAM slot or none (sharc_pack.plan needs 5,703
+# at most, with the level stage; 5,268 without): the kernel as it opens, the packed words over its end, the coder's table
 # (sharc_pack.SLOTS) and the opener. tests/test_bassist.py checks it.
-ROOM = 6150
+ROOM = 5751
 VOICES = ('Precision', 'Jazz', 'Hofner', 'Acoustic', 'Moog')
 # (slot, name, pid, type, min, max, default, meta) by display order, On last and hidden. Types: 3 float, 2 int, 1 bool.
 PARAMS = ((1, 'Voice', 5, 2, 0, len(VOICES) - 1, 0, [('displayType', 'list')] + [(str(i), v) for i, v in enumerate(VOICES)]),

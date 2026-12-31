@@ -205,10 +205,10 @@ def test_off_unless_asked_for_and_on_the_page_as_a_dsp_box():
 
 
 def test_it_fits_beside_one_nam_slot_or_none():
-    assert block3.BOTTOM == (FLAG,) and block3.cost(LEVEL) == 0 and block3.cost(FLAG) == pb.ROOM == 6150
+    assert block3.BOTTOM == (FLAG,) and block3.cost(LEVEL) == 0 and block3.cost(FLAG) == pb.ROOM == 5751
     assert [block3.fits(s, [FLAG]) for s in (3, 2, 1, 0)] == [False, False, True, True]
     assert block3.slots({FLAG: '1'}) == 1
-    with pytest.raises(SystemExit, match=f'{FLAG} take 6150 words of Block 3; 2 NAM slots leave 2528'):
+    with pytest.raises(SystemExit, match=f'{FLAG} take 5751 words of Block 3; 2 NAM slots leave 2528'):
         block3.slots({FLAG: '1', block3.VAR: '2'})
     # beside 1 slot: the two features every web page build has and, say, the FX Loop gate and Input Sidechain
     extras = [FLAG, 'HX_IO_METER', 'HX_OVERLOAD_GUARD', 'HX_FX_GATE', 'HX_GATE_SC']
