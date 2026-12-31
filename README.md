@@ -22,7 +22,6 @@
   - Pitch between semitones, on one passage with our own pitch tracker (a rough figure): Precision 7.2% before and 3.2% now, Jazz 7.3 and 2.2,
     Hofner 6.1 and 2.1, Acoustic 6.6 and 2.8, Moog 7.2 and 6.9.
   - With hum or hiss at −60 dB, it is silent about 1 s after the last strum.
-- **A switch for the soft playing**, in [the setup page](https://julianoaffonso.github.io/hxtra/?lang=en): on by default.
 - **Footswitch lights stay right**, with kazt81's fix, on by default.
 - After power-up, the first preset with the Bassist takes about 0.4 s to start sounding (1.3: about 0.34 s), as counted in a simulator.
 - The 1.4 build with every box ticked ran on the maker's HX Stomp from memory: 12 cold starts with every preset selected in the first minute,
@@ -86,7 +85,7 @@ mostly the root of a chord. Fast strumming can make it miss notes.
 - It plays up to about the 3rd fret of the G string. Above that it is silent.
 - **Tone**, **Body** and **Range** shape it, and **Level** sets its volume.
 - It takes about 6% of the DSP, so there is room for an amp and effects beside it.
-- **Soft playing** comes out nearly as loud as hard playing. To have the bass get softer as you play softer, untick that box in the setup page.
+- **Soft playing** comes out nearly as loud as hard playing.
 - **A guitar that hums or hisses loudly:** hiss can bring up a note under very soft playing. Turn on the gate of the **Input** block and raise
   its threshold until the noise stops.
 
@@ -158,11 +157,11 @@ These are in HXtra's development branch and not yet in one of its releases. You 
 
 ### Don't want one of them? Choose HXtra's own
 
-[The page](https://julianoaffonso.github.io/hxtra/?lang=en) lets you leave out the Bassist or only its soft-playing lift, the footswitch light fix, the real costs, the real DSP load, the settings over USB and the
-Overload Guard, which is HXtra's, with the refinement made here. For NAM A2 Lite you choose this version's, **HXtra's original** or none; with HXtra's there is no room for the Bassist's soft-playing lift. The smaller
+[The page](https://julianoaffonso.github.io/hxtra/?lang=en) lets you leave out the Bassist, the footswitch light fix, the real costs, the real DSP load, the settings over USB and the
+Overload Guard, which is HXtra's, with the refinement made here. For NAM A2 Lite you choose this version's, **HXtra's original** or none; the Bassist fits beside either. The smaller
 fixes, the colours and the rows from the app stay in every build. For HXtra complete and untouched, use [its own page](https://wisemandenny.github.io/hxtra/web/).
 
-The full set was prepared for the maker's unit; the other combinations were built and checked on a computer only.
+The full set is the one on the maker's unit, and the same with HXtra's original NAM ran on it from memory, without being installed; the other combinations were built and checked on a computer only.
 
 ## Why this version exists
 
