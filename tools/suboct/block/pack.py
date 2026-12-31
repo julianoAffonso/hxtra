@@ -9,7 +9,8 @@ import numpy as np, sasm
 # SLOTS, the coder's table, is room in Block 3 as much as the kernel is: a smaller one packs a little worse (Entry 2 has the bytes) and leaves the words to the builds' features
 ASM = D + "/bass_block.asm"                                           # kernel.build(), written by kernel.py
 PLAIN = D + "/bass_plain.asm"                                         # the same without the level stage (kernel.build(stage=False))
-SLOTS, LR = 2100, 0.3; K1, K2 = 0x9E3779B1, 0x2F0B4C47; F = np.float32; M32 = 0xFFFFFFFF; TOP = (1 << 31) - 1
+# LR, K1 and K2 are the ones that pack this kernel smallest of some 160,000 tried, with and without the level stage: they make up for a table of 1700 words (it was 2100)
+SLOTS, LR = 1700, 0.3; K1, K2 = 0x6318A84F, 0xB43B3B87; F = np.float32; M32 = 0xFFFFFFFF; TOP = (1 << 31) - 1
 def image(dm):
     """the kernel assembled with its data at normal word dm -> (words, entry's 48-bit address). The code starts at an even instruction, three words to two."""
     from block3 import nw, pm_at
@@ -334,7 +335,7 @@ def plan(lo, hi):
 def ldr_bytes(secs): return sum(12 + (0 if not any(w) else 4 * len(w) if k == "dm" else 6 * (len(w) + (len(w) & 1))) for k, _, w in secs)
 if __name__ == "__main__":
     import ssim, time
-    HI = 0xE7E1E; LO = HI - int(sys.argv[1] if len(sys.argv) > 1 else 5600); t = time.time(); secs, entry, f = plan(LO, HI); print("packed", 4 * f["packed"], "bytes, opener", f["opener"], "instructions, boot stream", ldr_bytes(secs) + 40, "bytes, words", f["used"], "spare", f["spare"], "(%.0f s)" % (time.time() - t))
+    HI = 0xE7E1E; LO = HI - int(sys.argv[1] if len(sys.argv) > 1 else 5800); t = time.time(); secs, entry, f = plan(LO, HI); print("packed", 4 * f["packed"], "bytes, opener", f["opener"], "instructions, boot stream", ldr_bytes(secs) + 40, "bytes, words", f["used"], "spare", f["spare"], "(%.0f s)" % (time.time() - t))
     sim = ssim.Sim(); [sim.__getattribute__(k).__setitem__(a + i, w) for k, a, ws in secs for i, w in enumerate(ws)]; I0 = 0xB3000; keep = [0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1C]; n = 0; top = 0
     while sim.rd(f["left"]) and n < 3000:
         for r in range(16): sim.setR(r, r * 77777)
