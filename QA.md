@@ -96,7 +96,7 @@ python3 tools/hx_ctl.py --dry-run set-model --slot 0 --model-id 182    # prints,
 python3 tools/hx_ctl.py writes                                         # preset writes since the unit started
 ```
 
-"verified" means that everything sent came back: every block, the input, split and output, the snapshots and the assignments. Otherwise the exit status is 3 and the output names what differs. What the unit adds itself, such as the knobs of a build, is printed as "filled in by the unit".
+"verified" means that everything sent came back: every block, the input, split and output, the snapshots and the assignments. Otherwise the exit status is 3 and the output names what differs. What the unit adds itself, such as the knobs of a build, is printed as "filled in or changed by the unit"; so is `preset[0][21]`, whose routing value the unit works out itself. `set-model` keeps that value (0 with path B empty, 1 with a block on it unless the split or join is down) and path B's split and join in step with the blocks, as the unit does.
 
 `hx_ctl.py` counts the preset writes since the unit started, from run to run. There is no limit unless you set one: `--max-writes N` or `HX_MAX_WRITES` for a run, `writes --limit N` until the next restart; at the limit it sends nothing and the exit status is 4. Loading a preset still works then. A restart of the unit, or unplugging its USB cable, begins a new count. Without the notify stream (`HX_NO_NOTIFY=1`) stock 3.80 hung on the 31st write, so there the limit is 28. Windows does not tell when the unit started, so there each run counts for itself.
 
