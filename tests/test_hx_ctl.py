@@ -145,10 +145,10 @@ def _args(preset):
             "load-preset": (WRITE, ["load-preset", preset(fake_unit.with_block(200))]),
             "set-model": (WRITE, ["set-model", "--slot", "1", "--model-id", 200, "--kind", 1, "--params", "0.5,true"]),
             "move": (MOVE, ["move", "--from", 0, "--to", 3]), "snap-select": (SNAP, ["snap-select", 2]),
-            "snap-rename": (SNAP, ["snap-rename", 1, "Solo"])}
+            "snap-rename": (SNAP, ["snap-rename", 1, "Solo"]), "snap-colour": (SNAP, ["snap-colour", 1, 5])}
 
 
-COMMANDS = ["select", "select-setlist", "load-preset", "set-model", "move", "snap-select", "snap-rename"]
+COMMANDS = ["select", "select-setlist", "load-preset", "set-model", "move", "snap-select", "snap-rename", "snap-colour"]
 
 
 @pytest.mark.parametrize("name", COMMANDS)
@@ -187,11 +187,11 @@ def test_command_fails_after_it_was_accepted(unit, run, preset, name):
 
 @pytest.mark.parametrize("name", COMMANDS)
 def test_dry_run_changes_nothing(unit, run, preset, name):
-    before = copy.deepcopy(unit.edit), unit.setlist, unit.preset, copy.deepcopy(unit.snaps)
+    before = copy.deepcopy(unit.edit), unit.setlist, unit.preset, copy.deepcopy(unit.snaps), list(unit.colours)
     cmd, args = _args(preset)[name]
     code, out, _ = run("--dry-run", *args)
     assert code == 0 and "[dry-run]" in out
-    assert cmd not in unit.cmds and before == (unit.edit, unit.setlist, unit.preset, unit.snaps)
+    assert cmd not in unit.cmds and before == (unit.edit, unit.setlist, unit.preset, unit.snaps, unit.colours)
 
 
 @pytest.mark.parametrize("name", ["select", "load-preset", "set-model", "move"])

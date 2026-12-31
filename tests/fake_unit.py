@@ -56,6 +56,7 @@ class FakeUnit:
         self.edit = sec or empty_preset()
         self.names = ["P%02d" % i for i in range(126)]
         self.snaps = [True, 0, 0, ["A", "B", "C", "", "", ""]]
+        self.colours = [0] * 6
         self.refuse, self.ignore, self.silent, self.fail = {}, set(), set(), {}
         self.pending = {hx_ctl.CMD_LOAD_PRESET: 0.002, hx_ctl.CMD_SET_EDITBUF: 0.23}
         self.completes_on_editor = False
@@ -90,12 +91,14 @@ class FakeUnit:
             return None, lambda: self.move(p[h.K_MOVE_FROM], p[h.K_MOVE_TO])
         if cmd == h.CMD_SNAP_BANKS:
             if p and cmd not in self.ignore:
-                if h.K_NAME in p:
+                if h.K_COLOUR in p:
+                    self.colours[p[h.K_SNAPSHOT]] = p[h.K_COLOUR]
+                elif h.K_NAME in p:
                     name = p[h.K_NAME]
                     self.snaps[3][p[h.K_SNAPSHOT]] = name if isinstance(name, str) else name.decode()
                 else:
                     self.snaps[2] = p[h.K_SNAPSHOT]
-            return self.snaps[:3] + [[n.encode() for n in self.snaps[3]]], None
+            return dict(enumerate(self.snaps[:3] + [[n.encode() for n in self.snaps[3]], self.colours])), None
         raise AssertionError("the unit got cmd 0x%02x" % cmd)
 
     def set_edit(self, sec):
