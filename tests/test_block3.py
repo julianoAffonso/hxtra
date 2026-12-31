@@ -64,10 +64,10 @@ def test_room_ends_at_an_even_instruction():
 
 
 def test_costs_are_whole_instruction_pairs():
-    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 285, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
+    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 297, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 213, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
-                                                        'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 135}
+                                                        'HX_IO_METER': 309, 'HX_OVERLOAD_GUARD': 135}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -108,8 +108,8 @@ def test_features_pack_down_from_the_top_in_order():
 def test_a_feature_keeps_its_place_whatever_comes_after_it():
     # the Metronome's kernel and the gate where #105 put them: under NAM's cold code, beside three slots
     env = env_of(['HX_CLICK', 'HX_FX_GATE'], 3)
-    assert block3.place('HX_CLICK', env)[1] == 0xe5386 and block3.place('HX_FX_GATE', env) == (0xe7c2d, 0xe52f6)
-    assert block3.place('HX_FX_GATE', env | {'HX_GR': '1', block3.VAR: '2'}) == (0xe7c2d, 0xe52f6)
+    assert block3.place('HX_CLICK', env)[1] == 0xe5386 and block3.place('HX_FX_GATE', env) == (0xe7c21, 0xe52ee)
+    assert block3.place('HX_FX_GATE', env | {'HX_GR': '1', block3.VAR: '2'}) == (0xe7c21, 0xe52ee)
 
 
 # fits Block 3 beside 1 NAM slot but not Entry 2
@@ -128,7 +128,7 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots(env_of(['HX_IO_METER', 'HX_OVERLOAD_GUARD'])) == 3
     two = [f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')]
     assert block3.slots(env_of(two + ['HX_IO_METER'])) == 1                     # the I/O meters' 306 more
-    assert block3.slots(env_of(two + ['HX_OVERLOAD_GUARD'])) == 2
+    assert block3.slots(env_of(two + ['HX_OVERLOAD_GUARD'])) == 1            # the guard's and the gate's added words
     assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 0
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 1
@@ -222,13 +222,13 @@ def test_build_py_refuses_what_the_xl_has_not_before_any_step(flag, capsys, monk
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '3423b67b49c28275e55dc27e58119394',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '9c68b51b437a282c4acdbfec9611b8a3',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'e7514e69c84cf3759a0404ab8ef61290',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '02ea82608054584740f2aa9f9a503ca0',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '180348b1ba0f25179a67207891bffbca',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '874150a2554d3eed10bc9af4ebb7fe2e',               # no add-model before patch_comp: its strings grow at the tail
     'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'fc87d2e164709b91fef220bcd0cac02a',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '2eff9c930cfe3dad7fadc1246f2fd68c',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': 'fef8cb877d64350a01aa063c2e25640b',      # patch_sidechain.py's strings, after patch_gate.py's
     # the page's default with the two DSP features every HX Stomp page build carries
-    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': 'b3d1e5ad21c251cdeea13c8502a0a185',
+    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '85a2559e4a64226c3addee2be43a548e',
 }
 
 
@@ -274,7 +274,7 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 28            # the worst case's room: a change that takes some of it changes this on purpose
+ENTRY2_LEFT = 16            # the worst case's room: a change that takes some of it changes this on purpose
 WORST = (1, ['HX_GATE_SC', 'HX_HOLD_SUSTAIN', 'HX_IO_METER', 'HX_DI_BLEND'])
 
 
@@ -413,15 +413,15 @@ def test_entry2_build_with_the_load_meter(tmp_path, monkeypatch):
 # one of them moves it here on purpose; the MD5 is the installed file's, built with these flags and no other.
 
 OWNERS_BUILD = OWNER + ' HX_BUILD_INFO'
-OWNERS_BLOCK3 = {'HX_FX_GATE': 285, 'HX_GATE_SC': 213, 'HX_IO_METER': 306, 'HX_OVERLOAD_GUARD': 168}    # words; the guard's with the load meter
-OWNERS_BLOCK3_LEFT = 1556           # words, of the 2,528 that 2 NAM slots leave
-OWNERS_ENTRY2 = 514828              # bytes
-OWNERS_ENTRY2_LEFT = 9460           # bytes, of the 512 KiB partition
+OWNERS_BLOCK3 = {'HX_FX_GATE': 297, 'HX_GATE_SC': 213, 'HX_IO_METER': 309, 'HX_OVERLOAD_GUARD': 171}    # words; the guard's with the load meter
+OWNERS_BLOCK3_LEFT = 1538           # words, of the 2,528 that 2 NAM slots leave
+OWNERS_ENTRY2 = 514900              # bytes
+OWNERS_ENTRY2_LEFT = 9388           # bytes, of the 512 KiB partition
 OWNERS_ENTRIES = {0: 1013024, 2: OWNERS_ENTRY2, 3: 886792, 4: 14609556}    # the payload bytes of each entry a limit counts
-OWNERS_HXF = 45822518               # the .hxf's bytes
+OWNERS_HXF = 45822462               # the .hxf's bytes
 OWNERS_FEATURES = ('real_costs, build_info, dsp_meter, edit_keep, fs_xl_ids, fx_gate, gate_sidechain, hang_guard, long_press, '
                    'more_blocks, overload_guard, real_names, save_fix, splash, usb_guard, volume_off, io_meter, editor_extras')
-OWNERS_MD5 = 'dc820dd1fb4da7eea3bb4f7d4e3ce33a'
+OWNERS_MD5 = 'a3a8e05d355ff769b2c4ac0f22a3fe39'
 
 
 def test_owners_build_fits_by_block3s_count():

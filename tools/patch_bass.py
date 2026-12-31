@@ -29,7 +29,7 @@ import patch_comp
 
 NAME, DISPLAY = 'HD2_PitchBassistMono', 'Bassist'
 PRESET_ID = 383
-DSP_COST = 590                          # 5.9%: measured on the unit (2026-12-24, the load meter, the guitar playing: 18.15% empty, 24.0% with it)
+DSP_COST = 690                          # 6.9%: the heaviest read on the unit (2026-12-31, the load meter, a recorded take into USB 5/6: 19.0% empty, 25.6 to 25.9% with it)
 CLONE, CATEGORY, HOST = 'L6SPB_PolyPitch', 8, 'HD2_VolPanVolMono'
 INSTANCE = {'dm_words': 544, 'pm_words': 0x0d, 'sdram_words': 0}
 REGISTRY = (0x611e90, 0, 0x611ef4, 0x611ddd)            # as tools/patch_hold_sustain.py's

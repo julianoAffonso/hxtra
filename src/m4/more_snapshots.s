@@ -101,6 +101,10 @@
                                     @ after it, ASKED + 0..2 CC 69's 3..5 asked for during the load, for snaps_load_end; 0 otherwise
 .equ ASKED, 0x10                    @ in OPEN, with the index in bank B
 .equ MARK, 9                        @ in snaps_file_head: key 0x64's first spare byte, the bank live at the save (0 A, 1 B)
+.equ EVENT_POST, 0x28d99821         @ (event, data): an event for the editor's notify listener; waits for a free block
+.equ RENAMED_EV, 0x44114            @ the events stock's rename, unname and colour post, the data the snapshot's index
+.equ UNNAMED_EV, 0x4411b
+.equ COLOUR_EV, 0x44119
 .equ QUIET, 0x28d99729              @ (1 or 0): one more or one less (not below 0) on stock's count 0x281caa8c, which while above 0
                                     @ drops the editor's event posts 0x28d99820 and 0x28d99888, the ones that wait for a free block
 .equ SELECTED, 0x28d99889           @ (): the editor's event 0x2102, which select posts last, after it lets D go (0x28de32d8)
@@ -1727,6 +1731,13 @@ snaps_usb_cmd:                      @ r0 the editor's stream, r1 the request {+0
 0:  add sp, #20
     pop {r4-r11, pc}
 
+snaps_post:                         @ (event, snapshot index): the event stock's write of a record posts, the index its data
+    push {r1, lr}
+    mov r1, sp
+    ldr r3, =EVENT_POST
+    blx r3
+    pop {r1, pc}
+
 snaps_usb_rename:                   @ (n 0..5, name, its bytes) -> 0, or 1 for a snapshot of a bank B the preset doesn't have
     push {r4-r10, lr}
     mov r4, r1
@@ -1743,18 +1754,28 @@ snaps_usb_rename:                   @ (n 0..5, name, its bytes) -> 0, or 1 for a
     ldrb r0, [r7]
     cmp r0, r8
     bne 3f
-    mov r0, r9                      @ the live bank: as HX Edit renames, without D (the rename posts to the editor)
-    bl snaps_dsp_unlock
+    movs r0, #1                     @ the live bank, still under D: the stock rename with its post held back (QUIET), so no
+    ldr r3, =QUIET                  @ cross comes between the decision and the write, and nothing waits under D
+    blx r3
     ldr r0, =MANAGER
     mov r1, r5
     cbz r6, 1f
     mov r2, r4
     ldr r3, =SNAP_RENAME
-    blx r3
+    ldr r7, =RENAMED_EV
     b 2f
 1:  ldr r3, =SNAP_UNNAME
+    ldr r7, =UNNAMED_EV
+2:  blx r3
+    movs r0, #0
+    ldr r3, =QUIET
     blx r3
-2:  ldr r3, =UI_1
+    mov r0, r9
+    bl snaps_dsp_unlock
+    mov r0, r7                      @ the editor hears of it from outside D, as of a select
+    mov r1, r5
+    bl snaps_post
+    ldr r3, =UI_1
     blx r3
     ldr r3, =UI_2
     blx r3
@@ -1804,13 +1825,22 @@ snaps_usb_colour:                   @ (n 0..5, colour 0..11) -> 0, or 1 as snaps
     ldrb r0, [r7]
     cmp r0, r8
     bne 3f
-    mov r0, r6                      @ the live bank: as HX Edit sets it, without D (the setter posts to the editor)
-    bl snaps_dsp_unlock
+    movs r0, #1                     @ the live bank, still under D: the stock setter with its post held back (QUIET), as
+    ldr r3, =QUIET                  @ snaps_usb_rename
+    blx r3
     ldr r0, =MANAGER
     mov r1, r5
     mov r2, r4
     ldr r3, =SNAP_COLOUR
     blx r3
+    movs r0, #0
+    ldr r3, =QUIET
+    blx r3
+    mov r0, r6
+    bl snaps_dsp_unlock
+    ldr r0, =COLOUR_EV
+    mov r1, r5
+    bl snaps_post
     ldr r3, =UI_1                   @ the two calls HX Edit's command 0x62 makes after it
     blx r3
     ldr r3, =UI_3

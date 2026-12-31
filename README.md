@@ -8,13 +8,24 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Original-project-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Original project"></a>
 </p>
 
-**[Version 1.5](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.5)**, on HX Stomp firmware 3.80.0.
+**[Version 1.6](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.6)**, on HX Stomp firmware 3.80.0.
+
+## New in 1.6
+
+Defects corrected:
+
+- **FX Loop gate:** a Decay value outside its knob's range no longer leaves the gate stuck until the unit is restarted.
+- **I/O number:** a broken sample (not a number, or infinite) no longer keeps it from measuring again.
+- **Six snapshots:** a name or colour sent by an app stays on the snapshot asked for, even if the bank changes at that moment.
+- **Load number:** past 100% it says 100, not the last load it had measured.
+- **Bassist:** knob values outside their ranges are held to them. It now declares 6.9% of the DSP, as read on the unit, instead of 5.9%: there is 1% less room beside it.
+- **`tools/hx_ctl.py`:** "verified" now covers the whole preset, and a late reply is no longer taken for the next one.
 
 ## New in 1.5
 
 - **The whole Bassist fits beside either NAM.** With HXtra's original NAM, 1.4 left out the part that brings soft playing up.
 - **The Bassist takes less room in the firmware**, about 5,700 words instead of 6,100, so there is space for what comes next. Its sound and its DSP use are the same:
-  on the maker's HX Stomp, the five voices stayed within 1 dB of 1.4's level 95% of the time, and one Bassist still uses about 26% of the DSP.
+  on the maker's HX Stomp, the five voices stayed within 1 dB of 1.4's level 95% of the time, and with one Bassist alone the load meter still reads about 26%, about 19% of it the empty preset's.
 - The 1.5 build with every box ticked ran on the maker's HX Stomp from memory: 12 cold starts with NAM and the Bassist put in and taken out in the
   first minute, and every preset selected once over the twelve, with no error. It was then installed by HXpad with the cable in a tablet, and the
   presets, IRs and settings were the same before and after.
@@ -93,7 +104,7 @@ mostly the root of a chord. Fast strumming can make it miss notes.
 - **Voice** chooses among five characters: Precision, Jazz, Hofner, Acoustic and Moog.
 - It plays up to about the 3rd fret of the G string. Above that it is silent.
 - **Tone**, **Body** and **Range** shape it, and **Level** sets its volume.
-- It takes about 6% of the DSP, so there is room for an amp and effects beside it.
+- It takes about 7% of the DSP, so there is room for an amp and effects beside it.
 - **Soft playing** comes out nearly as loud as hard playing.
 - **A guitar that hums or hisses loudly:** hiss can bring up a note under very soft playing. Turn on the gate of the **Input** block and raise
   its threshold until the noise stops.
@@ -203,6 +214,12 @@ distribute. Please do not share the file you build, here or anywhere.
 
 Then install it with HXpad or Line 6 Updater. With HXpad it has been done over the network, once by cable from a Mac and once with the
 cable in an Android tablet, which is how this version went in; with a phone, not yet. To go back, install the official file the same way.
+
+> [!IMPORTANT]
+> **Before you go back to Line 6's firmware**, know what it does with presets made here:
+>
+> - A preset made with Real costs whose blocks declare more than 7500, the official firmware's limit, **opens empty** there.
+> - With six snapshots, the official firmware opens snapshots 1 to 3, and **drops 4 to 6 if it saves** the preset.
 
 ### Building it on a computer instead
 

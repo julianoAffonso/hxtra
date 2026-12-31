@@ -242,6 +242,30 @@ def peak(xs):
     return max(abs(u2f(f2u(x))) for x in xs)
 
 
+@pytest.mark.parametrize('bits', [0x7FC00000, 0xFFFFFFFF, 0x7F800000, 0xFF800000])
+@pytest.mark.parametrize('where, at', [('input', IN_L + 7), ('input', IN_R + 15), ('output', OUT + 0x100 + 2), ('output', OUT + 0x100 + 31)])
+def test_a_sample_that_is_not_finite_does_not_stay_in_the_k_filter(where, at, bits):
+    """One NaN or infinity: its window's sum is lost, and the windows after it measure as if it had never come."""
+    def run(bad):
+        s, syms = build(number=True)
+        got = []
+        for w in range(4):
+            for k in range(WIN):
+                if bad and w == 1 and k == 30:
+                    good = s.rd(at)
+                    s.wr(at, bits)
+                    block(s, syms)
+                    s.wr(at, good)
+                else:
+                    block(s, syms)
+            got.append(sums(s)[where == 'output'])
+        return got
+    clean, got = run(False), run(True)
+    assert got[0] == clean[0]
+    assert math.isfinite(got[2]) and got[2] == pytest.approx(clean[2], rel=0.02)
+    assert got[3] == pytest.approx(clean[3], rel=0.002)
+
+
 def test_a_window_is_sent_after_75_blocks(dsp):
     s, syms = dsp
     for _ in range(WIN - 1):
@@ -409,9 +433,9 @@ def test_frame_words_are_not_the_gr_meters():
 
 
 def test_size_and_cost():
-    assert pi.dsp_size() == (27, 186)
-    assert block3.cost(io.FLAG) == 3 * 93 + 3 * 9 == 306
-    assert block3.ENTRY2[io.FLAG] == 1316
+    assert pi.dsp_size() == (27, 188)
+    assert block3.cost(io.FLAG) == 3 * 94 + 3 * 9 == 309
+    assert block3.ENTRY2[io.FLAG] == 1328
 
 
 def test_the_data_loads_as_one_zero_fill(dsp):
@@ -551,14 +575,14 @@ def window_blocks(s, syms, n=WIN):
 
 def test_without_a_number_the_k_filter_does_not_run(dsp):
     """The default, and what the bars and a USB editor's peaks need: the peaks alone. The four kw calls and what calling them
-    takes are 1,311 of a block's instructions (counted here, not measured on a unit: about 0.9% of a block's 150,000 cycles)."""
+    takes are 1,319 of a block's instructions (counted here, not measured on a unit: about 0.9% of a block's 150,000 cycles)."""
     s, syms = dsp
     off = window_blocks(s, syms, WIN - 1)
     assert window_blocks(s, syms, 1) and sent(s) == window(1, peak(X_L + X_R), 0.6) and sums(s) == (0.0, 0.0)
     assert not any(s.rd(syms['IO_K'] + k) for k in range(20)), 'no filter state moved'
     s2, syms2 = build(number=True)
     on = window_blocks(s2, syms2, WIN - 1)
-    assert on - off == 1311
+    assert on - off == 1319
     assert sums(s2) == (0.0, 0.0) and window_blocks(s2, syms2, 1) and sums(s2)[0] > 0 and sums(s2)[1] > 0
 
 

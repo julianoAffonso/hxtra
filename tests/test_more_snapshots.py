@@ -3122,11 +3122,12 @@ def literal_users(code, sym, word):
 
 def test_the_module_selects_changes_the_count_and_posts_from_their_own_routines_only(m4emu):
     """The module's code itself: select is called only from snaps_stock (the selects that hold no D of the module) and
-    snaps_quiet; stock's count only from snaps_quiet; the post of 0x2102 only from snaps_dsp_unlock_post. A new call of select
+    snaps_quiet; stock's count only from snaps_quiet and the editor command's two
+    writes of the live bank; the post of 0x2102 only from snaps_dsp_unlock_post. A new call of select
     under D would have to go through snaps_quiet to be quiet."""
     code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     assert literal_users(code, sym, ms.SELECT | 1) == {'snaps_stock', 'snaps_quiet'}
-    assert literal_users(code, sym, QUIET | 1) == {'snaps_quiet'}
+    assert literal_users(code, sym, QUIET | 1) == {'snaps_quiet', 'snaps_usb_rename', 'snaps_usb_colour'}    # both under D
     assert literal_users(code, sym, SELECTED_POST | 1) == {'snaps_dsp_unlock_post'}
     assert literal_users(code, sym, LED_REFRESH | 1) == {'snaps_tick'}
 
@@ -4476,19 +4477,23 @@ def usb(mgr, params, seq=0x1234):
         def rename(m):
             i, text = m.reg('r1'), bstr(m.read(m.reg('r2'), 16))
             mgr.renames.append(('rename', m.reg('r0'), i, text))
+            assert mgr.d_depth and m.u32(COUNT), 'under D, its post held back'
             m.write(record(i) + NAMED, b'\1')
             m.write(record(i) + NAME, text[:10].ljust(10, b'\0'))
 
         def unname(m):
             mgr.renames.append(('unname', m.reg('r0'), m.reg('r1')))
+            assert mgr.d_depth and m.u32(COUNT), 'under D, its post held back'
             m.write(record(m.reg('r1')) + NAMED, b'\0')
 
         def colour(m):
             i, c = m.reg('r1'), m.reg('r2')
             mgr.renames.append(('colour', m.reg('r0'), i, c, mgr.depth))
+            assert mgr.d_depth and m.u32(COUNT), 'under D, its post held back'
             m.write(record(i) + COLOUR, bytes([c]))
 
         m.stub(USB_REPLY, reply)
+        m.stub(EVENT_POST, lambda m: None)
         m.stub(SNAP_COLOUR, colour)
         m.stub(SNAP_RENAME, rename)
         m.stub(SNAP_UNNAME, unname)
@@ -4561,6 +4566,40 @@ def test_usb_rename_in_the_live_bank_is_the_stock_rename(mgr):
     assert mgr.renames[0] == ('unname', MGR, 2) and rep[3][2] == b''
 
 
+# The editor's events of the live bank's writes, as the stock calls post them (their data: the index first)
+@pytest.mark.parametrize('params, event, field, value', [
+    ({0x5c: 1, 0x6d: 'Bridge'}, 0x44114, NAME, b'Bridge'),
+    ({0x5c: 1, 0x6d: ''}, 0x4411B, NAMED, b'\0'),
+    ({0x5c: 1, 0x5d: 9}, 0x44119, COLOUR, b'\x09')])
+def test_usb_write_in_the_live_bank_stays_there_when_the_bank_changes_as_d_is_let_go(mgr, params, event, field, value):
+    """Another task may cross as soon as the command lets D go: the write is in the bank asked for, the other is untouched, and
+    the editor still hears of it once, from outside D."""
+    import msgpack
+    plain(mgr)
+    for n in (3, 0):                                         # bank B made, bank A live again
+        usb(mgr, msgpack.packb({0x5c: n}))
+    named(mgr, 1, b'Verse')
+    m, data = mgr.m, mgr.at + mgr.sym['snaps_data']
+    shadow = mgr.at + mgr.sym['snaps_temp'] + REC
+    other = bytes(m.read(shadow, 3 * REC))
+    events, crossed = [], []
+
+    def unlock(m):                                           # after the lock's own hook on this address
+        if not mgr.d_depth and not crossed:                  # the cross: the banks change places
+            a, b = bytes(m.read(record(0), 3 * REC)), bytes(m.read(shadow, 3 * REC))
+            m.write(record(0), b), m.write(shadow, a), m.write(data, b'\1')
+            crossed.append(True)
+
+    m.stub(DSP_UNLOCK, unlock)
+    m.stub(EVENT_POST, lambda m: events.append((m.reg('r0'), m.read(m.reg('r1'), 1), mgr.d_depth, m.u32(COUNT))))
+    r0, rep = usb(mgr, msgpack.packb(params, use_bin_type=False))
+    assert r0 == 0 and crossed
+    at = shadow + REC + field                                # snapshot 2 of bank A, which waits now
+    assert bytes(m.read(at, len(value))) == value
+    assert bytes(m.read(record(0), 3 * REC)) == other, "bank B's records untouched"
+    assert events == [(event, b'\1', 0, 0)], 'one event, outside D, with the count back down'
+
+
 def test_usb_rename_in_the_other_bank_writes_the_shadow(mgr):
     plain(mgr)
     import msgpack
@@ -4622,7 +4661,7 @@ def test_usb_colour_in_the_live_bank_is_the_stock_setter(mgr, n):
     mgr.m.write(mgr.at + mgr.sym['snaps_data'] + LEDS, b'\0')
     r0, rep = usb(mgr, pack({0x5d: 7, 0x5c: n}))
     assert r0 == 0 and rep[4][n] == 7 and mgr.rec(n)[COLOUR] == 7
-    assert mgr.renames[0] == ('colour', MGR, n, 7, 0), 'D let go: the setter posts to the editor'
+    assert mgr.renames[0] == ('colour', MGR, n, 7, 0), 'the stock setter, without the manager\'s lock'
     assert [e[1] for e in mgr.renames[1:]] == [UI_CALLS[0], UI_CALLS[2]], "then as HX Edit's command 0x62"
     assert mgr.selects == [] and mgr.cur() == 1 and mgr.depth == 0, 'selects nothing'
     data = mgr.at + mgr.sym['snaps_data']
@@ -4743,6 +4782,23 @@ def test_usb_colours_stock_fill_of_an_unused_snapshot_keeps_its_colour(m4emu):
         m.write(to + COLOUR, b'\x03')
         m.call(RECORD_COPY, MGR, to, source, with_name)
         assert m.read(to + COLOUR, 1) == bytes([colour])
+
+
+@pytest.mark.firmware
+def test_usb_stock_rename_and_unname_post_their_events_with_the_index(m4emu):
+    """What the command posts in their place, run as a black box: one event each, the index its data's first byte."""
+    read = reader(stock_e0())
+    for va, event in ((SNAP_RENAME, 0x44114), (SNAP_UNNAME, 0x4411B)):
+        m = m4emu.M4(read(va, 0x80), va)
+        posted = []
+        m.stub(EVENT_POST, lambda m: posted.append((m.reg('r0'), m.read(m.reg('r1'), 1))))
+        for fn in (STRNCPY, 0x28daad94, 0x28daaf6c, 0x28daade8):     # the string calls they make
+            m.stub(fn, lambda m: None)
+        for i in range(3):
+            m.write(MGR, b'\0' * (RECS + 3 * REC))
+            m.write(REQ_BYTES, b'Bridge\0')
+            m.call(va, MGR, i, REQ_BYTES)
+        assert posted == [(event, bytes([i])) for i in range(3)]
 
 
 def test_usb_bad_requests_get_the_error_reply(mgr):

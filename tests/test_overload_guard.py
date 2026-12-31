@@ -359,8 +359,20 @@ def test_load_meter_keeps_a_long_payloads_words_and_waits_for_the_link(image, mo
 def test_load_meter_still_drops_blocks(image, monkeypatch):
     monkeypatch.setenv('HX_LOAD_METER', '1')
     s, syms = wait(image, -500_000, idle=3.0, left=1)
-    assert s.pc == SLEEP and s.rd(syms['AY_N']) == 1 and load_words(s) == [LTAG | 3] * 2
+    assert s.pc == SLEEP and s.rd(syms['AY_N']) == 1 and load_words(s) == [LTAG | 0] * 2
     assert s.rd(F0 + po.WORD) == TAG | 1
+
+
+@pytest.mark.parametrize('bucket', [0, -1, -LATCH - 1, -DEBT])
+def test_load_meter_says_100_while_the_bucket_is_spent(image, monkeypatch, bucket):
+    """Past 100% the idle task does not run and the load word keeps what it last said, so a new reading of it would be an old
+    load: with the bucket at 0 or less (the tasks under the audio task are owed time) the idle share sent is 0."""
+    monkeypatch.setenv('HX_LOAD_METER', '1')
+    s, _ = wait(image, bucket, idle=38.0, left=1)
+    assert load_words(s) == [LTAG | 0] * 2
+    assert s.rd(IDLE) == struct.unpack('<I', struct.pack('<f', 38.0))[0], "the stock word is only read"
+    s, _ = wait(image, 1, idle=38.0, left=1)
+    assert load_words(s) == [LTAG | 38] * 2, 'anything left in it: the word as it is'
 
 
 def test_one_routine_writes_both_words(image, monkeypatch):
@@ -370,7 +382,7 @@ def test_one_routine_writes_both_words(image, monkeypatch):
     src = po.asm_src(DM_AT, PM_AT)
     assert src.count('CALL ay_put;') == 2 and 'ay_load' not in src and src.count('DM(M4, I4) = R0;') == 1
     s, _ = wait(image, -500_000, idle=3.0, left=1, lengths=(LWORD - 1, 10))
-    assert load_words(s) == [0, LTAG | 3] and [s.rd(F0 + k * STEP + po.WORD) for k in range(2)] == [TAG | 1, TAG | 1]
+    assert load_words(s) == [0, LTAG | 0] and [s.rd(F0 + k * STEP + po.WORD) for k in range(2)] == [TAG | 1, TAG | 1]
     s, _ = wait(image, -500_000, idle=3.0, left=1, lengths=(po.WORD - 1, po.WORD - 2))
     assert load_words(s) == [0, 0] and [s.rd(F0 + k * STEP + po.WORD) for k in range(2)] == [0, TAG | 1]
     assert all(not m & IRPTEN for a, _, m in s.log if F0 <= a < F0 + 2 * STEP)
@@ -378,19 +390,19 @@ def test_one_routine_writes_both_words(image, monkeypatch):
 
 def test_a_block_that_runs_takes_few_instructions(image, monkeypatch):
     """overload_guard.asm's own instructions in a block that runs, the bucket full (counted in ssim, not measured on a unit): 35
-    without the load meter, 39 with it in the 63 blocks of 64 that write nothing, 77 in the one that does."""
+    without the load meter, 39 with it in the 63 blocks of 64 that write nothing, 80 in the one that does."""
     monkeypatch.delenv('HX_LOAD_METER', raising=False)
     assert wait(image, 1_280_000)[0].own == 35
     monkeypatch.setenv('HX_LOAD_METER', '1')
     assert wait(image, 1_280_000, idle=61.0, left=5)[0].own == 39
-    assert wait(image, 1_280_000, idle=61.0, left=1)[0].own == 77
+    assert wait(image, 1_280_000, idle=61.0, left=1)[0].own == 80
 
 
 def test_load_meter_is_left_out_without_its_flag(monkeypatch):
     monkeypatch.delenv('HX_LOAD_METER', raising=False)
     assert po.dsp_size() == (6, 86) and 'AY_C' not in po.assembled(DM_AT, PM_AT)[1]
     monkeypatch.setenv('HX_LOAD_METER', '1')
-    assert po.dsp_size() == (8, 105)
+    assert po.dsp_size() == (8, 108)
 
 
 def test_patch_puts_the_code_where_block3_places_it_and_calls_it(monkeypatch):

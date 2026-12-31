@@ -8,13 +8,24 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
-**[Versão 1.5](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.5)**, sobre o firmware 3.80.0 da HX Stomp.
+**[Versão 1.6](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.6)**, sobre o firmware 3.80.0 da HX Stomp.
+
+## Novidades da 1.6
+
+Defeitos corrigidos:
+
+- **Gate do FX Loop:** um valor de Decay fora da faixa do botão não deixa mais o gate preso até religar o aparelho.
+- **Número de I/O:** uma amostra estragada (que não é número, ou infinita) não o impede mais de voltar a medir.
+- **Seis snapshots:** o nome ou a cor enviados por um app ficam no snapshot pedido, mesmo que o banco mude naquele instante.
+- **Número da carga:** acima de 100% ele diz 100, e não a última carga que tinha medido.
+- **Bassist:** valores de botão fora da faixa ficam no limite dela. Ele agora declara 6,9% do DSP, como lido no aparelho, em vez de 5,9%: sobra 1% a menos ao lado dele.
+- **`tools/hx_ctl.py`:** o "verified" agora confere o preset inteiro, e uma resposta atrasada não é mais tomada pela seguinte.
 
 ## Novidades da 1.5
 
 - **O Bassist completo cabe junto com qualquer um dos dois NAMs.** Com o NAM original do HXtra, a 1.4 deixava de fora a parte que traz para cima quem toca fraco.
 - **O Bassist ocupa menos espaço no firmware**, cerca de 5.700 palavras em vez de 6.100, e sobra lugar para o que vier. O som e o uso de DSP são os mesmos: na
-  HX Stomp do autor, as cinco vozes ficaram a até 1 dB do volume da 1.4 em 95% do tempo, e um Bassist continua usando cerca de 26% do DSP.
+  HX Stomp do autor, as cinco vozes ficaram a até 1 dB do volume da 1.4 em 95% do tempo, e, com um Bassist sozinho, o medidor de carga continua marcando cerca de 26%, dos quais uns 19% são do preset vazio.
 - A montagem da 1.5 com tudo marcado rodou na HX Stomp do autor, da memória: 12 partidas a frio, pondo e tirando o NAM e o Bassist no primeiro
   minuto, e cada preset selecionado uma vez ao longo das doze, sem nenhum erro. Depois foi instalada pelo HXpad, com o cabo num tablet, e os
   presets, IRs e ajustes ficaram iguais antes e depois.
@@ -95,7 +106,7 @@ num acorde, quase sempre a tônica. Batida rápida pode fazê-lo perder notas.
 - **Voice** escolhe entre cinco timbres: Precision, Jazz, Hofner, Acoustic e Moog.
 - Ele toca até mais ou menos a 3ª casa da corda sol. Acima disso, fica em silêncio.
 - **Tone**, **Body** e **Range** moldam o som, e **Level** acerta o volume.
-- Ele usa cerca de 6% do DSP, então sobra espaço para um amplificador e efeitos ao lado.
+- Ele usa cerca de 7% do DSP, então sobra espaço para um amplificador e efeitos ao lado.
 - **Quem toca fraco** sai quase no mesmo volume de quem toca forte.
 - **Guitarra que zumbe ou chia muito:** o chiado pode fazer surgir uma nota quando se toca muito fraco. Ligue o gate do bloco **Input** e suba o
   limiar (threshold) até o ruído parar.
@@ -205,6 +216,12 @@ favor, não compartilhe o arquivo que você montar, aqui nem em outro lugar.
 
 Depois instale pelo HXpad ou pelo Line 6 Updater. Pelo HXpad isso já foi feito pela rede, uma vez por cabo num Mac e uma vez com o cabo
 num tablet Android, que foi como esta versão entrou; num celular, ainda não. Para voltar, instale o arquivo oficial do mesmo jeito.
+
+> [!IMPORTANT]
+> **Antes de voltar para o firmware da Line 6**, saiba o que ele faz com os presets feitos aqui:
+>
+> - Um preset feito com os custos reais, cujos blocos declaram mais de 7500, o limite do firmware oficial, **abre vazio** nele.
+> - Com seis snapshots, o firmware oficial abre os snapshots 1 a 3 e **apaga os de 4 a 6 se salvar** o preset.
 
 ### Montar no computador
 

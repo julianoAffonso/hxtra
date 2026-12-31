@@ -267,7 +267,7 @@ vbody = exp2(bd[2] * 0.166096405)
 'two peaking filters: 95 Hz and 350 Hz (R. Bristow-Johnson)'
 for k in range(2):
     a_ = exp2(bd[k] * 0.0830482024); b_ = PAL[k] / a_; a_ = PAL[k] * a_; d_ = 1.0 / (1.0 + b_); pb0[k] = (1.0 + a_) * d_; pa1[k] = PC2[k] * d_; pb2[k] = (1.0 - a_) * d_; pa2[k] = (1.0 - b_) * d_
-top_ = 99.0 if region >= 9.99 else 12.5 + 1.3 * region
+top_ = 99.0 if kregion >= 9.99 else 12.5 + 1.3 * kregion
 'the tone low-pass, second order'
 w_ = fc * exp2((ktone - 5.0) * 0.2) * 0.000130899694; x_ = w_ * w_; b_ = w_ * (1.0 - x_ * (0.166666667 - x_ * (0.00833333333 - x_ * 0.000198412698))); a_ = 1.0 - x_ * (0.5 - x_ * (0.0416666667 - x_ * (0.00138888889 - x_ * 0.0000248015873)))
 al = b_ * 0.707106781; d_ = 1.0 / (1.0 + al); oc[8] = (al - 1.0) * d_; oc[9] = 2.0 * a_ * d_; oc[10] = 1.0; oc[11] = 2.0; vbody = vbody * (1.0 - a_) * 0.5 * d_ * GLP; c_ = (1.0 - a_) * d_
@@ -298,14 +298,26 @@ for k in range(10):
 """
 BEGIN = "if init == 0:\n" + "".join(f"    {n} = {v}\n" for n, v in INITV.items()) + """    t = nw = 10.0; top = dbtop = hpk = -99.0; hy = 1.0; cr = 1.0; er = 1.0; kvoice = ivoice; ktone = tone; kbody = body
     for k in range(8): oc[k] = LPC[k]
+    if ktone - ktone != 0.0: ktone = 5.0
+    if kbody - kbody != 0.0: kbody = 5.0
     ktone = min(max(ktone, 0.0), 10.0); kbody = min(max(kbody, 0.0), 10.0)
-lvl = exp2(level * 0.166096405)
+'the float knobs, held to their ranges; a NaN or an infinity, which min and max would hand on, is the default'
+a_ = level
+if a_ - a_ != 0.0: a_ = 0.0
+lvl = exp2(min(max(a_, -60.0), 12.0) * 0.166096405)
+x_ = tone
+if x_ - x_ != 0.0: x_ = 5.0
+y_ = body
+if y_ - y_ != 0.0: y_ = 5.0
+d_ = region
+if d_ - d_ != 0.0: d_ = 10.0
+d_ = min(max(d_, 0.0), 10.0)
 'Tone and Body go to where they are set at 0.2 a millisecond; another voice comes in when this one has faded out: thrown at once, all three click'
-x_ = min(max(min(max(tone, 0.0), 10.0), ktone - SLEW), ktone + SLEW); y_ = min(max(min(max(body, 0.0), 10.0), kbody - SLEW), kbody + SLEW)
+x_ = min(max(min(max(x_, 0.0), 10.0), ktone - SLEW), ktone + SLEW); y_ = min(max(min(max(y_, 0.0), 10.0), kbody - SLEW), kbody + SLEW)
 if kvoice != ivoice:
     if gl > 0.004 * lvl: lvl = 0.0
     else: kvoice = ivoice; init = 0
-if init == 0 or x_ != ktone or y_ != kbody or kregion != region: init = 1; ktone = x_; kbody = y_; kregion = region; knobs()
+if init == 0 or x_ != ktone or y_ != kbody or kregion != d_: init = 1; ktone = x_; kbody = y_; kregion = d_; knobs()
 """
 c_ = np.linspace(0, 1, 400); lg = np.polyfit(c_, (np.log2(1 + c_) / np.where(c_ == 0, 1, c_) + (c_ == 0) / np.log(2)), 6)[::-1]; e_ = np.linspace(-.5, .5, 400); ep = np.polyfit(e_, 2 ** e_, 5)[::-1]
 P = lambda v: g.pool.at(tosharc.bits(v))

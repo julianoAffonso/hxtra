@@ -202,11 +202,13 @@ kw:                                     // I4 16 samples, left past them; I5 a c
       F7 = F5 + F1;
       F0 = F0 * F0;
 k_loop: F14 = F14 + F0;
+    DM(4, I5) = F14;
+    F1 = F14 - F14;                     // 0 while the sum is finite
+    IF NE RTS;                          // a NaN or an infinity came: the state from before its block stays, for the next window
     DM(0, I5) = F2;
     DM(1, I5) = F3;
     DM(2, I5) = F6;
     DM(3, I5) = F7;
-    DM(4, I5) = F14;
     RTS;
 
 CTRL_80:                                // (pid R4, the value at R8, the gain's state R12): a C function, scratch R0-R2 R4 R8 R12 I4
