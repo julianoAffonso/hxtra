@@ -25,7 +25,7 @@ ORDER = 10                          # before dsp_meter, which shows the budget
 
 # The fixed part, what a preset takes beside its blocks, in hundredths of a per cent: BASE = EMPTY + SPREAD (+ FIXED).
 # To measure it again on a unit (docs/research/features/real-costs.md, "Measuring the fixed part again"): run the build, load a
-# preset with no block, read the load (editor command 0x36, key 2, while key 6 counts) and put it in EMPTY, or build with
+# preset with no block and I/O Number on, read the load (editor command 0x36, key 2, while key 6 counts) and put it in EMPTY, or build with
 # HX_REAL_EMPTY=<hundredths> to try a number without editing this file. A lower fixed part is room for blocks: 100 is 1%.
 # EMPTY, on HXtra + HXpad 1.6 on an HX Stomp (2027-01-01, command 0x36, whole per cents), a preset with no block: 19 with I/O
 # Number Off (I/O Meters Off or Home alike), 20 with I/O Number Live or Max 10s. It is a setting a person turns on at any time
