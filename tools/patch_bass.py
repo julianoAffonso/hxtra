@@ -29,7 +29,14 @@ import patch_comp
 
 NAME, DISPLAY = 'HD2_PitchBassistMono', 'Bassist'
 PRESET_ID = 383
-DSP_COST = 690                          # 6.9%: the heaviest read on the unit (2026-12-31, the load meter, a recorded take into USB 5/6: 19.0% empty, 25.6 to 25.9% with it)
+# What the Bassist declares, in hundredths of a per cent. Read on HXtra + HXpad 1.6 on an HX Stomp (2027-01-01, command 0x36,
+# whole per cents, I/O Number Off, a guitar take playing): a preset with no block 19.00; the Bassist, mono, in all five voices
+# with Body 5 and Moog with Body 10, knobs still, 25.83 (6.8 over); Tone moving all the time while it played, 27 (8 over,
+# measured on Precision). Nothing playing: 25 still, 26 with Tone moving.
+DSP_COST = 800
+# Without real costs the stock check has one limit, 9000, for a block added and for a preset that loads: a preset saved near it
+# would open with no blocks were the Bassist counted higher. That build declares what 1.6 did.
+DSP_COST_STOCK_CHECK = 690
 CLONE, CATEGORY, HOST = 'L6SPB_PolyPitch', 8, 'HD2_VolPanVolMono'
 INSTANCE = {'dm_words': 544, 'pm_words': 0x0d, 'sdram_words': 0}
 REGISTRY = (0x611e90, 0, 0x611ef4, 0x611ddd)            # as tools/patch_hold_sustain.py's
@@ -42,6 +49,11 @@ PARAMS = ((1, 'Voice', 5, 2, 0, 4, 0, [('displayType', 'list')] + [(str(i), v) f
           (5, 'Level', 9, 3, -60.0, 12.0, 0.0, [('displayType', 'db')]),
           (6, 'On', 10, 1, 0, 0, 1, [('false', 'Off'), ('true', 'On'), ('followEnable', 'true')]))
 SHOWN = 5
+
+
+def declared(env=os.environ):
+    """The Bassist's cost in the build env describes: src/m4/real_costs.s lets a preset that loads count over the limit."""
+    return DSP_COST if env.get('HX_REAL_COSTS') else DSP_COST_STOCK_CHECK
 
 
 def params():
@@ -86,7 +98,7 @@ def add_bass(data, log=print, home=True):
     assert not kit.pmap_slots_without_param(new_e4, blob, m['params'])
     if home:
         new_e3, _ = patch_comp.e3_add_strings(new_e3, [], home=True)
-    new_e0, pid, cost, _ = kit.add_model_entry0(e0, src['words'][2], m['words'][2], DISPLAY, preset_id=PRESET_ID, dsp_cost=DSP_COST,
+    new_e0, pid, cost, _ = kit.add_model_entry0(e0, src['words'][2], m['words'][2], DISPLAY, preset_id=PRESET_ID, dsp_cost=declared(),
                                                 n_params=len(ps), shown=SHOWN, follow_enable=True, fx=True)
     log(f"[+] {NAME} = model {model_id}, blob {blob}, composite {comp:#x}, primitive {prim[0]:#x}, preset ID {pid}, cost {cost}; Entry 3 {len(new_e3):#x} bytes")
     e = l6ia.parse(data)[2]
