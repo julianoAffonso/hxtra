@@ -327,7 +327,7 @@ ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
 def owners_table(stdout, hxf):
     """The owner's build prices its models as meant: NAM A2 Lite, on Xenomorph Fuzz Mono's preset ID 555, keeps the cost
     build.py gives it; every other measured model costs its measured load; the FX Loop gate's and Gate Sidechain's models
-    cost their measured load plus the gate's or the sidechain's addition; the limit is 9500 over a fixed part of 1900."""
+    cost their measured load plus the gate's or the sidechain's addition; the limit is 9500 over a fixed part of 2100."""
     import csv
     import re
     import struct
@@ -346,9 +346,9 @@ def owners_table(stdout, hxf):
     e0 = pa.get_entry_swapped(pa.load_l6ia_from_any(str(hxf))[0], 0)
     stock, new, read = table(stock_e0()), table(e0), reader(e0)
     assert "the audio task's wait: src/sharc/overload_guard.asm" in stdout
-    assert '[+] real costs: fixed part 1900, limit 9500, 732 models at their measured cost' in stdout
+    assert '[+] real costs: fixed part 2100, limit 9500, 732 models at their measured cost' in stdout
     assert read(rc.LIMIT_AT, 4) != rc.LIMIT_CHECK[:4] and rc.LIMIT == 9500, 'src/m4/real_costs.s is the check'
-    assert read(rc.BASE_AT[0], 4) == rc.movw(3, 1900) and read(rc.BASE_AT[1], 4) == rc.addw(3, 3, 1900)
+    assert read(rc.BASE_AT[0], 4) == rc.movw(3, 2100) and read(rc.BASE_AT[1], 4) == rc.addw(3, 3, 2100)
     assert stock[555] == 1000 and new[555] == 2275, 'NAM A2 Lite, not Xenomorph Fuzz Mono at its measure'
     want = rc.loads()
     base = {pid: want[pid][1] if pid in want else cost for pid, cost in stock.items() if pid != 555}
