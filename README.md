@@ -21,7 +21,8 @@ which could pass the limit by a little.
   until there is room; moving a block, changing it for a lighter one and saving work as before.
 - Without Real costs nothing changes.
 
-1.7 was checked on a computer. It has not been run on a unit yet.
+The maker's own build of 1.7, with three snapshots, ran on the maker's HX Stomp from memory: the 126 presets opened with all their blocks,
+and 12 cold starts went well. The other combinations were built and checked on a computer only.
 
 ## New in 1.6
 
@@ -83,8 +84,8 @@ HXtra was created by [wisemandenny](https://github.com/wisemandenny/hxtra) and i
 with it, with this version and with Line 6's own firmware. On Windows and Linux, HXpad has not been tried with a unit yet.
 
 > [!WARNING]
-> Installing firmware always carries a risk, and the unit may stop working. Earlier versions were tried on one HX Stomp, its
-> maker's; 1.7 has not been run on one yet. It is not for the HX Stomp XL. Make a backup first. **You use it at your own risk.**
+> Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp, its
+> maker's. It is not for the HX Stomp XL. Make a backup first. **You use it at your own risk.**
 >
 > This project is not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group.
 

@@ -21,7 +21,8 @@ cheio, que podia passar um pouco do limite.
   pesado até haver espaço; mover um bloco, trocá-lo por um mais leve e salvar funcionam como antes.
 - Sem os Custos reais nada muda.
 
-A 1.7 foi conferida no computador. Ainda não rodou num aparelho.
+A 1.7 montada para o autor, com três snapshots, rodou na HX Stomp dele, na memória: os 126 presets abriram com todos os blocos,
+e 12 partidas do zero deram certo. As outras combinações foram montadas e conferidas só no computador.
 
 ## Novidades da 1.6
 
@@ -85,8 +86,8 @@ O HXtra foi criado por [wisemandenny](https://github.com/wisemandenny/hxtra) e c
 funciona com ele, com esta versão e com o firmware da própria Line 6. No Windows e no Linux, o HXpad ainda não foi testado com um aparelho.
 
 > [!WARNING]
-> Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. As versões anteriores foram testadas em uma única HX Stomp, a do
-> autor; a 1.7 ainda não rodou em nenhuma. Ela não serve para a HX Stomp XL. Faça um backup antes. **O uso é por sua conta e risco.**
+> Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp, a do
+> autor. Ela não serve para a HX Stomp XL. Faça um backup antes. **O uso é por sua conta e risco.**
 >
 > Este projeto não é afiliado, endossado nem mantido pela Line 6 ou pela Yamaha Guitar Group.
 
