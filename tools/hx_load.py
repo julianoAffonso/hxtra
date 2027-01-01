@@ -2,7 +2,7 @@
 """hx_load.py [SECONDS] - the DSP's measured load from a build with HX_EDITOR_EXTRAS=1, HX_DSP_METER=1, HX_LOAD_METER=1 and
 HX_OVERLOAD_GUARD=1: editor command 0x36's reply (src/m4/editor_extras.s) polled ten times a second for SECONDS (default 10),
 and the mean of the polls whose reading was a new one (key 6 moved;
-past 100% load the reading is 100). With a preset that has no block loaded, the mean is
+past 100% load the reading is 100). With a preset that has no block loaded, and I/O Number on, the mean is
 tools/features/real_costs.py's EMPTY: the line it prints ends with the HX_REAL_EMPTY to build with. HX Edit must be closed.
 Importable: sample(ctl, seconds) -> the loads of the fresh polls, in per cent."""
 import os

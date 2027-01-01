@@ -8,7 +8,21 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
-**[Versão 1.6](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.6)**, sobre o firmware 3.80.0 da HX Stomp.
+**[Versão 1.7](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.7)**, sobre o firmware 3.80.0 da HX Stomp.
+
+## Novidades da 1.7
+
+A conta do DSP, corrigida pelo que a HXtra + HXpad 1.6 marcou numa HX Stomp. Vale para os Custos reais, e pesa num preset muito
+cheio, que podia passar um pouco do limite.
+
+- **O preset vazio conta 20% do DSP** em vez de 18%: marcou 19%, e 20% com o número de I/O ligado. Sobra 2% a menos para blocos.
+- **O Bassist conta 8%** em vez de 6,9%: é o que marcou com o botão Tone girando (cerca de 7% com os botões parados).
+- **Os presets já salvos abrem como antes, com todos os blocos.** O que agora conta acima do limite não recebe bloco novo nem mais
+  pesado até haver espaço; mover um bloco, trocá-lo por um mais leve e salvar funcionam como antes.
+- Sem os Custos reais nada muda.
+
+A 1.7 montada para o autor, com três snapshots, rodou na HX Stomp dele, na memória: os 126 presets abriram com todos os blocos,
+e 12 partidas do zero deram certo. As outras combinações foram montadas e conferidas só no computador.
 
 ## Novidades da 1.6
 

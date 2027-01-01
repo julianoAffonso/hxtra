@@ -8,7 +8,21 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Original-project-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Original project"></a>
 </p>
 
-**[Version 1.6](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.6)**, on HX Stomp firmware 3.80.0.
+**[Version 1.7](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.7)**, on HX Stomp firmware 3.80.0.
+
+## New in 1.7
+
+The DSP count, corrected by what HXtra + HXpad 1.6 read on an HX Stomp. It matters with Real costs, and most in a very full preset,
+which could pass the limit by a little.
+
+- **An empty preset counts as 20% of the DSP** instead of 18%: it read 19%, and 20% with the I/O number on. There is 2% less room for blocks.
+- **The Bassist counts as 8%** instead of 6.9%: that is what it read while its Tone knob moved (about 7% with the knobs still).
+- **Your stored presets open as before, with all their blocks.** One that now counts over the limit takes no new or heavier block
+  until there is room; moving a block, changing it for a lighter one and saving work as before.
+- Without Real costs nothing changes.
+
+The maker's own build of 1.7, with three snapshots, ran on the maker's HX Stomp from memory: the 126 presets opened with all their blocks,
+and 12 cold starts went well. The other combinations were built and checked on a computer only.
 
 ## New in 1.6
 

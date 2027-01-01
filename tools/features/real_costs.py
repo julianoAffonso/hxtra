@@ -3,7 +3,7 @@ for build.py; HX Stomp only; never on the web page.
 
 The M4 admits a block while the preset's total, a fixed part plus each block's Static Model Table cost, stays within a limit
 (docs/research/m4/dsp-cost.md): stock 1500 + costs <= 9000, in hundredths of a per cent. Measured on a unit, the empty preset
-takes 18% (19% of what a full preset takes is not its blocks) and many models more or less than they declare, so a preset the stock sum admits at 90% runs anywhere from 80% to
+takes 18 to 20% by the build and its settings (EMPTY below) and many models more or less than they declare, so a preset the stock sum admits at 90% runs anywhere from 80% to
 past 100% (docs/research/features/real-costs.md). Here each measured model's cost becomes the heavier of its measures (tools/model_costs.csv,
 rule(); only while its row still holds the stock
 cost the measure names, so a model another step put on a stock preset ID keeps its own; the DSP steps that add to a row run
@@ -25,14 +25,19 @@ ORDER = 10                          # before dsp_meter, which shows the budget
 
 # The fixed part, what a preset takes beside its blocks, in hundredths of a per cent: BASE = EMPTY + SPREAD (+ FIXED).
 # To measure it again on a unit (docs/research/features/real-costs.md, "Measuring the fixed part again"): run the build, load a
-# preset with no block, read the load (editor command 0x36, key 2, while key 6 counts) and put it in EMPTY, or build with
+# preset with no block and I/O Number on, read the load (editor command 0x36, key 2, while key 6 counts) and put it in EMPTY, or build with
 # HX_REAL_EMPTY=<hundredths> to try a number without editing this file. A lower fixed part is room for blocks: 100 is 1%.
-EMPTY = 1800                        # the empty preset's real load, measured on a build with none of FIXED's features
+# EMPTY, on HXtra + HXpad 1.6 on an HX Stomp (2027-01-01, command 0x36, whole per cents), a preset with no block: 19 with I/O
+# Number Off (I/O Meters Off or Home alike), 20 with I/O Number Live or Max 10s. It is a setting a person turns on at any time
+# and the unit refuses a block only as it is added, so the heavier reading is counted. 1800 was read on a build without the I/O
+# meters, which every build of this fork has (fork/run_build.py).
+EMPTY = 2000                        # the empty preset's real load, the I/O meters in the build and I/O Number on
 SPREAD = 100                        # how far full presets read over EMPTY + their blocks' measures (the note: 0.2 under to 1.7 over)
 # What a feature adds to every preset's load, whatever its settings and blocks: feature -> hundredths. Added to EMPTY when the
 # build has the feature. The I/O meters run in every block once built: with I/O Number Off they take the peaks and three cheap
 # wrappers, counted under 0.3%, so 0 until measured: the empty preset's load (command 0x36) with HX_IO_METER=1 less without it
-# goes here. HX_REAL_EMPTY, measured on the very build, takes the place of EMPTY and of these.
+# goes here. HX_REAL_EMPTY, measured on the very build, takes the place of EMPTY and of these. EMPTY holds this fork's meters
+# already: a difference measured for them comes off EMPTY as it goes here. It was not measured with and without the feature.
 FIXED = {'io_meter': 0}
 BASE, LIMIT = EMPTY + SPREAD, 9500  # the fixed part with no FIXED feature, and the most a preset's real load may be
 EMPTY_VAR = 'HX_REAL_EMPTY'

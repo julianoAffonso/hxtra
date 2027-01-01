@@ -69,10 +69,11 @@ def build(root, stock, out, work, without=(), nam='ours', six=False, say=lambda 
     environment(without, nam, six)
     os.chdir(root)
     sys.path.insert(0, os.path.join(root, 'tools', 'sharc'))         # what HXtra's kernel imports
-    real, was = subprocess.run, sys.argv
+    real, was, swapped = subprocess.run, sys.argv, []
     def instead(args, **more):                  # a step of build.py is a script of ours; the assembler, on a desktop, is not
         if nam == 'hxtra' and args[1:2] == ['tools/sharc/nam_multi.py']:
             args = [args[0], 'fork/hxtra/nam_multi.py', *args[2:]]
+            swapped.append(args[1])
         return step(args, say=say, **more) if len(args) > 1 and args[0] == sys.executable and args[1].endswith('.py') else real(args, **more)
     subprocess.run = instead
     sys.argv = ['build.py', stock, '-o', out, '--work', work, '--no-check']
@@ -85,6 +86,8 @@ def build(root, stock, out, work, without=(), nam='ours', six=False, say=lambda 
             raise RuntimeError(log.getvalue()[-3000:] + '\n' + str(e.code)) from None
     finally:
         subprocess.run, sys.argv = real, was
+    if nam == 'hxtra' and not swapped:          # build.py no longer starts the kernel by that name: the file has ours
+        raise RuntimeError("HXtra's NAM was asked for and its kernel was not built: see instead() in fork/run_build.py")
     return log.getvalue()
 
 

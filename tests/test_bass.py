@@ -75,6 +75,7 @@ def built():
             m.delenv(k)
         m.setenv('HX_BASS_VOICE', '1')
         m.setenv(block3.VAR, '1')
+        m.setenv('HX_REAL_COSTS', '1')
         out = pb.add_bass(data, **QUIET)
     e3 = kit.parse_entry3_full(kit.get_entry_swapped(out, 3))
     return data, out, kit.find_model(e3, pb.NAME)
@@ -104,16 +105,24 @@ def test_each_knob_reaches_its_pid(built):
 
 
 def test_the_declared_cost_covers_the_heaviest_read_on_the_unit():
-    """The unit's load meter, 2026-12-31, a recorded take into USB 5/6: 19.0% with no Bassist, up to 25.9% with it. A cost is in
-    hundredths of a percent; one under what was read lets a preset in that does not fit."""
-    empty, most = 19.0, 25.9
-    assert pb.DSP_COST >= round((most - empty) * 100)
+    """HXtra + HXpad 1.6 on an HX Stomp, 2027-01-01, command 0x36, I/O Number Off: 19 with no block, 27 with the Bassist playing
+    while its Tone moved all the time (measured on Precision). A cost is in hundredths of a percent; one under what was read lets
+    a preset in that does not fit."""
+    empty, most = 19.0, 27.0
+    assert pb.declared({'HX_REAL_COSTS': '1'}) >= round((most - empty) * 100)
+
+
+def test_without_real_costs_the_bassist_declares_what_1_6_did():
+    """Stock's check has one limit for a block added and a preset loading: a preset saved on 1.6 near 9000 would open with no
+    blocks were the Bassist counted higher there. Real costs has a load limit of its own (src/m4/real_costs.s)."""
+    released_1_6 = 690
+    assert pb.declared({}) == released_1_6
 
 
 @pytest.mark.firmware
 def test_entry0_has_its_preset_id_and_cost_and_shows_all_but_on(built):
     data, out, m = built
-    assert table1(out)[m['words'][2]] == (pb.PRESET_ID, pb.DSP_COST)
+    assert table1(out)[m['words'][2]] == (pb.PRESET_ID, 800)
     assert pb.PRESET_ID not in {pid for pid, _ in table1(data).values()}
     e0 = kit.get_entry_swapped(out, 0)
     segs = kit._parse_e0_segments(e0)
