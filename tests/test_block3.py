@@ -418,10 +418,10 @@ OWNERS_BLOCK3_LEFT = 1538           # words, of the 2,528 that 2 NAM slots leave
 OWNERS_ENTRY2 = 514900              # bytes
 OWNERS_ENTRY2_LEFT = 9388           # bytes, of the 512 KiB partition
 OWNERS_ENTRIES = {0: 1013024, 2: OWNERS_ENTRY2, 3: 886792, 4: 14609556}    # the payload bytes of each entry a limit counts
-OWNERS_HXF = 45822462               # the .hxf's bytes
+OWNERS_HXF = 45822452               # the .hxf's bytes
 OWNERS_FEATURES = ('real_costs, build_info, dsp_meter, edit_keep, fs_xl_ids, fx_gate, gate_sidechain, hang_guard, long_press, '
                    'more_blocks, overload_guard, real_names, save_fix, splash, usb_guard, volume_off, io_meter, editor_extras')
-OWNERS_MD5 = 'a3a8e05d355ff769b2c4ac0f22a3fe39'
+OWNERS_MD5 = '1ab7c1d1dab5afa2f44d2700dc3ca94a'
 
 
 def test_owners_build_fits_by_block3s_count():
