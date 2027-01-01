@@ -77,15 +77,23 @@ def test_without_the_flag_nothing_changes():
 
 
 def test_the_dsp_meters_budget_follows():
-    assert rc.BASE == rc.EMPTY + rc.SPREAD == 1900 and rc.base() == rc.BASE
-    assert rc.budget() == (rc.LIMIT - rc.BASE) // 100 == 76
+    assert rc.BASE == rc.EMPTY + rc.SPREAD == 2100 and rc.base() == rc.BASE
+    assert rc.budget() == (rc.LIMIT - rc.BASE) // 100 == 74
+
+
+def test_the_fixed_part_covers_the_empty_preset_with_the_io_number_on():
+    """HXtra + HXpad 1.6 on an HX Stomp, 2027-01-01, command 0x36 (whole per cents), a preset with no block: 19 with I/O Number
+    Off, 20 with Live or Max 10s. A person turns it on at any time and the unit refuses a block only as it is added, so the
+    fixed part counts the heavier reading, and the room for what a full preset reads over its blocks stays."""
+    number_on = 2000
+    assert rc.base(['io_meter']) - rc.SPREAD >= number_on
 
 
 def test_a_features_fixed_addition_counts_when_the_build_has_it(monkeypatch):
     assert rc.FIXED == {'io_meter': 0}, 'the I/O meters with the number Off: under 0.3%, until measured on a unit'
     monkeypatch.setitem(rc.FIXED, 'io_meter', 130)
     assert rc.base(['io_meter', 'gr']) == rc.BASE + 130 and rc.base(['gr']) == rc.BASE
-    assert rc.budget(['io_meter']) == (rc.LIMIT - rc.BASE - 130) // 100 == 74
+    assert rc.budget(['io_meter']) == (rc.LIMIT - rc.BASE - 130) // 100 == 72
     read, _ = built({rc.FLAG: '1', 'HX_IO_METER': '1'})
     assert read(rc.BASE_AT[0], 4) == rc.movw(3, rc.BASE + 130) and read(rc.BASE_AT[1], 4) == rc.addw(3, 3, rc.BASE + 130)
     read, _ = built({rc.FLAG: '1'})
@@ -110,7 +118,7 @@ def test_a_measured_empty_preset_takes_the_place_of_the_fixed_part(monkeypatch):
     assert read(rc.BASE_AT[0], 4) == rc.movw(3, 1750) and read(rc.BASE_AT[1], 4) == rc.addw(3, 3, 1750)
     assert shown == (rc.LIMIT - 1750) // 100 == 77, 'measured on the build itself: no FIXED on top'
     read, shown = meter_budget({rc.FLAG: '1', 'HX_IO_METER': '1'}, monkeypatch)
-    assert read(rc.BASE_AT[0], 4) == rc.movw(3, rc.BASE + 130) and shown == 74
+    assert read(rc.BASE_AT[0], 4) == rc.movw(3, rc.BASE + 130) and shown == 72
     assert meter_budget({}, monkeypatch)[1] == 75, 'stock'
 
 
@@ -159,7 +167,7 @@ def test_after_the_nam_steps_nam_keeps_its_cost_and_the_log_says_so(tmp_path, mo
     stock = table(reader(stock_e0()), stock_e0())
     stdout, new, nam_cost = nam_steps(tmp_path, {rc.FLAG: '1'})
     assert stock[555] == 1000 and new[555] == nam_cost == 2275
-    assert 'real costs: fixed part 1900, limit 9500, 732 models at their measured cost' in stdout
+    assert 'real costs: fixed part 2100, limit 9500, 732 models at their measured cost' in stdout
     want = rc.loads()
     assert 555 not in want and all(new[pid] == load for pid, (_, load) in want.items())
     rows = [(pid, cost) for pid, cost in new.items()]
@@ -406,6 +414,9 @@ def test_the_open_limit_is_over_the_heaviest_preset_stock_can_hold():
     for pid, declared in stock.items():
         cost = (2275 if pid == 555 else want[pid][1] if pid in want else declared) + added.get(pid, 0)
         best[declared] = max(best.get(declared, 0), cost)
+    import patch_bass                           # saved by a build without real costs it declares less than it counts here
+    low = patch_bass.declared({})
+    best[low] = max(best.get(low, 0), patch_bass.declared({rc.FLAG: '1'}))
     room = rc.STOCK_LIMIT - rc.STOCK_BASE
     most = [0] * (room + 1)
     for _ in range(32):
