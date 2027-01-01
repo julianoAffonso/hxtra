@@ -8,7 +8,20 @@
 <a href="https://github.com/wisemandenny/hxtra"><img src="https://img.shields.io/badge/Projeto-original-2F7BF5?style=for-the-badge&labelColor=1B1530" alt="Projeto original"></a>
 </p>
 
-**[Versão 1.6](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.6)**, sobre o firmware 3.80.0 da HX Stomp.
+**[Versão 1.7](https://github.com/julianoAffonso/hxtra/releases/tag/hxpad-1.7)**, sobre o firmware 3.80.0 da HX Stomp.
+
+## Novidades da 1.7
+
+A conta do DSP, corrigida pelo que a HXtra + HXpad 1.6 marcou numa HX Stomp. Vale para os Custos reais, e pesa num preset muito
+cheio, que podia passar um pouco do limite.
+
+- **O preset vazio conta 20% do DSP** em vez de 18%: marcou 19%, e 20% com o número de I/O ligado. Sobra 2% a menos para blocos.
+- **O Bassist conta 8%** em vez de 6,9%: é o que marcou com o botão Tone girando (cerca de 7% com os botões parados).
+- **Os presets já salvos abrem como antes, com todos os blocos.** O que agora conta acima do limite não recebe bloco novo nem mais
+  pesado até haver espaço; mover um bloco, trocá-lo por um mais leve e salvar funcionam como antes.
+- Sem os Custos reais nada muda.
+
+A 1.7 foi conferida no computador. Ainda não rodou num aparelho.
 
 ## Novidades da 1.6
 
@@ -72,8 +85,8 @@ O HXtra foi criado por [wisemandenny](https://github.com/wisemandenny/hxtra) e c
 funciona com ele, com esta versão e com o firmware da própria Line 6. No Windows e no Linux, o HXpad ainda não foi testado com um aparelho.
 
 > [!WARNING]
-> Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp, a do
-> autor. Ela não serve para a HX Stomp XL. Faça um backup antes. **O uso é por sua conta e risco.**
+> Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. As versões anteriores foram testadas em uma única HX Stomp, a do
+> autor; a 1.7 ainda não rodou em nenhuma. Ela não serve para a HX Stomp XL. Faça um backup antes. **O uso é por sua conta e risco.**
 >
 > Este projeto não é afiliado, endossado nem mantido pela Line 6 ou pela Yamaha Guitar Group.
 

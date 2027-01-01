@@ -122,7 +122,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--soft)
 </main>
 <script>
 "use strict";
-const VERSION = "1.6";        // the release's: tag hxpad-1.6
+const VERSION = "1.7";        // the release's: tag hxpad-1.6
 document.getElementById("version").textContent = VERSION;
 const T = {
  en: {
@@ -141,7 +141,7 @@ const T = {
   bassCredit: "Guitar in the video: <a href=\"https://zenodo.org/records/3371780\">GuitarSet</a> by Xi, Bittner, Pauwels, Ye and Bello, CC BY 4.0; cut, resampled and processed. No voice is a sample. Thanks to those whose recordings the voices were fitted to: <b>tim.kahn</b>'s old Fender Precision Bass (freesound.org packs <a href=\"https://freesound.org/people/tim.kahn/packs/2774/\">2774</a> and <a href=\"https://freesound.org/people/tim.kahn/packs/9130/\">9130</a>, CC BY 4.0); <a href=\"https://github.com/sfzinstruments\">Karoryfer</a>'s Growlybass, Meatbass and Swagbass (CC0); the <a href=\"https://theremin.music.uiowa.edu/MIS.html\">University of Iowa Musical Instrument Samples</a>; and Garzul's Minimoog recordings on freesound.org (CC0). GuitarSet also served to measure how the block finds notes.",
   howT: "Three steps, and a way back", s1: "<b>Choose Line 6's official file.</b> It stays on your device: this page has no firmware in it and sends nothing.", s2: "<b>Untick what you don't want.</b> The firmware is built here in the browser, in a minute or more, and checked.", s3: "<b>Install it.</b> With HXpad or Line 6 Updater. To go back, install the official file the same way.",
   buildT: "Build your firmware",
-  riskT: "Before you start", risk: "Installing firmware always carries a risk, and the unit may stop working. This version was tried on one HX Stomp. It is not for the HX Stomp XL. Make a backup of your presets first. This project is not affiliated with, endorsed by or supported by Line 6.",
+  riskT: "Before you start", risk: "Installing firmware always carries a risk, and the unit may stop working. Earlier versions were tried on one HX Stomp; 1.7 has not been run on one yet. It is not for the HX Stomp XL. Make a backup of your presets first. This project is not affiliated with, endorsed by or supported by Line 6.",
   back: "<b>If you go back to Line 6's firmware:</b> a preset made with Real costs that declares more than 7500, the official limit, opens empty there. With six snapshots, it opens snapshots 1 to 3, and drops 4 to 6 if it saves the preset.",
   agree: "I understand, and I use it at my own risk.",
   fileT: "Your firmware file", fileHow: "Choose the official HX Stomp 3.80.0 file (.hxf), from Line 6's downloads page.",
@@ -177,7 +177,7 @@ const T = {
   bassCredit: "Guitarra do vídeo: <a href=\"https://zenodo.org/records/3371780\">GuitarSet</a>, de Xi, Bittner, Pauwels, Ye e Bello, CC BY 4.0; cortada, reamostrada e processada. Nenhum timbre é uma amostra. Obrigado a quem gravou o que serviu para ajustá-los: o Fender Precision Bass antigo de <b>tim.kahn</b> (pacotes <a href=\"https://freesound.org/people/tim.kahn/packs/2774/\">2774</a> e <a href=\"https://freesound.org/people/tim.kahn/packs/9130/\">9130</a> do freesound.org, CC BY 4.0); o Growlybass, o Meatbass e o Swagbass da <a href=\"https://github.com/sfzinstruments\">Karoryfer</a> (CC0); as <a href=\"https://theremin.music.uiowa.edu/MIS.html\">amostras de instrumentos da University of Iowa</a>; e as gravações de Minimoog de Garzul no freesound.org (CC0). O GuitarSet também serviu para medir como o bloco acha as notas.",
   howT: "Três passos, e um caminho de volta", s1: "<b>Escolha o arquivo oficial da Line 6.</b> Ele fica no seu aparelho: esta página não traz firmware nenhum e não envia nada.", s2: "<b>Desmarque o que não quiser.</b> O firmware é montado aqui no navegador, em um minuto ou mais, e conferido.", s3: "<b>Instale.</b> Pelo HXpad ou pelo Line 6 Updater. Para voltar, instale o arquivo oficial do mesmo jeito.",
   buildT: "Monte o seu firmware",
-  riskT: "Antes de começar", risk: "Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. Esta versão foi testada em uma única HX Stomp. Ela não serve para a HX Stomp XL. Faça antes um backup dos seus presets. Este projeto não é afiliado, endossado nem mantido pela Line 6.",
+  riskT: "Antes de começar", risk: "Instalar firmware sempre tem risco, e o aparelho pode parar de funcionar. As versões anteriores foram testadas em uma única HX Stomp; a 1.7 ainda não rodou em nenhuma. Ela não serve para a HX Stomp XL. Faça antes um backup dos seus presets. Este projeto não é afiliado, endossado nem mantido pela Line 6.",
   back: "<b>Se voltar para o firmware da Line 6:</b> um preset feito com os custos reais que declare mais de 7500, o limite oficial, abre vazio nele. Com seis snapshots, ele abre os snapshots 1 a 3 e apaga os de 4 a 6 se salvar o preset.",
   agree: "Entendi, e o uso é por minha conta e risco.",
   fileT: "Seu arquivo de firmware", fileHow: "Escolha o arquivo oficial da HX Stomp 3.80.0 (.hxf), da página de downloads da Line 6.",
