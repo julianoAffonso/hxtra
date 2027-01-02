@@ -48,7 +48,7 @@ PARSE, PARSE_STOCK = 0x28de42c4, bytes.fromhex('2de9 f04f')     # the preset's s
 LOAD_CALL, LOAD = 0x28df2360, 0x28df2234
 PARSED_CALL, PARSED = 0x28deb86c, 0x28df3400
 # the literal the boot registers stock's listener of the pending on/off toggles from, and that listener (Thumb). It takes the
-# controllers' lock and then D; snaps_pending takes D first (tests/test_pending_bypass.py)
+# controllers' lock and then D; snaps_pending waits only for D, holding none of the others (tests/test_pending_bypass.py)
 PENDING_LIT, PENDING_LISTENER = 0x28d96d74, 0x28d9480d
 PENDING_SELECT_CALL = 0x28deb8a0
 # Set edit buffer (0x15, 0x28df03a8 -> 0x28df2038, which takes D around its one call of 0x28df1fa4 -> 0x28deb1f4, whose parser call

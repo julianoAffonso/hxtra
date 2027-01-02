@@ -82,6 +82,9 @@
 .equ HOME_GET, 0x28d960f5           @ () -> the Home view
 .equ LAYOUT, 0x28dc87cd             @ (Home, 0): its labels for the Footswitch Mode, as the stomp toggle lays them out from the key task
 .equ ENGINE_GET, 0x28d92a99         @ () -> the DSP index D's calls take (0 on the unit), as select (0x28de2fc6) and Get edit buffer pass it
+.equ TASK_SELF, 0x28e24b61          @ () -> the ROM's running task, as a mutex it takes names its owner
+.equ CONTROLLERS_LOCK, 0x28125d34   @ CT
+.equ SETTINGS_LOCK, 0x2845ee88      @ the settings getter's and writers'
 .equ DSP_LOCK, 0x28e07845           @ (engine): D, the recursive ROM mutex at [DSP_MODEL] + 8 (0x28e1c56a in Get edit buffer)
 .equ DSP_UNLOCK, 0x28e0785d         @ (engine): D let go once (0x28e1c5be)
 .equ DSP_MODEL, 0x28449e78          @ the DSP model, 0 until the boot makes it: D's lock would write at address 8 then
@@ -2006,10 +2009,13 @@ snaps_staged:                       @ bank B as read from a preset file, until t
 .balign 4                            @ last: code above would put the names out of an adr's reach
 .thumb_func
 snaps_pending:                      @ (event, context), in the literal that registers stock's listener of the pending toggles
-    push {r4, r5, r6, lr}           @ stock takes CT and then D; everything else, the controller setter and select among them,
-    mov r4, r0                      @ takes D first, so a task that holds D (every cross of this module does, and a serializer
-    mov r5, r1                      @ crosses twice) and one running a pending toggle could wait on each other for ever. Here D
-    ldr r3, =CONTROLLERS_GET        @ is taken before the listener runs
+    push {r4, r5, r6, r7, r8, lr}   @ stock takes CT and then D; the controller setter and select take D first, and every cross
+    mov r4, r0                      @ of this module runs under D; others take CT first, the editor's command 0x25 among them.
+    mov r5, r1                      @ No order suits both. So D is waited for with none of the listener's locks held (only the
+                                    @ listeners' lock of the caller, under which stock's listener waits for D too), and CT and
+                                    @ the settings' lock, the others it takes, only if free or this task's own: else D is let
+                                    @ go as well and the toggle waits for a later run
+    ldr r3, =CONTROLLERS_GET
     blx r3
     adds r0, #PENDING_LISTS
     movs r1, #10
@@ -2023,24 +2029,57 @@ snaps_pending_next:
     subs r1, #1
     bne snaps_pending_list
     b snaps_pending_done            @ nothing waits: stock would do nothing. Not called, so that one added meanwhile waits for
-snaps_pending_run:                  @ the next run instead of being run with CT taken first
+snaps_pending_run:                  @ the next run instead of being run with nothing taken here
     ldr r0, =DSP_MODEL
     ldr r0, [r0]
     cbz r0, snaps_pending_done
     ldr r3, =ENGINE_GET
     blx r3
-    mov r6, r0
-    ldr r3, =DSP_LOCK               @ not snaps_dsp_lock: nothing under this is a select of the module's to keep quiet
+    ldr r1, =DSP_MODEL
+    ldr.w r7, [r1, r0, lsl #2]
+    ldr r3, =TASK_SELF
     blx r3
-    mov r0, r4
+    mov r8, r0
+    add.w r0, r7, #8                @ D, the mutex DSP_LOCK takes
+    ldr r1, =CONTROLLERS_LOCK
+    ldr r2, =SETTINGS_LOCK
+    push {r0, r1, r2, r3}           @ [sp] D, the order they are taken in; r3 spare, the stack stays 8-aligned
+    ldr r3, =LOCK
+    blx r3                          @ D, waiting
+    movs r6, #1                     @ how many are taken
+snaps_pending_take:
+    ldr.w r0, [sp, r6, lsl #2]
+    mrs r7, primask                 @ masked from the look at the owner to the take, so that no other task takes it between:
+    cpsid i                         @ the ROM's take of a free mutex or of one's own neither waits nor unmasks
+    ldr r1, [r0]
+    cbz r1, snaps_pending_free
+    cmp r1, r8
+    bne snaps_pending_busy
+snaps_pending_free:
+    ldr r3, =LOCK
+    blx r3
+    msr primask, r7
+    adds r6, #1
+    cmp r6, #3
+    bne snaps_pending_take
+    mov r0, r4                      @ all three are this task's: the listener's own takes of them do not wait
     mov r1, r5
     ldr r3, =PENDING_LISTENER
     blx r3
     mov r4, r0
-    mov r0, r6
-    ldr r3, =DSP_UNLOCK
+    b snaps_pending_release
+snaps_pending_busy:
+    msr primask, r7
+snaps_pending_release:              @ what was taken, the last first
+    cbz r6, snaps_pending_released
+    subs r6, #1
+    ldr.w r0, [sp, r6, lsl #2]
+    ldr r3, =UNLOCK
     blx r3
+    b snaps_pending_release
+snaps_pending_released:
+    add sp, #16
 snaps_pending_done:
     mov r0, r4
-    pop {r4, r5, r6, pc}
+    pop {r4, r5, r6, r7, r8, pc}
 .ltorg
