@@ -7,6 +7,7 @@ an HX Stomp that saves while a change arrives by MIDI stops answering without th
 import patch_menu as pm
 
 MODULE = 'src/m4/capture_order.s'
+XL_PORTED = True                    # an HX Stomp XL build goes on without it: apply leaves that unit as it is
 CAPTURE = 0x28de3924
 CALLS = (0x28e1bdea, 0x28e1be0c, 0x28dcbc90)       # the editor's save commands (two paths), and the unit's own save
 

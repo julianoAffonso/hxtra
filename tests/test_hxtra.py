@@ -84,6 +84,13 @@ def test_enabled_by_flag_and_conflicts():
         features.enabled([a, b, c], {'HX_B': '1', 'HX_C': '1'})
 
 
+def test_a_feature_in_every_build_does_not_stop_an_xl_build():
+    """A feature with no switch is in every build, the HX Stomp XL's too: one with neither mark ends it ("not ported yet")."""
+    always = [m for m in features.enabled(features.load(), {}) if hasattr(m, 'apply')]
+    assert always
+    assert [features.name(m) for m in always if not getattr(m, 'XL_PORTED', False) and not getattr(m, 'STOMP_ONLY', False)] == []
+
+
 def test_check_setting_refuses_long_labels_and_values():
     pm.check_setting('f', Setting('k', b'Activate\nLock Tnr1', (b'Off', b'On')))
     with pytest.raises(SystemExit, match='label'):
