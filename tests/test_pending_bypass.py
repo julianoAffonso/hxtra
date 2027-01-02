@@ -1,7 +1,7 @@
 """More snapshots and stock's pending bypass toggles: the order of D, the DSP model's lock, and the controllers' lock (CT).
 
 An EXP on/off assignment driven back leaves its toggle pending (the controllers' lists 10..19), and the listener 0x28d9480c runs
-it: CT, then D for the block. Everything else takes D first: the controller setter, and select. A task that holds D and wants CT
+it: CT, then D for the block. The controller setter and select take D first. A task that holds D and wants CT
 while that listener runs deadlocks with it (seen on a unit with a diagnostic screen, 01/01/2027: a save, whose flips select under D).
 Here the stock code and the built image run in unicorn as black boxes, with the ROM's mutex as two tasks share it."""
 import struct
