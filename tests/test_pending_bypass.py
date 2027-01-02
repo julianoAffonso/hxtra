@@ -47,8 +47,8 @@ class Unit:
         uc.reg_write(A.UC_ARM_REG_FPEXC, 0x40000000)
         self.uc, self.owner, self.log, self.task, self.waits, self.parked = uc, {}, [], None, {}, {}
         self.stop_before = None
-        for fn, f in ((LOCK, lambda: self._lock(self.reg('r0'))), (UNLOCK, lambda: self._unlock(self.reg('r0'))),
-                      (DSP_LOCK, lambda: self._lock(D)), (DSP_UNLOCK, lambda: self._unlock(D))):
+        # only the ROM's mutex is stood in for: stock's DSP lock and unlock run, and take the mutex their argument names
+        for fn, f in ((LOCK, lambda: self._lock(self.reg('r0'))), (UNLOCK, lambda: self._unlock(self.reg('r0')))):
             uc.hook_add(UC_HOOK_CODE, lambda uc, a, s, f: f(), f, begin=fn, end=fn)
         uc.hook_add(UC_HOOK_CODE, lambda uc, a, s, d: self._return(0), begin=0x10000000, end=0x1000ffff)
         self.u32(0x28449e78, MODEL)
