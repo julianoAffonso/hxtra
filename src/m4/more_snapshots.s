@@ -70,6 +70,8 @@
 .equ LISTS_GET, 0x28d96085          @ () -> the footswitch lists
 .equ FS_LEARNING, 0x28dd87a1        @ (lists) -> set while Bypass Assign's learn waits for a footswitch
 .equ CONTROLLERS_GET, 0x28d9608d    @ () -> the controllers
+.equ PENDING_LISTENER, 0x28d9480d  @ (event, context): stock's run of the pending on/off toggles, CT then D for each block
+.equ PENDING_LISTS, 0x5c        @ in the controllers: the heads of lists 10..19, 8 bytes each, where a toggle waits for that run
 .equ CC_LEARNING, 0x28dde9ed        @ (controllers) -> set while Bypass Assign's or Controller Assign's learn waits
 .equ FS_MODE, 0x15                  @ setting 21, Footswitch Mode
 .equ SNAPSHOT_MODE, 3
@@ -2000,3 +2002,45 @@ snaps_shadow:                       @ the bank not live: three records as the ma
     .space 3 * REC
 snaps_staged:                       @ bank B as read from a preset file, until the preset's snapshots are parsed
     .space 3 * REC
+
+.balign 4                            @ last: code above would put the names out of an adr's reach
+.thumb_func
+snaps_pending:                      @ (event, context), in the literal that registers stock's listener of the pending toggles
+    push {r4, r5, r6, lr}           @ stock takes CT and then D; everything else, the controller setter and select among them,
+    mov r4, r0                      @ takes D first, so a task that holds D (every cross of this module does, and a serializer
+    mov r5, r1                      @ crosses twice) and one running a pending toggle could wait on each other for ever. Here D
+    ldr r3, =CONTROLLERS_GET        @ is taken before the listener runs
+    blx r3
+    adds r0, #PENDING_LISTS
+    movs r1, #10
+snaps_pending_list:
+    ldr r2, [r0]
+    cbz r2, snaps_pending_next
+    cmp r2, r0
+    bne snaps_pending_run
+snaps_pending_next:
+    adds r0, #8
+    subs r1, #1
+    bne snaps_pending_list
+    b snaps_pending_done            @ nothing waits: stock would do nothing. Not called, so that one added meanwhile waits for
+snaps_pending_run:                  @ the next run instead of being run with CT taken first
+    ldr r0, =DSP_MODEL
+    ldr r0, [r0]
+    cbz r0, snaps_pending_done
+    ldr r3, =ENGINE_GET
+    blx r3
+    mov r6, r0
+    ldr r3, =DSP_LOCK               @ not snaps_dsp_lock: nothing under this is a select of the module's to keep quiet
+    blx r3
+    mov r0, r4
+    mov r1, r5
+    ldr r3, =PENDING_LISTENER
+    blx r3
+    mov r4, r0
+    mov r0, r6
+    ldr r3, =DSP_UNLOCK
+    blx r3
+snaps_pending_done:
+    mov r0, r4
+    pop {r4, r5, r6, pc}
+.ltorg
